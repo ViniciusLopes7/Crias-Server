@@ -1,0 +1,175 @@
+# Experimental Hub package; no release or deployment.
+name: Hub experimental test package
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'crias-hub/**'
+      - 'tools/hub-*.py'
+      - 'tests/hub-*.py'
+      - 'docs/hub-*.md'
+      - '.github/workflows/hub-test-package.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hub-test-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Build, test and package Linux AMD64
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/hub-go-c03-metrics')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      GO_VERSION: '1.27.4'
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      GOENV: 'off'
+      GOAMD64: v1
+    steps:
+      # Test the exact source commit, not the synthetic PR merge commit.
+      # The main CI continues testing the merge context.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: crias-hub/go.sum
+
+      - name: Validate exact source and build
+        working-directory: crias-hub
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -z "$(git status --porcelain)"
+          test "$(go env GOVERSION)" = "go$GO_VERSION"
+          test "$(go env GOOS)/$(go env GOARCH)" = linux/amd64
+          mkdir -p "$RUNNER_TEMP/hub-package/bin" "$RUNNER_TEMP/hub-package/evidence"
+          go mod tidy -diff
+          go mod download
+          go mod verify
+          test -z "$(gofmt -l .)"
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race -timeout 120s ./... | tee "$RUNNER_TEMP/hub-package/evidence/go-test.log"
+          CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=true \
+            -o "$RUNNER_TEMP/hub-package/bin/crias-tui-next" ./cmd/crias-tui-next
+          go version -m "$RUNNER_TEMP/hub-package/bin/crias-tui-next" | tee "$RUNNER_TEMP/hub-package/evidence/build-info.txt"
+          grep -F "vcs.revision=$EXPECTED_SHA" "$RUNNER_TEMP/hub-package/evidence/build-info.txt"
+          grep -F 'vcs.modified=false' "$RUNNER_TEMP/hub-package/evidence/build-info.txt"
+          test -z "$(git status --porcelain)"
+
+      - name: Verify test contracts and packaged executable
+        run: |
+          python3 tests/docs-links-test.py
+          python3 tests/hub-gum-negative-test.py
+          python3 tests/hub-c03-evidence-test.py
+          python3 tests/hub-vm-validation-test.py
+          binary="$RUNNER_TEMP/hub-package/bin/crias-tui-next"
+          expected="$(sha256sum "$binary" | cut -d ' ' -f 1)"
+          mkdir -p "$RUNNER_TEMP/hub-package-smoke"
+          python3 tools/hub-vm-validation.py --binary "$binary" \
+            --expected-binary-sha256 "$expected" --go-only --mode quick \
+            --output-parent "$RUNNER_TEMP/hub-package-smoke"
+          shopt -s nullglob
+          reports=("$RUNNER_TEMP"/hub-package-smoke/crias-vm-*)
+          test "${#reports[@]}" -eq 1
+          python3 - "${reports[0]}/report.json" "$expected" "$(git rev-parse HEAD)" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text())
+          assert report["automatic_status"] == "PASS"
+          assert report["binary_sha256"] == sys.argv[2]
+          assert report["checkout_sha"] == sys.argv[3]
+          assert report["binary_matches_checkout"] is True
+          assert set(report["telemetry"]) == {"static", "economy", "balanced", "detailed"}
+          PY
+          for name in report.json go-lifecycle.log go-telemetry.log; do
+            cp "${reports[0]}/$name" "$RUNNER_TEMP/hub-package/evidence/$name"
+          done
+          test "$(sha256sum "$binary" | cut -d ' ' -f 1)" = "$expected"
+
+      - name: Scan known vulnerabilities
+        working-directory: crias-hub
+        run: |
+          mkdir -p "$RUNNER_TEMP/hub-scan"
+          GOBIN="$RUNNER_TEMP/hub-scan" go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          GOFLAGS=-mod=readonly "$RUNNER_TEMP/hub-scan/govulncheck" -show verbose ./... \
+            | tee "$RUNNER_TEMP/hub-package/evidence/govulncheck.log"
+          test -z "$(git status --porcelain)"
+
+      - name: Assemble checksummed package
+        id: pack
+        run: |
+          package="$RUNNER_TEMP/hub-package"
+          dist="$RUNNER_TEMP/hub-dist"
+          sha="$(git rev-parse HEAD)"
+          short="$(git rev-parse --short=12 HEAD)"
+          name="crias-hub-test-linux-amd64-$short"
+          mkdir -p "$dist" "$package/reference/tools" "$package/reference/tests" \
+            "$package/reference/crias-hub" "$package/reference/docs"
+          cp tools/hub-vm-validation.py tools/hub-baseline.py tools/hub-gum-baseline.py "$package/reference/tools/"
+          cp tests/hub-c01-pty-test.py tests/hub-c03-evidence-test.py \
+            tests/hub-gum-negative-test.py tests/hub-vm-validation-test.py \
+            tests/docs-links-test.py "$package/reference/tests/"
+          cp crias-hub/go.mod crias-hub/go.sum "$package/reference/crias-hub/"
+          cp docs/hub-c03-host-validation.md docs/hub-c00-gum-protocol.md \
+            docs/hub-c03-metrics.md "$package/reference/docs/"
+          printf '%s\n' "$sha" > "$package/SOURCE_COMMIT"
+          printf '%s\n' "$GITHUB_RUN_ID" > "$package/WORKFLOW_RUN"
+          "$package/bin/crias-tui-next" --version > "$package/VERSION"
+          cp docs/hub-test-package.md "$package/README.md"
+          (
+            cd "$package"
+            find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          tar -C "$package" -czf "$dist/$name.tar.gz" .
+          (
+            cd "$dist"
+            sha256sum "$name.tar.gz" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          mkdir "$RUNNER_TEMP/hub-package-extract"
+          tar -xzf "$dist/$name.tar.gz" -C "$RUNNER_TEMP/hub-package-extract"
+          (
+            cd "$RUNNER_TEMP/hub-package-extract"
+            sha256sum -c SHA256SUMS
+            test -x bin/crias-tui-next
+            bin/crias-tui-next --version
+            cmp bin/crias-tui-next "$package/bin/crias-tui-next"
+          )
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Hub experimental Linux AMD64"
+            echo "- Source: $sha"
+            echo "- Artifact: $name"
+            echo "- Validation: Go race, PTY quick Go-only, negative contracts and govulncheck."
+            echo "- VM full, installed Bash comparison, SSH and M2 remain pending."
+            echo "Checksum:"
+            cat "$dist/SHA256SUMS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload experimental package (3 days)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: |
+            ${{ runner.temp }}/hub-dist/*.tar.gz
+            ${{ runner.temp }}/hub-dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
