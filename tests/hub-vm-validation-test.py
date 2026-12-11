@@ -48,3 +48,53 @@ for column in (3, 4, 5):
     else:
         raise AssertionError("unverified memory summary accepted")
 print("OK: VM validation report contracts")
+
+# Standalone package verification uses only the standard library, not Git.
+import hashlib
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp:
+    package = Path(tmp)
+    for name in ns["PACKAGE_REQUIRED"]:
+        path = package / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"fixture")
+    (package / "SOURCE_COMMIT").write_text("a" * 40 + "\n")
+    (package / "WORKFLOW_RUN").write_text("123\n")
+
+    def manifest():
+        return "".join(f"{hashlib.sha256((package / name).read_bytes()).hexdigest()}  ./{name}\n"
+                       for name in sorted(ns["PACKAGE_REQUIRED"]))
+
+    sums = package / "SHA256SUMS"
+    good = manifest()
+    sums.write_text(good)
+    verify = ns["verify_package"]
+    assert verify(package)["source_sha"] == "a" * 40
+    for bad in (good + good.splitlines()[0] + "\n", good + "a" * 64 + "  ./../escape\n",
+                "\n".join(good.splitlines()[1:]) + "\n"):
+        sums.write_text(bad)
+        try:
+            verify(package)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid manifest accepted")
+    sums.write_text(good)
+    binary = package / "bin/crias-tui-next"
+    binary.write_bytes(b"modified")
+    try:
+        verify(package)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("modified binary accepted")
+    binary.unlink()
+    binary.symlink_to(package / "SOURCE_COMMIT")
+    try:
+        verify(package)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("symlink accepted")
+print("OK: standalone package manifest contracts")
