@@ -66,3 +66,21 @@ func TestThermalZones(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestTransferPartialAndDuplicateRecovery(t *testing.T) {
+	at := time.Unix(100, 0)
+	var c TransferCollector
+	header := "Inter-| Receive | Transmit\n face | bytes | bytes\n"
+	a := "eth0: 1000 0 0 0 0 0 0 0 2000 0 0 0 0 0 0 0\n"
+	b := "eth1: 1000 0 0 0 0 0 0 0 2000 0 0 0 0 0 0 0\n"
+	c.Read(fixture("net/dev", header+a+b), at)
+	got := c.Read(fixture("net/dev", header+a+b+"eth1: invalid\n"), at.Add(time.Second))
+	if got.State != Partial || len(got.Values) != 1 || got.Values[0].ID != "eth0" ||
+		!got.Values[0].ReadRate.Valid() || got.Coverage.Failed != 1 {
+		t.Fatal(got)
+	}
+	got = c.Read(fixture("net/dev", header+a+b), at.Add(2*time.Second))
+	if got.State != Available || got.Values[1].ReadRate.State != Waiting {
+		t.Fatal("invalid baseline bridged", got)
+	}
+}

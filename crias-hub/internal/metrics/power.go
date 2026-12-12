@@ -50,6 +50,7 @@ type PowerSupplies struct {
 	Batteries []Battery
 	External  []Supply
 	State     Availability
+	Coverage  Coverage
 }
 
 func batteryHealth(full, design Sample) Sample {
@@ -133,13 +134,13 @@ func ReadPowerSupplies(sys fs.FS, at time.Time) PowerSupplies {
 	for _, e := range entries {
 		id := e.Name()
 		if !safeDeviceName(id) {
-			out.State = Invalid
+			out.Coverage.omit(Invalid)
 			continue
 		}
 		dir := root + "/" + id
 		kind, ks := sysText(sys, dir+"/type")
 		if ks != Available {
-			out.State = ks
+			out.Coverage.omit(ks)
 			continue
 		}
 		switch {
@@ -150,9 +151,7 @@ func ReadPowerSupplies(sys fs.FS, at time.Time) PowerSupplies {
 			out.External = append(out.External, Supply{ID: id, Kind: kind, Online: sysNumber(sys, dir+"/online", scope, Boolean, 1, 0, 1, at)})
 		}
 	}
-	if len(out.Batteries)+len(out.External) == 0 && out.State == Available {
-		out.State = Unavailable
-	}
+	out.State = out.Coverage.state(len(out.Batteries) + len(out.External))
 	return out
 }
 

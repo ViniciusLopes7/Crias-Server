@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"context"
+	"io/fs"
 	"testing"
 	"time"
 )
@@ -102,4 +103,43 @@ func TestHostEngineBlockedSpaceIndependent(t *testing.T) {
 	close(release)
 	released = true
 	await(t, e.Done())
+}
+
+type partialFS struct {
+	fs.FS
+	denied string
+}
+
+func (p partialFS) Open(name string) (fs.File, error) {
+	if name == p.denied {
+		return nil, fs.ErrPermission
+	}
+	return p.FS.Open(name)
+}
+
+func TestPartialInventoryAndFreshness(t *testing.T) {
+	at := time.Unix(100, 0)
+	sys := sysFixture(map[string]string{
+		"class/hwmon/hwmon0/name":          "coretemp",
+		"class/hwmon/hwmon0/temp1_input":   "42000",
+		"class/hwmon/hwmon1/name":          "coretemp",
+		"class/hwmon/hwmon1/temp1_input":   "50000",
+		"class/power_supply/BAT0/type":     "Battery",
+		"class/power_supply/BAT0/capacity": "80",
+		"class/power_supply/BAT1/type":     "Battery",
+	})
+	sensors := ReadSensors(partialFS{FS: sys, denied: "class/hwmon/hwmon1"}, at)
+	if sensors.State != Partial || len(sensors.Values) != 1 || sensors.Coverage.Worst != Permission ||
+		!sensors.Values[0].Value.Valid() {
+		t.Fatal(sensors)
+	}
+	supplies := ReadPowerSupplies(partialFS{FS: sys, denied: "class/power_supply/BAT1/type"}, at)
+	if supplies.State != Partial || len(supplies.Batteries) != 1 || supplies.Coverage.Worst != Permission ||
+		supplies.Batteries[0].Capacity.Value != 80 {
+		t.Fatal(supplies)
+	}
+	r := Reading[Sensors]{State: Partial, Data: sensors, At: at, Interval: time.Second}
+	if r.at(at.Add(3*time.Second)).State != Stale {
+		t.Fatal("partial inventory exposed after expiry")
+	}
 }

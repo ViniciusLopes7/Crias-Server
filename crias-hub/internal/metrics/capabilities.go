@@ -1,7 +1,5 @@
 package metrics
 
-import "math"
-
 // Capability describes evidence of readable telemetry, never permission
 // to write. Counts refer to channels/policies/devices in the named scope.
 type Capability struct {
@@ -17,16 +15,10 @@ type Capability struct {
 }
 
 func (c *Capability) add(s Sample, unit Unit) {
-	if c.Group != Available {
+	if !c.Group.Readable() {
 		return
 	}
-	if s.State == Available || s.State == Estimated {
-		if s.Unit != unit || math.IsNaN(s.Value) || math.IsInf(s.Value, 0) {
-			c.Invalid++
-			return
-		}
-	}
-	switch s.State {
+	switch s.Diagnostic(unit) {
 	case Available:
 		c.Observed++
 	case Estimated:
@@ -51,14 +43,10 @@ func (c *Capability) add(s Sample, unit Unit) {
 // reading. The detailed view still exposes both independent readings.
 func (d PowerDomain) SummaryEvidence() (sample Sample, average bool) {
 	rank := func(s Sample) int {
-		switch s.State {
-		case Available, Estimated:
-			if s.Unit != Watts || math.IsNaN(s.Value) || math.IsInf(s.Value, 0) {
-				return 4 // invalid, as Capability.add will classify it
-			}
-			if s.State == Available {
-				return 6
-			}
+		switch s.Diagnostic(Watts) {
+		case Available:
+			return 6
+		case Estimated:
 			return 5
 		case Invalid:
 			return 4
@@ -76,10 +64,7 @@ func (d PowerDomain) SummaryEvidence() (sample Sample, average bool) {
 	if rank(d.Average) > rank(d.Instant) {
 		sample, average = d.Average, true
 	}
-	if (sample.State == Available || sample.State == Estimated) &&
-		(sample.Unit != Watts || math.IsNaN(sample.Value) || math.IsInf(sample.Value, 0)) {
-		sample.State = Invalid
-	}
+	sample.State = sample.Diagnostic(Watts)
 	return sample, average
 }
 

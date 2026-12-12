@@ -63,7 +63,7 @@ type ThermalTracker struct {
 }
 
 func (t *ThermalTracker) Update(s Sensors, at time.Time) Sensors {
-	if s.State != Available || len(s.Values) > maxSysEntries {
+	if !s.State.Readable() || len(s.Values) > maxSysEntries {
 		t.previous = nil
 		return s
 	}

@@ -151,8 +151,9 @@ type Sensor struct {
 }
 
 type Sensors struct {
-	Values []Sensor
-	State  Availability
+	Values   []Sensor
+	State    Availability
+	Coverage Coverage
 }
 
 // Only documented Celsius drivers are interpreted as temperatures. Other
@@ -182,7 +183,7 @@ func ReadSensors(sys fs.FS, at time.Time) Sensors {
 		driver, ds := sysText(sys, dir+"/name")
 		entries, es := sysEntries(sys, dir)
 		if es != Available {
-			result.State = es
+			result.Coverage.omit(es)
 			continue
 		}
 		names := make(map[string]bool, len(entries))
@@ -197,8 +198,7 @@ func ReadSensors(sys fs.FS, at time.Time) Sensors {
 				continue
 			}
 			if len(result.Values) >= maxSysEntries {
-				result.State = Invalid
-				return result
+				return Sensors{State: Invalid}
 			}
 			prefix := strings.TrimSuffix(name, "_input")
 			label, ls := sysText(sys, dir+"/"+prefix+"_label")
@@ -244,8 +244,6 @@ func ReadSensors(sys fs.FS, at time.Time) Sensors {
 			result.Values = append(result.Values, sensor)
 		}
 	}
-	if len(result.Values) == 0 && result.State == Available {
-		result.State = Unavailable
-	}
+	result.State = result.Coverage.state(len(result.Values))
 	return result
 }

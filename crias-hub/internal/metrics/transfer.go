@@ -17,8 +17,9 @@ type Transfer struct {
 }
 
 type Transfers struct {
-	Values []Transfer
-	State  Availability
+	Values   []Transfer
+	State    Availability
+	Coverage Coverage
 }
 
 type transferCounters struct {
@@ -50,24 +51,33 @@ func transferRate(value, before uint64, elapsed time.Duration, have bool, source
 func parseTransfer(line string, disk bool) (string, uint64, uint64, bool) {
 	if disk {
 		f := strings.Fields(line)
-		if len(f) < 14 || !safeDeviceName(f[2]) {
+		if len(f) < 3 || !safeDeviceName(f[2]) {
 			return "", 0, 0, false
 		}
 		major, e1 := strconv.ParseUint(f[0], 10, 32)
 		minor, e2 := strconv.ParseUint(f[1], 10, 32)
-		r, e3 := strconv.ParseUint(f[5], 10, 64)
-		w, e4 := strconv.ParseUint(f[9], 10, 64)
-		if e1 != nil || e2 != nil || e3 != nil || e4 != nil || r > math.MaxUint64/512 || w > math.MaxUint64/512 {
+		if e1 != nil || e2 != nil {
 			return "", 0, 0, false
 		}
 		id := strconv.FormatUint(major, 10) + ":" + strconv.FormatUint(minor, 10) + "/" + f[2]
+		if len(f) < 14 {
+			return id, 0, 0, false
+		}
+		r, e3 := strconv.ParseUint(f[5], 10, 64)
+		w, e4 := strconv.ParseUint(f[9], 10, 64)
+		if e3 != nil || e4 != nil || r > math.MaxUint64/512 || w > math.MaxUint64/512 {
+			return id, 0, 0, false
+		}
 		return id, r * 512, w * 512, true
 	}
 	name, fields, ok := strings.Cut(line, ":")
 	id := strings.TrimSpace(name)
 	f := strings.Fields(fields)
-	if !ok || !safeDeviceName(id) || len(f) != 16 {
+	if !ok || !safeDeviceName(id) {
 		return "", 0, 0, false
+	}
+	if len(f) != 16 {
+		return id, 0, 0, false
 	}
 	r, er := strconv.ParseUint(f[0], 10, 64)
 	w, ew := strconv.ParseUint(f[8], 10, 64)
@@ -95,14 +105,30 @@ func (c *TransferCollector) Read(proc fs.FS, at time.Time) Transfers {
 		lines = lines[2:]
 	}
 	next := make(map[string]transferCounters)
+	seen := make(map[string]bool)
+	invalid := make(map[string]bool)
+	count := 0
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		id, r, w, ok := parseTransfer(line, c.Disk)
-		if _, duplicate := next[id]; !ok || duplicate || len(next) >= maxSysEntries {
+		count++
+		if count > maxSysEntries {
 			c.previous = nil
 			return Transfers{State: Invalid}
+		}
+		id, r, w, ok := parseTransfer(line, c.Disk)
+		if !ok || seen[id] {
+			out.Coverage.omit(Invalid)
+			if id != "" {
+				invalid[id] = true
+				delete(next, id)
+			}
+			continue
+		}
+		seen[id] = true
+		if invalid[id] {
+			continue
 		}
 		before, have := c.previous[id]
 		scope := scopePrefix + id
@@ -115,9 +141,16 @@ func (c *TransferCollector) Read(proc fs.FS, at time.Time) Transfers {
 		})
 		next[id] = transferCounters{r, w, at}
 	}
-	c.previous = next
-	if len(out.Values) == 0 {
-		out.State = Unavailable
+	// A duplicate invalidates every observation of that identity, including
+	// its prior baseline. Unrelated healthy interfaces remain available.
+	kept := out.Values[:0]
+	for _, value := range out.Values {
+		if !invalid[value.ID] {
+			kept = append(kept, value)
+		}
 	}
+	out.Values = kept
+	c.previous = next
+	out.State = out.Coverage.state(len(out.Values))
 	return out
 }

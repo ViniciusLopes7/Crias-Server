@@ -8,12 +8,6 @@ import (
 	"time"
 )
 
-const (
-	sensorCadence  = 2 * time.Second
-	batteryCadence = 10 * time.Second
-	spaceCadence   = 30 * time.Second
-)
-
 // Reading wraps one bounded inventory observation. State describes the
 // collection as a whole; individual samples retain their own states.
 // A stale collection is not current, even if its previous samples were valid.
@@ -29,7 +23,7 @@ func (r Reading[T]) at(now time.Time) Reading[T] {
 		if r.State == "" {
 			r.State = Unavailable
 		}
-	} else if r.State == Available && now.Sub(r.At) > 2*r.Interval {
+	} else if r.State.Readable() && now.Sub(r.At) > 2*r.Interval {
 		r.State = Stale
 	}
 	return r
@@ -94,36 +88,36 @@ func (e *Engine) startHardware(ctx context.Context, wg *sync.WaitGroup, proc, sy
 	var alerts ThermalTracker
 	var network TransferCollector
 	disk := TransferCollector{Disk: true}
-	startReading(ctx, wg, e, fastCadence, &h.Frequencies, func(at time.Time) (Frequencies, Availability) {
+	startReading(ctx, wg, e, FastCadence, &h.Frequencies, func(at time.Time) (Frequencies, Availability) {
 		v := ReadFrequencies(sys, at)
 		return v, v.State
 	})
-	startReading(ctx, wg, e, sensorCadence, &h.Sensors, func(at time.Time) (Sensors, Availability) {
+	startReading(ctx, wg, e, SensorCadence, &h.Sensors, func(at time.Time) (Sensors, Availability) {
 		v := alerts.Update(ReadSensors(sys, at), at)
 		return v, v.State
 	})
-	startReading(ctx, wg, e, sensorCadence, &h.Thermal, func(at time.Time) (Sensors, Availability) {
+	startReading(ctx, wg, e, SensorCadence, &h.Thermal, func(at time.Time) (Sensors, Availability) {
 		v := ReadThermalZones(sys, at)
 		return v, v.State
 	})
-	startReading(ctx, wg, e, sensorCadence, &h.Domains, func(at time.Time) (PowerDomains, Availability) {
+	startReading(ctx, wg, e, SensorCadence, &h.Domains, func(at time.Time) (PowerDomains, Availability) {
 		v := power.Read(sys, at)
 		return v, v.State
 	})
-	startReading(ctx, wg, e, batteryCadence, &h.Supplies, func(at time.Time) (PowerSupplies, Availability) {
+	startReading(ctx, wg, e, BatteryCadence, &h.Supplies, func(at time.Time) (PowerSupplies, Availability) {
 		v := ReadPowerSupplies(sys, at)
 		return v, v.State
 	})
-	startReading(ctx, wg, e, sensorCadence, &h.Network, func(at time.Time) (Transfers, Availability) {
+	startReading(ctx, wg, e, SensorCadence, &h.Network, func(at time.Time) (Transfers, Availability) {
 		v := network.Read(proc, at)
 		return v, v.State
 	})
-	startReading(ctx, wg, e, sensorCadence, &h.Disk, func(at time.Time) (Transfers, Availability) {
+	startReading(ctx, wg, e, SensorCadence, &h.Disk, func(at time.Time) (Transfers, Availability) {
 		v := disk.Read(proc, at)
 		return v, v.State
 	})
 	if space != nil {
-		startReading(ctx, wg, e, spaceCadence, &h.Space, func(at time.Time) (Capacity, Availability) {
+		startReading(ctx, wg, e, SpaceCadence, &h.Space, func(at time.Time) (Capacity, Availability) {
 			v := space(at)
 			return v, v.Total.State
 		})

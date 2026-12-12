@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-const fastCadence = time.Second
-
 type Snapshot struct {
 	CPU      Sample
 	Memory   Memory
@@ -56,8 +54,8 @@ func newEngine(parent context.Context, proc, sys fs.FS, space func(time.Time) Ca
 	usage := missing(Waiting, Percent, "/proc/meminfo", "host memory", now)
 	e := &Engine{
 		latest:      Snapshot{CPU: cpu, Memory: Memory{Total: b, Available: b, Used: b, Usage: usage, SwapTotal: b, SwapUsed: b}},
-		cpuInterval: fastCadence,
-		memInterval: fastCadence,
+		cpuInterval: FastCadence,
+		memInterval: FastCadence,
 		changed:     make(chan struct{}, 1),
 		done:        make(chan struct{}),
 		cancel:      cancel,
@@ -67,7 +65,7 @@ func newEngine(parent context.Context, proc, sys fs.FS, space func(time.Time) Ca
 	go func() {
 		defer wg.Done()
 		var c CPUCollector
-		e.loop(ctx, fastCadence, func(at time.Time, interval time.Duration) {
+		e.loop(ctx, FastCadence, func(at time.Time, interval time.Duration) {
 			s := c.Read(proc, at)
 			if ctx.Err() != nil {
 				return
@@ -81,7 +79,7 @@ func newEngine(parent context.Context, proc, sys fs.FS, space func(time.Time) Ca
 	}()
 	go func() {
 		defer wg.Done()
-		e.loop(ctx, fastCadence, func(at time.Time, interval time.Duration) {
+		e.loop(ctx, FastCadence, func(at time.Time, interval time.Duration) {
 			m := ReadMemory(proc, at)
 			if ctx.Err() != nil {
 				return
@@ -97,7 +95,7 @@ func newEngine(parent context.Context, proc, sys fs.FS, space func(time.Time) Ca
 		e.startHardware(ctx, &wg, proc, sys, space)
 	}
 	if services {
-		startReading(ctx, &wg, e, 15*time.Second, &e.latest.Services, func(time.Time) ([]ServiceStatus, Availability) {
+		startReading(ctx, &wg, e, ServiceCadence, &e.latest.Services, func(time.Time) ([]ServiceStatus, Availability) {
 			return readServices(ctx, querySystemd), Available
 		})
 	}
