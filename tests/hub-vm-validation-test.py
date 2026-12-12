@@ -81,6 +81,15 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             raise AssertionError("invalid manifest accepted")
     sums.write_text(good)
+    extra = package / "unlisted"
+    extra.write_text("not in manifest")
+    try:
+        verify(package)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unlisted file accepted")
+    extra.unlink()
     binary = package / "bin/crias-tui-next"
     binary.write_bytes(b"modified")
     try:
@@ -129,4 +138,47 @@ except ValueError:
 else:
     raise AssertionError("short CPU interval accepted")
 print("OK: legacy JSON and idle interval regression contracts")
+
+# Cooperative cancellation of an isolated harness, including its detached
+# disposable child. No host process is ever used as a target.
+import os
+import signal
+import sys
+import threading
+import time
+from types import SimpleNamespace
+
+with tempfile.TemporaryDirectory() as tmp:
+    out = Path(tmp)
+    pidfile = out / "child.pid"
+    harness = (
+        "import subprocess,sys,time\n"
+        "from pathlib import Path\n"
+        "child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'],start_new_session=True)\n"
+        "try:\n"
+        " Path(sys.argv[1]).write_text(str(child.pid))\n"
+        " time.sleep(60)\n"
+        "finally:\n"
+        " child.terminate(); child.wait(timeout=3)\n"
+    )
+    suite = ns["Suite"](out, SimpleNamespace(mode="quick"))
+    def cancel():
+        deadline = time.monotonic() + 5
+        while not pidfile.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        os.kill(os.getpid(), signal.SIGINT)
+    worker = threading.Thread(target=cancel, daemon=True)
+    worker.start()
+    try:
+        suite.step("cancel-fixture", [sys.executable, "-c", harness, pidfile], cwd=out, timeout=10)
+    except KeyboardInterrupt:
+        pass
+    else:
+        raise AssertionError("interrupted test was not cancelled")
+    worker.join(timeout=1)
+    assert pidfile.exists(), "fixture never started"
+    child = int(pidfile.read_text())
+    assert not Path(f"/proc/{child}").exists(), "detached fixture process survived"
+    assert suite.report["steps"][-1]["status"] == "FAIL"
+print("OK: cooperative cancellation cleans up detached fixture")
 

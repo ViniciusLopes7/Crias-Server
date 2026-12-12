@@ -14,7 +14,6 @@ import json
 import math
 import os
 import pty
-import re
 import select
 import shutil
 import signal
@@ -194,7 +193,12 @@ def sample(hub: Path, mode: str, stack: str, timeout: float, idle: float,
             try:
                 os.killpg(pid, signal.SIGKILL)
             except ProcessLookupError:
-                pass
+                # The child might not have established its PTY group yet.
+                # Its PID is still ours until waitpid reaps it.
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
             try:
                 os.waitpid(pid, 0)
             except ChildProcessError:

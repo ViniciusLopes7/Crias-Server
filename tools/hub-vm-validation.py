@@ -10,6 +10,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -200,16 +201,39 @@ class Suite:
         log = self.out / (name + ".log")
         try:
             with log.open("wb") as stream:
-                result = subprocess.run(
+                result = subprocess.Popen(
                     [str(x) for x in argv], cwd=cwd, env=env,
                     stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
-                    timeout=timeout, check=False,
+                    start_new_session=True,
                 )
+                try:
+                    result.wait(timeout=timeout)
+                except (KeyboardInterrupt, subprocess.TimeoutExpired):
+                    # Deliver SIGINT to the harness first: its finally blocks
+                    # own the independent PTY sessions. Never signal host PIDs.
+                    if result.poll() is None:
+                        try:
+                            os.killpg(result.pid, signal.SIGINT)
+                        except ProcessLookupError:
+                            pass
+                        try:
+                            result.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            if result.poll() is None:
+                                try:
+                                    os.killpg(result.pid, signal.SIGKILL)
+                                except ProcessLookupError:
+                                    pass
+                            result.wait()
+                    raise
             ok = result.returncode == expected
             if marker is not None:
                 ok = ok and marker in log.read_bytes()
             row = {"name": name, "status": "PASS" if ok else "FAIL",
                    "exit_code": result.returncode}
+        except KeyboardInterrupt:
+            self.note(name, "FAIL")
+            raise
         except (OSError, subprocess.TimeoutExpired) as exc:
             row = {"name": name, "status": "FAIL", "error_type": type(exc).__name__}
         row["seconds"] = round(time.monotonic() - started, 3)
@@ -274,8 +298,11 @@ def main():
         parser.error("invalid release identifier")
     if args.expected_binary_sha256 and not re.fullmatch(r"[a-fA-F0-9]{64}", args.expected_binary_sha256):
         parser.error("expected SHA-256 must be 64 hexadecimal characters")
+    parent = args.output_parent.expanduser().resolve(strict=True)
+    if args.package and parent.is_relative_to(ROOT.parent.resolve()):
+        parser.error("report directory must be outside the immutable package")
     os.umask(0o077)
-    out = Path(tempfile.mkdtemp(prefix="crias-vm-", dir=args.output_parent.expanduser().resolve(strict=True)))
+    out = Path(tempfile.mkdtemp(prefix="crias-vm-", dir=parent))
     suite = Suite(out, args)
     print(f"Evidências privadas: {out}", flush=True)
     count, idle, warmup = PROFILES[args.mode]
@@ -295,6 +322,15 @@ def main():
     go = None if args.package else shutil.which("go")
     module = ROOT / "crias-hub"
     locks = {}
+
+    def interrupted(_signum, _frame):
+        # A second signal must not interrupt the bounded cleanup.
+        for signum in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+            signal.signal(signum, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    handlers = {signum: signal.signal(signum, interrupted)
+                for signum in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)}
     try:
         for name in ("go.mod", "go.sum"):
             locks[name] = digest(module / name)
@@ -379,6 +415,8 @@ def main():
         suite.step("reject-no-tty", [binary], expected=2, marker=b"Terminal interativo", timeout=10)
         suite.step("evidence-contract", [py, ROOT / "tests/hub-c03-evidence-test.py"],
                    marker=b"OK: C03 raw evidence", timeout=20)
+        suite.step("runner-contract", [py, ROOT / "tests/hub-vm-validation-test.py"],
+                   marker=b"OK: legacy JSON and idle interval regression contracts", timeout=30)
         if not args.go_only:
             legacy = args.legacy.expanduser().resolve(strict=True)
             if not legacy.is_file():
@@ -420,6 +458,8 @@ def main():
         failed = any(step["status"] == "FAIL" for step in suite.report["steps"])
         suite.report["automatic_status"] = "FAIL" if failed else "PASS"
         suite.save()
+        for signum, handler in handlers.items():
+            signal.signal(signum, handler)
     print(f"Resultado automatizado: {suite.report['automatic_status']}; M2 continua aberto.")
     print(f"Relatório: {out / 'report.json'}")
     return 1 if failed else 0
