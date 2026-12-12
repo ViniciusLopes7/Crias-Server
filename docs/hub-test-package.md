@@ -61,7 +61,7 @@ Após sair do TUI, execute o modo rápido, como usuário normal:
 python3 reference/tools/hub-vm-validation.py --package --mode quick
 ~~~
 
-O executor confere todos os arquivos listados no manifesto, o SHA de
+O executor confere o manifesto e rejeita arquivos extras, links simbólicos e divergências; confere o SHA de
 origem e o binário, registra a identidade do pacote no report.json e
 verifica a integridade novamente ao final. Não inventa um checkout VCS.
 Não precisa de Git ou Go nem consulta a rede. O padrão compara com
@@ -69,7 +69,7 @@ Não precisa de Git ou Go nem consulta a rede. O padrão compara com
 --go-only somente se não existir instalação legada de teste. Não use
 --build, --source-audit ou --check-updates em modo --package; esses
 parâmetros exigem checkout completo. O resultado inclui logs privados
-no HOME, e report.json; envie o relatório após revisar dados sensíveis.
+no HOME, e report.json; mantenha-os fora da árvore do pacote e envie o relatório após revisar dados sensíveis. O candidato original 9316aac não contém as correções da auditoria #49: não use sua comparação como homologação definitiva.
 
 Após quick aprovado, execute:
 

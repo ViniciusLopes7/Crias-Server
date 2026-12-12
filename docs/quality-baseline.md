@@ -126,3 +126,7 @@ A meta aqui não é diminuir linhas, e sim impedir que um problema não seja per
 - **Extração:** commit `66b70e2`, move somente o submenu para `hub_updates_menu()` no mesmo `crias-tui.sh`; `main()` **260 → 219 linhas (−41; ~15,8%)**, arquivo completo **635 → 642 linhas (+7)**. Cinco `continue` de cancelamento/retorno ao menu principal tornam-se `return 0` no novo controlador; não muda o laço principal.
 - **Fronteira preservada:** consultas sem privilégio, mutações apenas sob confirmação e `sudo`, path fixo do atualizador, mensagens e `|| true` idênticos; `crias-update.sh`, migração real e política de manutenção não sofrem alteração.
 - **Limites:** os testes novos são contraprovas de navegação e de argumentos com chamadas simuladas. Não exercitam rede real, atualização em host ativo ou problemas de manutenção do Arch; os testes existentes de atualização e migração com releases oficiais em CI continuam obrigatórios. Não houve release neste ciclo.
+
+## Revisão do inventário (schema 2)
+
+A auditoria #49 corrige a contagem de produção: testes em subprojetos, arquivos Go _test.go e arquivos gerados identificados por nome/cabeçalho deixam de ser classificados como produção. Os totais históricos schema 1 são preservados como observações antigas, não diretamente comparáveis. Recalcule ambos os refs com `python3 tools/quality-report.py --compare-ref SHA` para uma comparação homogênea. A métrica continua observacional, não é cobertura ou nota de qualidade.

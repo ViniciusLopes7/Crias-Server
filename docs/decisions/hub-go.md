@@ -1,6 +1,6 @@
 # ADR — Nova geração do Crias Hub em Go
 
-- Estado: decisão aprovada em 25/11/2026; implementação não iniciada.
+- Estado: decisão aprovada em 25/11/2026. C00–C03 implementados experimentalmente; M2 e gates físicos/SSH continuam abertos. Estado de implementação e evidências: [C03](../hub-c03-metrics.md), [auditoria #49](https://github.com/ViniciusLopes7/Crias-Server/issues/49).
 - Épico e requisitos detalhados: [#22](https://github.com/ViniciusLopes7/Crias-Server/issues/22).
 - Sequência: [roadmap](../../ROADMAP.md). Evidências pré-migração: [C00](../hub-c00-baseline.md).
 
