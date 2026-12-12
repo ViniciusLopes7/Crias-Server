@@ -10,12 +10,16 @@ import os
 import platform
 import re
 import shutil
-import statistics
 import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
+
+# Keep extracted test packages immutable; runpy callers use the same helper.
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from hub_validation_common import metric_summary, legacy_report
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = {"quick": (3, 5, 2), "full": (30, 600, 15)}
@@ -35,7 +39,7 @@ def digest(path):
 # It is an integrity check, not a signature or proof of provenance.
 PACKAGE_REQUIRED = {
     "SOURCE_COMMIT", "VERSION", "WORKFLOW_RUN", "bin/crias-tui-next",
-    "reference/tools/hub-vm-validation.py",
+    "reference/tools/hub-vm-validation.py", "reference/tools/hub_validation_common.py",
     "reference/tools/hub-baseline.py", "reference/tools/hub-gum-baseline.py",
     "reference/tests/hub-c01-pty-test.py", "reference/tests/hub-c03-evidence-test.py",
     "reference/tests/hub-gum-negative-test.py", "reference/tests/hub-vm-validation-test.py",
@@ -67,6 +71,14 @@ def verify_package(package):
         entries[name] = expected
     if not PACKAGE_REQUIRED <= entries.keys():
         raise ValueError("incomplete package manifest")
+    actual = set()
+    for path in package.rglob("*"):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise ValueError("unexpected package entry")
+        if path.is_file() and path != manifest:
+            actual.add(path.relative_to(package).as_posix())
+    if actual != entries.keys():
+        raise ValueError("unlisted package files")
     sha = (package / "SOURCE_COMMIT").read_text().strip()
     run = (package / "WORKFLOW_RUN").read_text().strip()
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or not re.fullmatch(r"[0-9]+", run):
@@ -90,14 +102,6 @@ def report_from_log(path, prefix=None):
     if len(rows) != 1:
         raise ValueError("missing or repeated benchmark marker")
     return json.loads(rows[0])
-
-
-def metric_summary(values):
-    if not values:
-        return None
-    values = sorted(values)
-    return {"count": len(values), "median": statistics.median(values),
-            "p95_nearest_rank": values[math.ceil(len(values) * 0.95) - 1], "max": values[-1]}
 
 
 def telemetry_summary(data, binary_hash, count, idle):
@@ -138,8 +142,11 @@ def telemetry_summary(data, binary_hash, count, idle):
                 or metric_summary([n for row in v["samples"] for n in row["navigation_ms"]]) != v["navigation_ms"]):
             raise ValueError("latency summary does not match sessions")
         last = raw[-1]
-        if not math.isclose(last[0] / 1e9, q["cpu_sample_seconds"], abs_tol=1e-9):
-            raise ValueError("CPU interval does not match raw timestamps")
+        duration = last[0] / 1e9
+        if (not math.isfinite(q["seconds"]) or duration < idle
+                or not math.isclose(duration, q["cpu_sample_seconds"], abs_tol=1e-9)
+                or abs(duration - q["seconds"]) > max(1.0, 0.05 * idle)):
+            raise ValueError("CPU interval does not match requested idle and raw timestamps")
         cpu = 100 * (last[1] + last[2]) / hz / (last[0] / 1e9)
         if not math.isclose(cpu, q["cpu_main_plus_waited_percent_one_core"], abs_tol=1e-9):
             raise ValueError("CPU summary does not match raw ticks")
@@ -218,7 +225,7 @@ class Suite:
     def parse(self, name, callback):
         try:
             result = callback()
-        except (OSError, ValueError, KeyError, TypeError, IndexError, ZeroDivisionError):
+        except (OSError, ValueError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError):
             self.note(name, "FAIL")
             return None
         self.note(name, "PASS")
@@ -378,15 +385,16 @@ def main():
                 raise ValueError("trusted installed legacy script required")
             suite.report["legacy_sha256"] = digest(legacy)
             suite.step("gum-negative", [py, ROOT / "tests/hub-gum-negative-test.py"],
-                       marker=b"OK: C00 Gum benchmark negative contracts (9 cases)", timeout=60)
+                       marker=b"OK: C00 Gum benchmark negative contracts (11 cases)", timeout=60)
             if suite.step("legacy-numeric", [py, ROOT / "tools/hub-baseline.py", "--hub", legacy,
                                             "--mode", "host", "--samples", count]):
-                suite.parse("legacy-numeric-json", lambda: report_from_log(out / "legacy-numeric.log"))
+                suite.report["legacy_numeric"] = suite.parse("legacy-numeric-json", lambda: legacy_report(
+                    report_from_log(out / "legacy-numeric.log"), suite.report["legacy_sha256"], count))
             if suite.step("legacy-gum", [py, ROOT / "tools/hub-gum-baseline.py", "--hub", legacy,
                                         "--mode", "host", "--samples", count, "--idle-seconds", idle, "--no-color"]):
-                suite.parse("legacy-gum-json", lambda: report_from_log(out / "legacy-gum.log"))
-            if digest(legacy) != suite.report["legacy_sha256"]:
-                suite.note("legacy-unchanged", "FAIL")
+                suite.report["legacy_gum"] = suite.parse("legacy-gum-json", lambda: legacy_report(
+                    report_from_log(out / "legacy-gum.log"), suite.report["legacy_sha256"], count, gum=True, idle=idle))
+            suite.note("legacy-unchanged", "PASS" if digest(legacy) == suite.report["legacy_sha256"] else "FAIL")
         else:
             suite.note("legacy-comparison", "SKIP")
         # PTY harness owns child cleanup and per-frame deadlines. Do not kill
@@ -403,7 +411,7 @@ def main():
         suite.note("module-locks-unchanged", "PASS" if all(digest(module / n) == h for n, h in locks.items()) else "FAIL")
         if args.package:
             suite.note("package-unchanged", "PASS" if verify_package(package) == package_info else "FAIL")
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"Validação interrompida: {exc}", file=sys.stderr)
         suite.note("preflight-or-execution", "FAIL")
     except KeyboardInterrupt:

@@ -36,7 +36,7 @@ def missing_gum():
     print("PASS: missing Gum fails without auto-install")
 
 
-def run_case(directory, name, body, expected, gum_version="echo fixture-gum"):
+def run_case(directory, name, body, expected, gum_version="echo fixture-gum", idle="0"):
     # This is a CLI negative test, not a measurement of real Gum.
     gum = directory / "gum"
     gum.write_text("#!/bin/bash\n" + gum_version + "\n")
@@ -45,7 +45,7 @@ def run_case(directory, name, body, expected, gum_version="echo fixture-gum"):
     hub.write_text("main() {\n" + body + "\n}\n")
     result = subprocess.run(
         [sys.executable, str(TOOL), "--hub", str(hub), "--gum-dir", str(directory),
-         "--samples", "1", "--timeout", "1"],
+         "--samples", "1", "--timeout", "1", "--idle-seconds", idle],
         capture_output=True, text=True, timeout=15,
     )
     assert result.returncode == 1, (name, result.returncode, result.stderr)
@@ -72,7 +72,12 @@ def main():
         run_case(directory, "silent timeout", "sleep 5", "expected real Gum frame not observed")
         run_case(directory, "bounded output", "head -c 300000 /dev/zero; sleep 5",
                  "unexpected frame output exceeds limit")
-    print("OK: C00 Gum benchmark negative contracts (9 cases)")
+        # Output during the idle period used to bypass frame checks.
+        for marker, expected in (("modo numerado", "Gum route fell back to numeric menu"),
+                                 ("BENCHMARK: forbidden administrative operation", "unexpected administrative operation")):
+            body = "printf 'Menu principal\\nSair\\n'; sleep 0.1; printf '%s' '" + marker[:8] + "'; sleep 0.1; printf '%s\\n' '" + marker[8:] + "'; sleep 3"
+            run_case(directory, "idle split " + marker, body, expected, idle="1")
+    print("OK: C00 Gum benchmark negative contracts (11 cases)")
 
 
 if __name__ == "__main__":

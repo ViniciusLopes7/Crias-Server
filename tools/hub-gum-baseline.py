@@ -18,15 +18,19 @@ import re
 import select
 import shutil
 import signal
-import statistics
 import struct
 import subprocess
 import termios
 import time
 from pathlib import Path
 
+# Keep extracted test packages immutable; runpy callers use the same helper.
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from hub_validation_common import ESCAPES, OutputGuard, metric_summary as stats
+
 MAX_FRAME = 256 * 1024
-ESCAPES = re.compile(rb"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]")
 BOOTSTRAP = r"""
 source "$1"
 hub_ensure_gum() { :; }
@@ -42,17 +46,12 @@ main
 """
 
 
-def stats(values: list[float]) -> dict:
-    values = sorted(values)
-    return {"count": len(values), "median": statistics.median(values),
-            "p95_nearest_rank": values[math.ceil(len(values)*0.95)-1], "max": values[-1]}
-
-
 class Terminal:
     def __init__(self, fd: int, timeout: float) -> None:
         self.fd = fd
         self.timeout = timeout
         self.bytes = 0
+        self.guard = OutputGuard(gum=True)
 
     def read(self, timeout: float) -> bytes:
         if not select.select([self.fd], [], [], max(0, timeout))[0]:
@@ -65,6 +64,7 @@ class Terminal:
             raise EOFError("PTY closed") from exc
         if not chunk:
             raise EOFError("PTY closed")
+        self.guard.inspect(chunk)
         self.bytes += len(chunk)
         return chunk
 
@@ -77,10 +77,6 @@ class Terminal:
             if len(data) > MAX_FRAME:
                 raise RuntimeError("unexpected frame output exceeds limit")
             plain = ESCAPES.sub(b"", data)
-            if b"modo numerado" in plain:
-                raise RuntimeError("Gum route fell back to numeric menu")
-            if b"forbidden" in plain:
-                raise RuntimeError("unexpected administrative operation")
             index = plain.find(header)
             if index >= 0 and last in plain[index+len(header):]:
                 return (time.monotonic_ns()-start)/1e6
@@ -169,6 +165,16 @@ def sample(hub: Path, mode: str, stack: str, timeout: float, idle: float,
             result, status = os.waitpid(pid, os.WNOHANG)
             if result:
                 reaped = True
+                # Inspect queued output even when the process exited before
+                # the next select; a final violation is still a failure.
+                for _ in range(64):
+                    try:
+                        if not terminal.read(0):
+                            break
+                    except EOFError:
+                        break
+                else:
+                    raise RuntimeError("unexpected final Gum output")
                 if os.waitstatus_to_exitcode(status) != 0:
                     raise RuntimeError("Hub exited unsuccessfully")
                 return {"startup_ms": startup, "navigation_ms": [enter, back],

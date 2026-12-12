@@ -12,11 +12,16 @@ import os
 import pty
 import select
 import signal
-import statistics
 import struct
 import termios
 import time
 from pathlib import Path
+
+# Keep extracted test packages immutable; runpy callers use the same helper.
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from hub_validation_common import metric_summary as summary
 
 LIMIT = 512 * 1024
 TIMEOUT = 12
@@ -276,13 +281,6 @@ def process_snapshot(pid: int) -> tuple[int, int]:
     ticks = int(fields[11])+int(fields[12])
     rss = int(fields[21])*os.sysconf("SC_PAGE_SIZE")//1024
     return ticks, rss
-
-
-def summary(values: list[float]) -> dict:
-    ordered = sorted(values)
-    return {"count": len(ordered), "median": statistics.median(ordered),
-            "p95_nearest_rank": ordered[math.ceil(len(ordered)*0.95)-1],
-            "max": ordered[-1]}
 
 
 def benchmark(binary: Path, count: int, idle_seconds: float) -> dict:

@@ -29,3 +29,34 @@ bad = subprocess.run(
 )
 assert bad.returncode != 0 and not bad.stdout
 print("OK: benchmark PTY fixture, both stacks, JSON and invalid argument")
+
+# Regression: a correct prompt alone cannot establish the destination.
+import os
+import tempfile
+
+assert os.geteuid() != 0
+with tempfile.TemporaryDirectory() as tmp:
+    fixture = Path(tmp) / "hub.sh"
+    prompt = "Escolha (numero ou nome, Enter para voltar): "
+    good = (
+        "main() {\n"
+        "printf 'Menu principal — Minecraft\\nSair\\n%s' '" + prompt + "'; read -r _\n"
+        "printf 'Servidor — Minecraft\\nVoltar\\n%s' '" + prompt + "'; read -r _\n"
+        "printf 'Menu principal — Minecraft\\nSair\\n%s' '" + prompt + "'; read -r _\n"
+        "printf 'Crias-Server Hub encerrado.\\n'\n}\n"
+    )
+    for body, marker in (
+        (good.replace("Servidor — Minecraft", "WRONG SCREEN"), "unexpected numeric menu frame"),
+        (good.replace("main() {", "main() {\n(sudo echo intercepted) || :"),
+         "unexpected administrative operation"),
+        (good.replace("printf 'Crias-Server Hub encerrado.", "(sudo echo intercepted) || :\nprintf 'Crias-Server Hub encerrado."),
+         "unexpected administrative operation"),
+    ):
+        fixture.write_text(body)
+        bad = subprocess.run([sys.executable, str(tool), "--hub", str(fixture),
+                              "--samples", "1", "--timeout", "2"],
+                             capture_output=True, text=True, timeout=10)
+        assert bad.returncode == 1 and not bad.stdout, bad
+        assert marker in bad.stderr, bad.stderr
+print("OK: numeric menu identity and forbidden output regressions")
+

@@ -98,3 +98,35 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         raise AssertionError("symlink accepted")
 print("OK: standalone package manifest contracts")
+
+# Legacy JSON must prove identity, count, and all latency aggregates.
+legacy = {"schema": 1, "mode": "host", "hub_sha256": "a"*64,
+          "samples": [{"startup_ms": 20, "navigation_ms": [16, 17],
+                       "rss_at_first_prompt_kib": 8000, "cpu_seconds_whole_sample": 0.05}]}
+for field, values in (("startup_ms", [20]), ("navigation_ms", [16, 17]),
+                      ("rss_at_first_prompt_kib", [8000]), ("cpu_seconds_whole_sample", [0.05])):
+    legacy[field] = ns["metric_summary"](values)
+assert ns["legacy_report"](legacy, "a"*64, 1)["samples"] == 1
+for field, value in (("schema", 2), ("hub_sha256", "b"*64), ("samples", []),
+                     ("navigation_ms", {"count": 2, "median": 99})):
+    bad = copy.deepcopy(legacy)
+    bad[field] = value
+    try:
+        ns["legacy_report"](bad, "a"*64, 1)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid legacy report accepted")
+bad = copy.deepcopy(report)
+short = bad["modes"]["balanced"]["idle"]
+short["raw_samples"][1][0] = 1000000000
+short["cpu_sample_seconds"] = 1
+short["cpu_main_plus_waited_percent_one_core"] = 30
+try:
+    summarize(bad, "a"*64, 1, 60)
+except ValueError:
+    pass
+else:
+    raise AssertionError("short CPU interval accepted")
+print("OK: legacy JSON and idle interval regression contracts")
+

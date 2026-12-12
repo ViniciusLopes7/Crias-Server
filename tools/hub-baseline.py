@@ -16,11 +16,16 @@ import pty
 import resource
 import select
 import signal
-import statistics
 import subprocess
 import termios
 import time
 from pathlib import Path
+
+# Keep extracted test packages immutable; runpy callers use the same helper.
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from hub_validation_common import OutputGuard, metric_summary as summary
 
 PROMPT = b"Escolha (numero ou nome, Enter para voltar): "
 MAX_OUTPUT = 65536
@@ -44,11 +49,18 @@ main
 """
 
 
-def wait_prompt(fd: int, pending: bytes, timeout: float) -> bytes:
+def wait_prompt(fd: int, pending: bytes, timeout: float, guard: OutputGuard,
+                header: bytes, last: bytes) -> bytes:
     deadline = time.monotonic() + timeout
+    if PROMPT in pending:
+        raise RuntimeError("unexpected residual numeric prompt")
     while True:
         if PROMPT in pending:
-            return pending.split(PROMPT, 1)[1]
+            frame, rest = pending.split(PROMPT, 1)
+            index = frame.find(header)
+            if index < 0 or last not in frame[index + len(header):] or PROMPT in rest:
+                raise RuntimeError("unexpected numeric menu frame")
+            return rest
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not select.select([fd], [], [], remaining)[0]:
             raise TimeoutError("numeric menu prompt not received")
@@ -60,6 +72,7 @@ def wait_prompt(fd: int, pending: bytes, timeout: float) -> bytes:
             raise
         if not block:
             raise RuntimeError("Hub closed the PTY before the expected prompt")
+        guard.inspect(block)
         pending += block
         if len(pending) > MAX_OUTPUT:
             raise RuntimeError("unexpected output exceeded benchmark limit")
@@ -94,18 +107,41 @@ def sample(hub: Path, mode: str, stack: str, timeout: float) -> dict:
         )
         os.close(slave)
         slave = -1
-        pending = wait_prompt(master, b"", timeout)
+        guard = OutputGuard()
+        pending = wait_prompt(master, b"", timeout, guard, b"Menu principal", b"Sair")
         startup_ms = (time.monotonic_ns() - started) / 1e6
         first_rss = rss_kib(child.pid)
         navigation_ms = []
-        for key in (b"1\n", b"\n"):
+        for key, header, last in ((b"1\n", "Servidor —".encode(), b"Voltar"),
+                                  (b"\n", b"Menu principal", b"Sair")):
             started = time.monotonic_ns()
             os.write(master, key)
-            pending = wait_prompt(master, pending, timeout)
+            pending = wait_prompt(master, pending, timeout, guard, header, last)
             navigation_ms.append((time.monotonic_ns() - started) / 1e6)
         os.write(master, b"\n")  # exit main; no write operation selected
-        if child.wait(timeout=timeout) != 0:
+        deadline = time.monotonic() + timeout
+        final = pending
+        while time.monotonic() < deadline:
+            if not select.select([master], [], [], min(0.1, max(0, deadline-time.monotonic())))[0]:
+                if child.poll() is not None:
+                    break
+                continue
+            try:
+                chunk = os.read(master, 4096)
+            except OSError as exc:
+                if exc.errno != errno.EIO:
+                    raise
+                break
+            if not chunk:
+                break
+            guard.inspect(chunk)
+            final += chunk
+            if len(final) > MAX_OUTPUT:
+                raise RuntimeError("unexpected final numeric output")
+        if child.wait(timeout=max(0.01, deadline-time.monotonic())) != 0:
             raise RuntimeError(f"Hub exit status {child.returncode}")
+        if b"Crias-Server Hub encerrado." not in final or PROMPT in final:
+            raise RuntimeError("numeric menu did not exit normally")
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
         return {
             "startup_ms": startup_ms,
@@ -128,15 +164,6 @@ def sample(hub: Path, mode: str, stack: str, timeout: float) -> dict:
         os.close(master)
 
 
-def summary(values: list[float]) -> dict:
-    ordered = sorted(values)
-    return {
-        "count": len(ordered),
-        "median": statistics.median(ordered),
-        "p95_nearest_rank": ordered[math.ceil(0.95 * len(ordered)) - 1],
-        "max": ordered[-1],
-    }
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -147,6 +174,8 @@ def main() -> None:
     parser.add_argument("--samples", type=int, default=30)
     parser.add_argument("--timeout", type=float, default=10.0)
     args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("run as a non-root test user")
     if not 1 <= args.samples <= 200 or not math.isfinite(args.timeout) or not 0 < args.timeout <= 60:
         parser.error("samples must be 1..200; timeout must be >0 and <=60 seconds")
     hub = args.hub.resolve(strict=True)
