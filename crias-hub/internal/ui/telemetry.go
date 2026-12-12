@@ -8,6 +8,8 @@ import (
 
 func availability(s metrics.Availability) string {
 	switch s {
+	case metrics.Partial:
+		return "parcial"
 	case metrics.Waiting:
 		return "aguardando"
 	case metrics.Permission:
@@ -23,16 +25,28 @@ func availability(s metrics.Availability) string {
 	}
 }
 
+func partialSuffix(state metrics.Availability) string {
+	if state == metrics.Partial {
+		return " (parcial)"
+	}
+	return ""
+}
+
 func percent(s metrics.Sample) string {
-	if !s.Valid() || s.Unit != metrics.Percent {
-		return availability(s.State)
+	state := s.Diagnostic(metrics.Percent)
+	if state != metrics.Available {
+		return availability(state)
+	}
+	if s.Value < 0 || s.Value > 100 {
+		return availability(metrics.Invalid)
 	}
 	return fmt.Sprintf("%.1f%%", s.Value)
 }
 
 func memoryText(s metrics.Sample) string {
-	if !s.Valid() || s.Unit != metrics.Bytes {
-		return availability(s.State)
+	state := s.Diagnostic(metrics.Bytes)
+	if state != metrics.Available {
+		return availability(state)
 	}
 	return fmt.Sprintf("%.0f MiB", s.Value/1048576)
 }
@@ -42,10 +56,10 @@ func hostSummary(s metrics.Snapshot) string {
 }
 
 func inventory(label string, state metrics.Availability, n int) line {
-	if state != metrics.Available {
+	if !state.Readable() {
 		return line{label + ": " + availability(state), muted}
 	}
-	return line{fmt.Sprintf("%s: %d identificados", label, n), normal}
+	return line{fmt.Sprintf("%s: %d identificados%s", label, n, partialSuffix(state)), normal}
 }
 
 func telemetryRows(s metrics.Snapshot, hardware bool) []line {

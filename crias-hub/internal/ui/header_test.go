@@ -101,3 +101,24 @@ func TestPackagePowerDiagnosticParity(t *testing.T) {
 		}
 	}
 }
+
+func TestPartialHeaderAndInvalidUnits(t *testing.T) {
+	r := metrics.Reading[metrics.Sensors]{State: metrics.Partial}
+	r.Data.Values = []metrics.Sensor{
+		{Driver: "coretemp", Label: "Package id 0", Value: metrics.Sample{State: metrics.Permission, Unit: metrics.Celsius}},
+		{Driver: "amdgpu", Label: "edge", Value: metrics.Sample{State: metrics.Available, Unit: metrics.Celsius, Value: 90}},
+	}
+	if got := cpuTemperature(r); got != "Temp CPU (parcial): sem permissão" {
+		t.Fatal(got)
+	}
+	r.Data.Values[0].Value = metrics.Sample{State: metrics.Available, Unit: metrics.Celsius, Value: 42}
+	if got := cpuTemperature(r); got != "CPU pacote máx (parcial): 42.0°C" {
+		t.Fatal(got)
+	}
+	if got := percent(metrics.Sample{State: metrics.Available, Unit: metrics.Bytes, Value: 42}); got != "inválido" {
+		t.Fatal(got)
+	}
+	if got := memoryText(metrics.Sample{State: metrics.Available, Unit: metrics.Bytes, Value: -1}); got != "inválido" {
+		t.Fatal(got)
+	}
+}

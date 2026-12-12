@@ -10,8 +10,23 @@ import (
 // Only CPU package readings with known driver semantics qualify for the
 // header. Never substitute GPU, NVMe or an ambiguous ACPI zone.
 func cpuTemperature(r metrics.Reading[metrics.Sensors]) string {
-	if r.State != metrics.Available {
+	if !r.State.Readable() {
 		return "Temp CPU: " + availability(r.State)
+	}
+	best := metrics.Unavailable
+	rank := func(state metrics.Availability) int {
+		switch state {
+		case metrics.Invalid:
+			return 4
+		case metrics.Permission:
+			return 3
+		case metrics.Stale:
+			return 2
+		case metrics.Waiting:
+			return 1
+		default:
+			return 0
+		}
 	}
 	for _, candidate := range []struct {
 		driver string
@@ -29,7 +44,14 @@ func cpuTemperature(r metrics.Reading[metrics.Sensors]) string {
 			if candidate.prefix {
 				match = strings.HasPrefix(v.Label, candidate.label)
 			}
-			if v.Driver != candidate.driver || !match || v.Value.Unit != metrics.Celsius || !v.Value.Valid() {
+			if v.Driver != candidate.driver || !match {
+				continue
+			}
+			state := v.Value.Diagnostic(metrics.Celsius)
+			if rank(state) > rank(best) {
+				best = state
+			}
+			if state != metrics.Available {
 				continue
 			}
 			if !highest.Valid() || v.Value.Value > highest.Value {
@@ -37,10 +59,10 @@ func cpuTemperature(r metrics.Reading[metrics.Sensors]) string {
 			}
 		}
 		if highest.Valid() {
-			return fmt.Sprintf("%s: %.1f°C", candidate.title, highest.Value)
+			return fmt.Sprintf("%s%s: %.1f°C", candidate.title, partialSuffix(r.State), highest.Value)
 		}
 	}
-	return "Temp CPU: indisponível"
+	return "Temp CPU" + partialSuffix(r.State) + ": " + availability(best)
 }
 
 // Powercap domains may overlap. Only a single named package can be
@@ -77,8 +99,8 @@ func packagePower(r metrics.Reading[metrics.PowerDomains]) string {
 }
 
 func batteryHeader(r metrics.Reading[metrics.PowerSupplies]) string {
-	const label = "Bat: "
-	if r.State != metrics.Available {
+	label := "Bat" + partialSuffix(r.State) + ": "
+	if !r.State.Readable() {
 		return label + availability(r.State)
 	}
 	var batteries []metrics.Battery
@@ -93,9 +115,6 @@ func batteryHeader(r metrics.Reading[metrics.PowerSupplies]) string {
 		return label + "ausente"
 	case 1:
 		b := batteries[0]
-		if b.Capacity.Valid() && b.Capacity.Unit == metrics.Percent && (b.Capacity.Value < 0 || b.Capacity.Value > 100) {
-			return label + "inválido"
-		}
 		return label + percent(b.Capacity)
 	default:
 		return label + "múltiplas"

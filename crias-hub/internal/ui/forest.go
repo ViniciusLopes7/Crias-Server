@@ -252,7 +252,11 @@ func Render(s app.State, opt Options) string {
 		lines = append(lines, line{strings.Repeat("-", min(width, 100)), muted})
 		lines = append(lines, line{"Área: " + s.Section(), heading})
 		if opt.Telemetry != nil && s.Tab == 2 && s.Detail {
-			lines = append(lines, hardwarePage(*opt.Telemetry, opt.Monitor.HardwarePage)...)
+			view := opt.Monitor.Hardware
+			if view == nil {
+				view = NewHardwareView(*opt.Telemetry)
+			}
+			lines = append(lines, view.page(opt.Monitor.HardwarePage)...)
 			footer = "↑ ↓: páginas | F6: foco | Esc: voltar | Q: sair"
 		} else if opt.Telemetry != nil && s.Tab == 4 {
 			lines = append(lines, serviceRows(opt.Telemetry.Services)...)

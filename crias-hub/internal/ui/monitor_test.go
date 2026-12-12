@@ -78,3 +78,27 @@ func TestHardwareWrapAndEntryHint(t *testing.T) {
 		t.Fatal("wrapped reading lost", all.String())
 	}
 }
+
+func TestCachedHardwareViewParity(t *testing.T) {
+	s := metrics.Snapshot{}
+	s.Hardware.Sensors.State = metrics.Partial
+	s.Hardware.Sensors.Data.Coverage = metrics.Coverage{Failed: 1, Worst: metrics.Permission}
+	s.Hardware.Sensors.Data.Values = []metrics.Sensor{{
+		ID: "hwmon0", Label: "fixture-sensor", Value: metrics.Sample{State: metrics.Available, Unit: metrics.RPM, Value: 42},
+	}}
+	v := NewHardwareView(s)
+	state := app.New().Resize(80, 24)
+	state.Tab, state.Detail = 2, true
+	var all strings.Builder
+	for page := 0; page < v.Pages(); page++ {
+		base := Render(state, Options{Telemetry: &s, Monitor: MonitorView{HardwarePage: page}})
+		cached := Render(state, Options{Telemetry: &s, Monitor: MonitorView{HardwarePage: page, Hardware: v}})
+		if cached != base {
+			t.Fatal("cached page differs", page)
+		}
+		all.WriteString(cached)
+	}
+	if !strings.Contains(all.String(), "fixture-sensor") || !strings.Contains(all.String(), "Cobertura parcial") {
+		t.Fatal(all.String())
+	}
+}

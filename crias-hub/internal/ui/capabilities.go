@@ -8,7 +8,7 @@ import (
 )
 
 func capabilityText(c metrics.Capability) string {
-	if c.Group != metrics.Available {
+	if !c.Group.Readable() {
 		return c.Name + ": " + availability(c.Group)
 	}
 	var parts []string
@@ -29,9 +29,9 @@ func capabilityText(c metrics.Capability) string {
 		}
 	}
 	if len(parts) == 0 {
-		return c.Name + ": nenhum canal identificado"
+		return c.Name + partialSuffix(c.Group) + ": nenhum canal identificado"
 	}
-	return c.Name + ": " + strings.Join(parts, " / ")
+	return c.Name + partialSuffix(c.Group) + ": " + strings.Join(parts, " / ")
 }
 
 func capabilityRows(h metrics.HardwareSnapshot) []line {

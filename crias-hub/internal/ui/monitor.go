@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ type MonitorView struct {
 	CPU          metrics.Stats
 	RAM          metrics.Stats
 	HardwarePage int
+	Hardware     *HardwareView
 }
 
 func monitorSettings(p metrics.Profile) []line {
@@ -28,8 +28,9 @@ func monitorSettings(p metrics.Profile) []line {
 	return []line{
 		{"Monitoramento: " + name, heading},
 		{"P: alternar perfil de coleta", normal},
-		{fmt.Sprintf("CPU/RAM: %s | Sensores: %s", p.Interval(time.Second), p.Interval(2*time.Second)), normal},
-		{fmt.Sprintf("Bateria: %s | Espaço: %s", p.Interval(10*time.Second), p.Interval(30*time.Second)), normal},
+		{fmt.Sprintf("CPU/RAM: %s | Sensores: %s", p.Interval(metrics.FastCadence), p.Interval(metrics.SensorCadence)), normal},
+		{fmt.Sprintf("Bateria: %s | Espaço: %s", p.Interval(metrics.BatteryCadence), p.Interval(metrics.SpaceCadence)), normal},
+		{fmt.Sprintf("Serviços: %s | troca após ciclo atual", p.Interval(metrics.ServiceCadence)), normal},
 		{"Válido nesta sessão; sem alterar energia ou hardware.", muted},
 	}
 }
@@ -75,17 +76,15 @@ func deviceLabel(s string) string {
 }
 
 func measurement(s metrics.Sample) string {
-	if s.State != metrics.Available && s.State != metrics.Estimated {
-		return availability(s.State)
-	}
-	if math.IsNaN(s.Value) || math.IsInf(s.Value, 0) {
-		return "inválido"
+	state := s.Diagnostic(s.Unit)
+	if state != metrics.Available && state != metrics.Estimated {
+		return availability(state)
 	}
 	unit := string(s.Unit)
 	switch s.Unit {
 	case metrics.Percent, metrics.MHz, metrics.Celsius, metrics.RPM, metrics.Watts, metrics.WattHours, metrics.AmpHours, metrics.Volts, metrics.Amps, metrics.Joules, metrics.BytesRate:
 	default:
-		return "indisponível"
+		return "inválido"
 	}
 	prefix := ""
 	if s.State == metrics.Estimated {
@@ -99,11 +98,16 @@ func hardwareRows(s metrics.Snapshot) []line {
 	rows := capabilityRows(h)
 	group := func(label string, state metrics.Availability, count int) bool {
 		rows = append(rows, inventory(label, state, count))
-		return state == metrics.Available
+		return state.Readable()
 	}
 	add := func(text string) {
 		for _, part := range wrapHardware(text) {
 			rows = append(rows, line{part, normal})
+		}
+	}
+	coverage := func(c metrics.Coverage) {
+		if c.Failed > 0 {
+			add(fmt.Sprintf("Cobertura parcial: %d falhas (%s)", c.Failed, availability(c.Worst)))
 		}
 	}
 	if group("Políticas CPU", h.Frequencies.State, len(h.Frequencies.Data.Policies)) {
@@ -122,6 +126,7 @@ func hardwareRows(s metrics.Snapshot) []line {
 		data metrics.Reading[metrics.Sensors]
 	}{{"Sensores hwmon", h.Sensors}, {"Zonas térmicas", h.Thermal}} {
 		if group(g.name, g.data.State, len(g.data.Data.Values)) {
+			coverage(g.data.Data.Coverage)
 			for _, v := range g.data.Data.Values {
 				add(deviceLabel(v.ID+" "+v.Driver+" "+v.Label) + ": " + measurement(v.Value))
 				if v.Alert != "" && v.Alert != metrics.ThermalUnknown {
@@ -139,6 +144,7 @@ func hardwareRows(s metrics.Snapshot) []line {
 	}
 	add("Potência total do host: indisponível")
 	if group("Baterias e fontes", h.Supplies.State, len(h.Supplies.Data.Batteries)+len(h.Supplies.Data.External)) {
+		coverage(h.Supplies.Data.Coverage)
 		for _, b := range h.Supplies.Data.Batteries {
 			id := deviceLabel(b.ID)
 			status := availability(b.StatusState)
@@ -170,6 +176,7 @@ func hardwareRows(s metrics.Snapshot) []line {
 		data       metrics.Reading[metrics.Transfers]
 	}{{"Rede", "RX/TX", h.Network}, {"Disco", "leitura/escrita", h.Disk}} {
 		if group(g.name, g.data.State, len(g.data.Data.Values)) {
+			coverage(g.data.Data.Coverage)
 			for _, v := range g.data.Data.Values {
 				add(deviceLabel(v.ID) + " " + g.directions + ": " + measurement(v.ReadRate) + " / " + measurement(v.WriteRate))
 			}
@@ -218,15 +225,30 @@ func wrapHardware(text string) []string {
 // including the wrapped tab bar and footer. All rows remain reachable.
 const hardwarePageSize = 6
 
-func HardwarePages(s metrics.Snapshot) int {
-	return max(1, (len(hardwareRows(s))+hardwarePageSize-1)/hardwarePageSize)
+// HardwareView is a derived, immutable page model for one snapshot.
+// Counting and rendering pages reuse the same formatted inventory.
+type HardwareView struct {
+	rows []line
 }
 
-func hardwarePage(s metrics.Snapshot, page int) []line {
-	rows := hardwareRows(s)
-	pages := max(1, (len(rows)+hardwarePageSize-1)/hardwarePageSize)
+func NewHardwareView(s metrics.Snapshot) *HardwareView {
+	return &HardwareView{rows: hardwareRows(s)}
+}
+
+func (v *HardwareView) Pages() int {
+	return max(1, (len(v.rows)+hardwarePageSize-1)/hardwarePageSize)
+}
+
+func HardwarePages(s metrics.Snapshot) int { return NewHardwareView(s).Pages() }
+
+func (v *HardwareView) page(page int) []line {
+	pages := v.Pages()
 	page = min(max(page, 0), pages-1)
 	start := page * hardwarePageSize
 	out := []line{{fmt.Sprintf("Hardware %d/%d | ~ estimado | somente leitura", page+1, pages), heading}}
-	return append(out, rows[start:min(len(rows), start+hardwarePageSize)]...)
+	return append(out, v.rows[start:min(len(v.rows), start+hardwarePageSize)]...)
+}
+
+func hardwarePage(s metrics.Snapshot, page int) []line {
+	return NewHardwareView(s).page(page)
 }

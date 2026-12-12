@@ -35,7 +35,12 @@ func (m *model) monitorKey(key string) bool {
 		m.refreshMonitor()
 		return true
 	case m.state.Tab == 2 && m.state.Detail && (key == "up" || key == "down"):
-		pages := ui.HardwarePages(*m.snapshot)
+		view := m.monitor.Hardware
+		if view == nil {
+			view = ui.NewHardwareView(*m.snapshot)
+			m.monitor.Hardware = view
+		}
+		pages := view.Pages()
 		delta := 1
 		if key == "up" {
 			delta = -1
@@ -51,7 +56,10 @@ func (m *model) refreshMonitor() {
 		return
 	}
 	if m.state.Tab == 2 && m.state.Detail {
-		m.monitor.HardwarePage = min(m.monitor.HardwarePage, ui.HardwarePages(*m.snapshot)-1)
+		m.monitor.Hardware = ui.NewHardwareView(*m.snapshot)
+		m.monitor.HardwarePage = min(m.monitor.HardwarePage, m.monitor.Hardware.Pages()-1)
+	} else {
+		m.monitor.Hardware = nil
 	}
 	if m.state.Tab == 0 && m.state.Overlay == app.OverlayNone {
 		if m.monitor.Window == 0 {

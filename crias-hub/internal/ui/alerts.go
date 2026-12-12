@@ -20,7 +20,7 @@ func thermalLabel(a metrics.ThermalAlert) string {
 }
 
 func thermalSummary(r metrics.Reading[metrics.Sensors]) string {
-	if r.State != metrics.Available {
+	if !r.State.Readable() {
 		return "Térmico: " + availability(r.State)
 	}
 	checked, warning, critical := 0, 0, 0
@@ -40,7 +40,7 @@ func thermalSummary(r metrics.Reading[metrics.Sensors]) string {
 		}
 	}
 	if checked == 0 {
-		return "Térmico: não avaliado"
+		return "Térmico" + partialSuffix(r.State) + ": não avaliado"
 	}
-	return fmt.Sprintf("Térmico: %d crít | %d alertas | %d avaliados", critical, warning, checked)
+	return fmt.Sprintf("Térmico%s: %d crít | %d alertas | %d avaliados", partialSuffix(r.State), critical, warning, checked)
 }
