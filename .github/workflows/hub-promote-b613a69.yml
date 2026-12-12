@@ -1,0 +1,77 @@
+# One-time promotion of an already tested artifact; never rebuild or merge.
+name: Promote approved Hub C03 test package
+
+on:
+  push:
+    branches: ['release/hub-test-b613a69']
+    paths: ['.github/workflows/hub-promote-b613a69.yml']
+  pull_request:
+    branches: ['fix/hub-c03-audit']
+    types: [opened]
+    paths: ['.github/workflows/hub-promote-b613a69.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hub-test-promotion-b613a69
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.repository == 'ViniciusLopes7/Crias-Server' && ((github.event_name == 'push' && github.ref == 'refs/heads/release/hub-test-b613a69') || (github.event_name == 'pull_request' && github.head_ref == 'release/hub-test-b613a69' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ViniciusLopes7/Crias-Server
+      SOURCE_SHA: b613a6953061788b1e72af2a485762b420dfaa3e
+      CI_RUN: '48932792181'
+      PACKAGE_RUN: '48932792188'
+      ARTIFACT_ID: '16599515143'
+      ARTIFACT_NAME: crias-hub-test-linux-amd64-b613a6953061
+      ZIP_SHA256: 520eeb69e64db1a9cb901b97fa921c59c780c96877061107245ba451c8862880
+    steps:
+      - name: Verify existing CI, artifact and checksums; publish only this SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          for run in "$CI_RUN" "$PACKAGE_RUN"; do
+            gh api "repos/$GH_REPO/actions/runs/$run" |
+              jq -e --arg sha "$SOURCE_SHA" --arg repo "$GH_REPO" \
+                '.head_sha == $sha and .status == "completed" and .conclusion == "success" and .head_repository.full_name == $repo and .head_branch == "fix/hub-c03-audit"'
+          done
+          gh api "repos/$GH_REPO/actions/runs/$PACKAGE_RUN/artifacts" |
+            jq -e --argjson id "$ARTIFACT_ID" --arg name "$ARTIFACT_NAME" --arg digest "sha256:$ZIP_SHA256" \
+              '[.artifacts[] | select(.id == $id and .name == $name and .expired == false and .digest == $digest)] | length == 1'
+          dist="$(mktemp -d)"
+          cd "$dist"
+          archive="$ARTIFACT_NAME.tar.gz"
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  artifact.zip\n' "$ZIP_SHA256" | sha256sum -c -
+          test "$(unzip -Z1 artifact.zip | LC_ALL=C sort)" = "$(printf '%s\n' SHA256SUMS "$archive" | LC_ALL=C sort)"
+          unzip -q artifact.zip
+          test "$(sha256sum "$archive")" = "$(cat SHA256SUMS)"
+          sha256sum -c SHA256SUMS
+          test "$(tar -xOf "$archive" ./SOURCE_COMMIT)" = "$SOURCE_SHA"
+          test "$(tar -xOf "$archive" ./WORKFLOW_RUN)" = "$PACKAGE_RUN"
+          tar -xOf "$archive" ./evidence/build-info.txt | grep -F "vcs.revision=$SOURCE_SHA"
+          tar -xOf "$archive" ./evidence/build-info.txt | grep -F 'vcs.modified=false'
+          tag="hub-test-$SOURCE_SHA"
+          stable="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing release: $tag" >&2
+            exit 1
+          fi
+          gh release create "$tag" "$archive" SHA256SUMS \
+            --target "$SOURCE_SHA" --prerelease --latest=false \
+            --title "Hub experimental C03 - b613a69" \
+            --notes "Experimental Linux AMD64 test package. Exact approved artifact $ARTIFACT_ID from run $PACKAGE_RUN; CI $CI_RUN passed. Source $SOURCE_SHA. No deployment, stable release, or M2 approval. Keep installed Bash Hub intact. Download and verify SHA256SUMS before extracting; use reference/tools/hub-vm-validation.py --package --mode quick or full as a normal user."
+          gh release view "$tag" --json tagName,isPrerelease,isDraft,assets,url |
+            jq -e --arg tag "$tag" --arg archive "$archive" '.tagName == $tag and .isPrerelease == true and .isDraft == false and ([.assets[].name] | sort) == (["SHA256SUMS",$archive] | sort)'
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$stable"
+          printf 'Promoted %s\n' "$tag"
+          cat SHA256SUMS
