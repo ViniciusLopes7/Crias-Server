@@ -6,10 +6,29 @@ import (
 	"unicode/utf8"
 )
 
-var sections = [...]string{"Visão geral", "Servidores", "Hardware", "Backups", "Sistema", "Configurações"}
-var keywords = [...]string{"painel host estado", "minecraft terraria jogos console", "cpu memória ram temperatura energia bateria", "backup histórico retenção restauração", "serviços rede armazenamento doctor ssh tailscale", "interface monitoramento preferências"}
+// The tab catalog is the single source of names, search terms and summaries.
+type sectionInfo struct {
+	name, keywords, summary string
+}
 
-func Sections() [6]string { return sections }
+var sections = [...]sectionInfo{
+	{"Visão geral", "painel host estado", "Painel inicial e estado do host"},
+	{"Servidores", "minecraft terraria jogos console", "Minecraft e Terraria"},
+	{"Hardware", "cpu memória ram temperatura energia bateria", "CPU, memória, temperatura e energia"},
+	{"Backups", "backup histórico retenção restauração", "Histórico, retenção e restauração"},
+	{"Sistema", "serviços rede armazenamento doctor ssh tailscale", "Serviços, rede, armazenamento e Doctor"},
+	{"Configurações", "interface monitoramento preferências", "Interface, monitoramento e preferências"},
+}
+
+func Sections() [6]string {
+	var names [6]string
+	for i, section := range sections {
+		names[i] = section.name
+	}
+	return names
+}
+
+func Summary(tab int) string { return sections[tab].summary }
 
 type Focus uint8
 
@@ -42,7 +61,7 @@ type State struct {
 }
 
 func New() State                { return State{Width: 80, Height: 24} }
-func (s State) Section() string { return sections[s.Tab] }
+func (s State) Section() string { return sections[s.Tab].name }
 
 // SearchUsable prevents selection of results that cannot be displayed.
 func (s State) SearchUsable() bool {
@@ -72,8 +91,8 @@ func fold(text string) string {
 func (s State) SearchResults() []int {
 	terms := strings.Fields(fold(s.Query))
 	results := make([]int, 0, len(sections))
-	for i, name := range sections {
-		text := fold(name + " " + keywords[i])
+	for i, section := range sections {
+		text := fold(section.name + " " + section.keywords)
 		match := true
 		for _, term := range terms {
 			if !strings.Contains(text, term) {

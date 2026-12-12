@@ -112,6 +112,9 @@ func batteryHeader(r metrics.Reading[metrics.PowerSupplies]) string {
 	}
 	switch len(batteries) {
 	case 0:
+		if r.State == metrics.Partial {
+			return label + "indisponível"
+		}
 		return label + "ausente"
 	case 1:
 		b := batteries[0]

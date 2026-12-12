@@ -84,7 +84,7 @@ fi
 if command -v python3 >/dev/null 2>&1; then
     echo ""
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-    echo "TEST: python -m py_compile em todos os .py do bot"
+    echo "TEST: python -m py_compile em todos os .py do bot e ferramentas/testes"
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     py_errors=0
     while IFS= read -r py; do
@@ -95,7 +95,7 @@ if command -v python3 >/dev/null 2>&1; then
             py_errors=$((py_errors + 1))
             FAILED_TESTS+=("python ast: $py")
         fi
-    done < <(find discord-bot -type f -name '*.py' -not -path '*/__pycache__/*' 2>/dev/null | sort)
+    done < <(find discord-bot tools tests -type f -name '*.py' -not -path '*/__pycache__/*' 2>/dev/null | sort)
 
     if [ "$py_errors" -eq 0 ]; then
         echo "→ PASS (todos os .py têm sintaxe válida)"
@@ -233,6 +233,7 @@ run_test "hub-gum-test"                 "tests/hub-gum-test.sh"
 run_test "hub-ssh-console-status-test"  "tests/hub-ssh-console-status-test.sh"
 run_test "hub-service-menu-test"       "tests/hub-service-menu-test.sh"
 run_test "hub-backend-contract-test"  "tests/hub-backend-contract-test.sh"
+run_test "hub-python-contracts"       "tests/run-hub-contracts.sh"
 run_test "hub-memory-menu-test"        "tests/hub-memory-menu-test.sh"
 run_test "chunky-progress-watch-test"  "tests/chunky-progress-watch-test.sh"
 run_test "minecraft-heap-control-test" "tests/minecraft-heap-control-test.sh"

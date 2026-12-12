@@ -215,8 +215,7 @@ jobs:
           bash tests/run-all-contract-test.sh
           # Policy + reproducible baseline smoke (no new LoC threshold).
           python3 tests/quality-report-test.py
-          python3 tests/hub-baseline-test.py
-          python3 tests/hub-gum-negative-test.py
+          bash tests/run-hub-contracts.sh
           python3 tools/quality-report.py --format markdown
           bash tests/stack-installer-test.sh
           bash tests/agent-install-hook-test.sh
@@ -443,30 +442,35 @@ jobs:
       # C03 evidence on its draft PR, then manual validation only after
       # the branch is consolidated. No new artifact or separate job.
       - name: C03 history window microbenchmark
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.event_name == 'workflow_dispatch'
+        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
         working-directory: crias-hub
         run: go test -mod=readonly -run '^$' -bench '^BenchmarkHistoryWindow$' -benchtime=200ms -count=3 ./internal/metrics
 
       - name: C03 terminal width microbenchmark
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.event_name == 'workflow_dispatch'
+        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
         working-directory: crias-hub
         run: go test -mod=readonly -run '^$' -bench '^BenchmarkFitWidth$' -benchtime=200ms -count=3 ./internal/ui
 
+      - name: C03 hardware inventory microbenchmark
+        if: github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
+        working-directory: crias-hub
+        run: go test -mod=readonly -run '^$' -bench '^BenchmarkHardwareInventory$' -benchtime=100ms -count=3 ./internal/ui
+
       - name: C03 telemetry comparison (observational)
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.event_name == 'workflow_dispatch'
+        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
         working-directory: crias-hub
         run: |
           python3 ../tests/hub-c03-evidence-test.py
           python3 ../tests/hub-c01-pty-test.py "$RUNNER_TEMP/crias-tui-next" --compare-telemetry --samples 5 --idle-seconds 60 --warmup-seconds 15
 
       - name: VM validation runner smoke
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.event_name == 'workflow_dispatch'
+        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
         run: |
           python3 tests/hub-vm-validation-test.py
           python3 tools/hub-vm-validation.py --binary "$RUNNER_TEMP/crias-tui-next" --go-only --mode quick --output-parent "$RUNNER_TEMP"
 
       - name: Hub module update inventory (read-only)
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.event_name == 'workflow_dispatch'
+        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
         working-directory: crias-hub
         run: |
           go list -m -u -mod=readonly all

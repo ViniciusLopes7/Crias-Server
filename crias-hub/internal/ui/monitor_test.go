@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -100,5 +101,32 @@ func TestCachedHardwareViewParity(t *testing.T) {
 	}
 	if !strings.Contains(all.String(), "fixture-sensor") || !strings.Contains(all.String(), "Cobertura parcial") {
 		t.Fatal(all.String())
+	}
+}
+
+func BenchmarkHardwareInventory(b *testing.B) {
+	for _, count := range []int{1, 64, 512} {
+		s := metrics.Snapshot{}
+		s.Hardware.Sensors.State = metrics.Available
+		for i := range count {
+			s.Hardware.Sensors.Data.Values = append(s.Hardware.Sensors.Data.Values, metrics.Sensor{
+				ID: fmt.Sprintf("hwmon%d", i), Label: "sensor", Value: metrics.Sample{State: metrics.Available, Unit: metrics.RPM, Value: 42},
+			})
+		}
+		b.Run(fmt.Sprintf("%d/rebuild", count), func(b *testing.B) {
+			b.ReportAllocs()
+			for range b.N {
+				_ = HardwarePages(s)
+				_ = hardwarePage(s, 0)
+			}
+		})
+		b.Run(fmt.Sprintf("%d/reuse", count), func(b *testing.B) {
+			b.ReportAllocs()
+			for range b.N {
+				v := NewHardwareView(s)
+				_ = v.Pages()
+				_ = v.page(0)
+			}
+		})
 	}
 }

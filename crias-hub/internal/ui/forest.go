@@ -141,15 +141,6 @@ func tabs(active, width int) []line {
 	return out
 }
 
-var summaries = [...]string{
-	"Painel inicial e estado do host",
-	"Minecraft e Terraria",
-	"CPU, memória, temperatura e energia",
-	"Histórico, retenção e restauração",
-	"Serviços, rede, armazenamento e Doctor",
-	"Interface, monitoramento e preferências",
-}
-
 func focusLabel(f app.Focus) string {
 	switch f {
 	case app.FocusContent:
@@ -205,11 +196,10 @@ func Render(s app.State, opt Options) string {
 	if width == 0 || height == 0 {
 		return ""
 	}
-	version := "C02"
-	if opt.Telemetry != nil {
-		version = "C03"
+	title := "CRIAS HUB | C03"
+	if opt.Telemetry == nil {
+		title += " | estático"
 	}
-	title := "CRIAS HUB | " + version
 	if opt.Telemetry != nil && width >= 59 && height >= 20 && s.Overlay == app.OverlayNone {
 		title += " | " + thermalSummary(opt.Telemetry.Hardware.Sensors)
 	}
@@ -276,13 +266,13 @@ func Render(s app.State, opt Options) string {
 		} else if wide {
 			left := width - 29
 			lines = append(lines,
-				line{pad(summaries[s.Tab], left) + " | Contexto", normal},
+				line{pad(app.Summary(s.Tab), left) + " | Contexto", normal},
 				line{pad("Recursos ainda não conectados.", left) + " | Somente leitura", muted},
 				line{pad("Nenhum dado do host é simulado.", left) + " | C03: métricas", muted},
 				line{pad("", left) + " | C04: paridade", muted})
 		} else {
 			lines = append(lines,
-				line{summaries[s.Tab], normal},
+				line{app.Summary(s.Tab), normal},
 				line{"Recursos ainda não conectados.", muted},
 				line{"Nenhum dado do host é simulado.", muted})
 		}

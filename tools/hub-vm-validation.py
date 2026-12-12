@@ -329,6 +329,7 @@ def main():
             signal.signal(signum, signal.SIG_IGN)
         raise KeyboardInterrupt
 
+    complete = False
     handlers = {signum: signal.signal(signum, interrupted)
                 for signum in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)}
     try:
@@ -449,13 +450,14 @@ def main():
         suite.note("module-locks-unchanged", "PASS" if all(digest(module / n) == h for n, h in locks.items()) else "FAIL")
         if args.package:
             suite.note("package-unchanged", "PASS" if verify_package(package) == package_info else "FAIL")
+        complete = True
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"Validação interrompida: {exc}", file=sys.stderr)
         suite.note("preflight-or-execution", "FAIL")
     except KeyboardInterrupt:
         suite.note("interrupted", "FAIL")
     finally:
-        failed = any(step["status"] == "FAIL" for step in suite.report["steps"])
+        failed = not complete or any(step["status"] == "FAIL" for step in suite.report["steps"])
         suite.report["automatic_status"] = "FAIL" if failed else "PASS"
         suite.save()
         for signum, handler in handlers.items():

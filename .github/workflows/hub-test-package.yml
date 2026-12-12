@@ -8,6 +8,8 @@ on:
     paths:
       - 'crias-hub/**'
       - 'tools/hub-*.py'
+      - 'tools/hub_validation_common.py'
+      - 'tests/run-hub-contracts.sh'
       - 'tests/hub-*.py'
       - 'docs/hub-*.md'
       - '.github/workflows/hub-test-package.yml'
@@ -23,7 +25,7 @@ concurrency:
 jobs:
   package:
     name: Build, test and package Linux AMD64
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/hub-go-c03-metrics')
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit'))
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     outputs:
@@ -76,9 +78,7 @@ jobs:
       - name: Verify test contracts and packaged executable
         run: |
           python3 tests/docs-links-test.py
-          python3 tests/hub-gum-negative-test.py
-          python3 tests/hub-c03-evidence-test.py
-          python3 tests/hub-vm-validation-test.py
+          bash tests/run-hub-contracts.sh
           binary="$RUNNER_TEMP/hub-package/bin/crias-tui-next"
           expected="$(sha256sum "$binary" | cut -d ' ' -f 1)"
           mkdir -p "$RUNNER_TEMP/hub-package-smoke"
@@ -124,7 +124,8 @@ jobs:
           name="crias-hub-test-linux-amd64-$short"
           mkdir -p "$dist" "$package/reference/tools" "$package/reference/tests" \
             "$package/reference/crias-hub" "$package/reference/docs"
-          cp tools/hub-vm-validation.py tools/hub-baseline.py tools/hub-gum-baseline.py "$package/reference/tools/"
+          cp tools/hub-vm-validation.py tools/hub-baseline.py tools/hub-gum-baseline.py \
+            tools/hub_validation_common.py "$package/reference/tools/"
           cp tests/hub-c01-pty-test.py tests/hub-c03-evidence-test.py \
             tests/hub-gum-negative-test.py tests/hub-vm-validation-test.py \
             tests/docs-links-test.py "$package/reference/tests/"
@@ -248,3 +249,63 @@ jobs:
             --prerelease --latest=false \
             --notes "Experimental C03 test package; not a stable Crias-Server release. Source: $SOURCE_SHA. Tested on Actions run $GITHUB_RUN_ID. No deployment or M2 approval."
           gh release view "$tag" --json tagName,isPrerelease,isDraft,url
+
+
+  dependency-trial:
+    name: Evaluate Hub dependency updates (isolated)
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/hub-c03-audit'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      GOENV: 'off'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: crias-hub/go.sum
+      - name: Compare pinned and candidate locks, API, race, PTY and security
+        shell: bash
+        run: |
+          set -euo pipefail
+          trial="$(mktemp -d "$RUNNER_TEMP/hub-dependency.XXXXXX")"
+          cp -a crias-hub "$trial/pinned"
+          cp -a crias-hub "$trial/candidate"
+          (
+            cd "$trial/pinned"
+            go mod verify
+            CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o "$trial/pinned-bin" ./cmd/crias-tui-next
+          )
+          (
+            cd "$trial/candidate"
+            go get charm.land/bubbletea/v2@v2.3.0 golang.org/x/term@v0.49.0
+            go mod tidy
+            go mod verify
+            go list -m all
+            echo 'DEPENDENCY_CANDIDATE_GO_MOD_BEGIN'
+            cat go.mod
+            echo 'DEPENDENCY_CANDIDATE_GO_MOD_END'
+            echo 'DEPENDENCY_CANDIDATE_GO_SUM_BEGIN'
+            cat go.sum
+            echo 'DEPENDENCY_CANDIDATE_GO_SUM_END'
+            go vet -mod=readonly ./...
+            go test -mod=readonly -race -timeout 120s ./...
+            CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o "$trial/candidate-bin" ./cmd/crias-tui-next
+            mkdir -p "$trial/tools"
+            GOBIN="$trial/tools" go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+            GOFLAGS=-mod=readonly "$trial/tools/govulncheck" -show verbose ./...
+          )
+          for variant in pinned candidate; do
+            echo "DEPENDENCY_VARIANT=$variant"
+            python3 tests/hub-c01-pty-test.py "$trial/$variant-bin" --samples 3 --idle-seconds 5
+            python3 tests/hub-c01-pty-test.py "$trial/$variant-bin" --compare-telemetry --samples 3 --idle-seconds 15 --warmup-seconds 5
+          done
+          git diff --exit-code -- crias-hub/go.mod crias-hub/go.sum
+          echo 'PASS: isolated dependency trial; no lock promoted; short observations only'
