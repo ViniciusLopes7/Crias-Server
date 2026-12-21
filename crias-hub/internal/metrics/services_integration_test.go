@@ -19,7 +19,7 @@ func TestRealSystemdReadOnly(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
-	got := readServices(ctx, querySystemd)
+	got := hostServices(ctx)
 	if len(got) != len(serviceUnits) {
 		t.Fatal("incomplete collection", got)
 	}

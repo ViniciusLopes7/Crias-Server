@@ -12,3 +12,4 @@ python3 tests/hub-baseline-test.py
 python3 tests/hub-gum-negative-test.py
 python3 tests/hub-c03-evidence-test.py
 python3 tests/hub-vm-validation-test.py
+python3 tests/hub-launch-contract.py

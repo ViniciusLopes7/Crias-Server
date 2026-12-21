@@ -167,6 +167,8 @@ with tempfile.TemporaryDirectory() as tmp:
         while not pidfile.exists() and time.monotonic() < deadline:
             time.sleep(0.01)
         os.kill(os.getpid(), signal.SIGINT)
+    # Background shell jobs may inherit SIG_IGN. This fixture sends itself SIGINT.
+    previous_handler = signal.signal(signal.SIGINT, signal.default_int_handler)
     worker = threading.Thread(target=cancel, daemon=True)
     worker.start()
     try:
@@ -175,10 +177,11 @@ with tempfile.TemporaryDirectory() as tmp:
         pass
     else:
         raise AssertionError("interrupted test was not cancelled")
+    finally:
+        signal.signal(signal.SIGINT, previous_handler)
     worker.join(timeout=1)
     assert pidfile.exists(), "fixture never started"
     child = int(pidfile.read_text())
     assert not Path(f"/proc/{child}").exists(), "detached fixture process survived"
     assert suite.report["steps"][-1]["status"] == "FAIL"
 print("OK: cooperative cancellation cleans up detached fixture")
-

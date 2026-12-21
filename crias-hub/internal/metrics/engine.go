@@ -96,7 +96,7 @@ func newEngine(parent context.Context, proc, sys fs.FS, space func(time.Time) Ca
 	}
 	if services {
 		startReading(ctx, &wg, e, ServiceCadence, &e.latest.Services, func(time.Time) ([]ServiceStatus, Availability) {
-			return readServices(ctx, querySystemd), Available
+			return hostServices(ctx), Available
 		})
 	}
 	go func() {

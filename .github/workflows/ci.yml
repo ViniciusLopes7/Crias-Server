@@ -27,6 +27,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
     inputs:
+      validate_hub_install:
+        description: 'Validar instalação Go com pacman na VM Arch descartável (sem criar release)'
+        type: boolean
+        default: false
       create_release:
         description: 'Criar release do GitHub (consolida agent + bot + source + checksums)'
         type: boolean
@@ -44,7 +48,7 @@ permissions:
   contents: read
 
 env:
-  GO_VERSION: '1.27.4' # security patches; C01 detailed scan (GO-2026-6859 et al.)
+  GO_VERSION: '1.27.5' # security patches; C01 detailed scan (GO-2026-6859 et al.)
   PYTHON_VERSION: '3.12'
   # protoc-gen-go versions aligned with Dockerfile + Makefile.
   # Definidas como env vars (em vez de literais vX.Y.Z nos comandos) para:
@@ -58,10 +62,12 @@ env:
 
 jobs:
   scope:
-    name: Detect Discord component changes
+    name: Detect component changes
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     outputs:
+      runtime: ${{ steps.scope.outputs.runtime }}
+      legacy: ${{ steps.scope.outputs.legacy }}
       agent: ${{ steps.scope.outputs.agent }}
       bot: ${{ steps.scope.outputs.bot }}
     steps:
@@ -267,6 +273,8 @@ jobs:
           done
 
   test-release-migration:
+    needs: scope
+    if: needs.scope.outputs.legacy == 'true'
     name: Real release migration (pinned GitHub ZIPs)
     runs-on: ubuntu-22.04
     timeout-minutes: 15
@@ -280,6 +288,8 @@ jobs:
         run: sudo bash tests/real-release-migration-test.sh
 
   test-shell-arch:
+    needs: scope
+    if: needs.scope.outputs.legacy == 'true'
     name: Test Shell (Arch container)
     runs-on: ubuntu-22.04
     timeout-minutes: 30
@@ -306,6 +316,8 @@ jobs:
           bash tests/real-release-migration-test.sh
 
   test-minecraft-jvm:
+    needs: scope
+    if: needs.scope.outputs.legacy == 'true'
     name: Minecraft launcher (Java ${{ matrix.java }})
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -325,11 +337,16 @@ jobs:
         run: bash tests/minecraft-real-jvm-test.sh
 
   test-arch-vm:
+    needs: scope
+    if: needs.scope.outputs.runtime == 'true'
     name: Arch VM (QEMU and systemd)
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Reject combined installation test and publication
+        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install && inputs.create_release
+        run: exit 1
       - name: Install virtualization tools
         run: |
           sudo apt-get update
@@ -343,10 +360,20 @@ jobs:
       - name: Build read-only Hub systemd integration test
         working-directory: crias-hub
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -mod=readonly -c -trimpath -o "$RUNNER_TEMP/hub-systemd.test" ./internal/metrics
+      - name: Build optional Hub installer for the existing Arch VM
+        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install && !inputs.create_release
+        working-directory: crias-hub
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -trimpath -o "$RUNNER_TEMP/crias-hubctl" ./cmd/crias-hubctl
+          echo "CRIAS_HUB_INSTALLER=$RUNNER_TEMP/crias-hubctl" >> "$GITHUB_ENV"
       - name: Boot and test Arch VM
         env:
           CRIAS_HUB_SYSTEMD_TEST: ${{ runner.temp }}/hub-systemd.test
         run: bash tests/qemu/run-vm.sh
+      - name: Verify optional installer evidence
+        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install
+        run: |
+          grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
       - name: Preserve QEMU diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -404,6 +431,8 @@ jobs:
           retention-days: 14
 
   test-hub:
+    needs: scope
+    if: needs.scope.outputs.runtime == 'true'
     name: Test Hub Go (race and PTY)
     runs-on: ubuntu-22.04
     timeout-minutes: 15

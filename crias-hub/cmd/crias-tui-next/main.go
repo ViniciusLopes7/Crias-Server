@@ -15,12 +15,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/app"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/metrics"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/ui"
 	"golang.org/x/term"
 )
 
 type model struct {
+	lab      *instances.Lab
 	state    app.State
 	color    bool
 	ascii    bool
@@ -59,8 +61,20 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.waitMetrics()
 		}
 	case tea.WindowSizeMsg:
+		if m.lab != nil && m.lab.Pending {
+			m.lab.Key("esc")
+		}
 		m.state = m.state.Resize(v.Width, v.Height)
 	case tea.KeyPressMsg:
+		if m.lab != nil && m.state.Tab == 1 && m.state.Overlay == app.OverlayNone && m.state.Focus != app.FocusContext {
+			if m.state.Width >= 60 && m.state.Height >= 20 {
+				if m.lab.Key(v.String()) {
+					return m, nil
+				}
+			} else if v.String() == "enter" {
+				return m, nil
+			}
+		}
 		if m.monitorKey(v.String()) {
 			return m, nil
 		}
@@ -79,7 +93,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // View renders state only; no host reads or effects in the render loop.
 func (m model) View() tea.View {
-	v := tea.NewView(ui.Render(m.state, ui.Options{Color: m.color, ASCII: m.ascii, Palette16: m.basic, Telemetry: m.snapshot, Monitor: m.monitor}))
+	var rows []string
+	if m.lab != nil {
+		rows = m.lab.Rows()
+	}
+	v := tea.NewView(ui.Render(m.state, ui.Options{LabRows: rows, Color: m.color, ASCII: m.ascii, Palette16: m.basic, Telemetry: m.snapshot, Monitor: m.monitor}))
 	v.AltScreen = true
 	return v
 }
@@ -96,7 +114,7 @@ func terminalOptions(getenv func(string) string, lookup func(string) (string, bo
 	return ui.Options{Color: !noColor && !monochrome, ASCII: ascii || monochrome, Palette16: limited}
 }
 
-const help = "crias-tui-next: prototipo C03 somente leitura\nUso: crias-tui-next [--help | --version | --telemetry]\nSem TTY: use crias-tui --doctor (legado)."
+const help = "crias-tui-next: painel C03 somente leitura por padrão\nUso: crias-tui-next [--help | --version | --telemetry | --instances-demo | --catalog REGISTRO]\nGerenciamento local: --instances PASTA live MiB ou session MiB.\nAdministração: crias-hubctl panel -game minecraft|terraria -dir DIR. Sem TTY: use crias-hubctl arch-validate."
 
 func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 	if len(args) == 1 {
@@ -110,13 +128,15 @@ func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 		}
 	}
 	telemetry := len(args) == 1 && args[0] == "--telemetry"
-	if len(args) != 0 && !telemetry {
+	demo := len(args) == 1 && args[0] == "--instances-demo"
+	catalog := len(args) == 2 && args[0] == "--catalog"
+	if len(args) != 0 && !telemetry && !demo && !catalog {
 		fmt.Fprintln(stderr, help)
 		return 2
 	}
 	if !term.IsTerminal(int(stdin.Fd())) || !term.IsTerminal(int(stdout.Fd())) ||
 		os.Getenv("TERM") == "" || os.Getenv("TERM") == "dumb" {
-		fmt.Fprintln(stderr, "Terminal interativo necessario; use crias-tui --doctor.")
+		fmt.Fprintln(stderr, "Terminal interativo necessario; use crias-hubctl arch-validate.")
 		return 2
 	}
 	if os.Geteuid() == 0 {
@@ -127,6 +147,19 @@ func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 	defer stop()
 	options := terminalOptions(os.Getenv, os.LookupEnv)
 	m := model{state: app.New(), color: options.Color, ascii: options.ASCII, basic: options.Palette16, ctx: ctx}
+	if catalog {
+		lab, err := instances.Catalog(args[1])
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		m.lab = lab
+		m.state.Tab = 1
+	}
+	if demo {
+		m.lab = instances.Demo()
+		m.state.Tab = 1
+	}
 	if telemetry {
 		m.engine = metrics.NewHostEngineWithServices(ctx, os.DirFS("/proc"), os.DirFS("/sys"), func(at time.Time) metrics.Capacity {
 			return metrics.Space("/", at)
@@ -146,5 +179,12 @@ func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--instances" {
+		if err := manage(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

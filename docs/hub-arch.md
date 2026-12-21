@@ -1,0 +1,45 @@
+# Validação do Hub Go C03 no Arch Linux x86-64
+
+Use uma conta comum. O primeiro teste não instala pacotes, não reinicia serviços e não usa seus mundos. O painel e o controlador precisam estar juntos na pasta bin. Guarde o relatório JSON e o código de saída.
+
+## Com o ZIP nativo
+
+Extraia o ZIP nativo em uma pasta nova. Dentro dela, execute os comandos abaixo. Se o extrator descartou as permissões, use antes `chmod 700 bin/crias-hubctl bin/crias-tui-next`.
+
+```sh
+./bin/crias-hubctl arch-validate > arch-report.json
+echo $?
+cat arch-report.json
+./bin/crias-tui-next --telemetry
+```
+
+O resultado 0 indica que passaram as verificações listadas. Se falhar, procure entradas com OK falso em Checks. O teste procura Arch, pacman e ferramentas de journal e systemd, lê limites do host, confere identidade e revisão do par de executáveis, chama a versão da TUI, consulta duas unidades por D-Bus e cria e restaura uma cópia sintética em pasta temporária. A ausência de um serviço de jogo não invalida a comunicação com o systemd. Esse roteiro não inicia ou autentica jogadores e não comprova que timers executam após reinicialização.
+
+## Pelo repositório
+
+Requer Git, Go compatível com go.mod e acesso às dependências. Compile em checkout limpo. A saída fica fora da árvore Git, sem substituir a instalação existente.
+
+```sh
+git clone --branch feat/instances-lab --single-branch https://github.com/ViniciusLopes7/Crias-Server.git
+cd Crias-Server/crias-hub
+destino=$(mktemp -d "$HOME/hub-arch-XXXXXXXX")
+CGO_ENABLED=0 go build -trimpath -mod=readonly -buildvcs=true -o "$destino/bin/crias-tui-next" ./cmd/crias-tui-next
+CGO_ENABLED=0 go build -trimpath -mod=readonly -tags hub_native -buildvcs=true -o "$destino/bin/crias-hubctl" ./cmd/crias-hubctl
+cd "$destino"
+./bin/crias-hubctl arch-validate > arch-report.json
+echo $?
+cat arch-report.json
+```
+
+## Administração de uma cópia isolada
+
+Substitua a pasta pelo caminho absoluto da cópia do jogo. Use o usuário proprietário. Comece com os itens de consulta. Para mudanças, confira a prévia e use a cópia com o servidor parado.
+
+```sh
+./bin/crias-hubctl panel -game terraria -dir "$HOME/lab-terraria"
+./bin/crias-hubctl panel -game minecraft -dir "$HOME/lab-minecraft"
+```
+
+O painel centraliza saúde, listagem, hardware, edição por chave, reversão e backup. Para Minecraft inclui voz e Chunky. A TUI de instâncias Minecraft continua disponível com `--instances PASTA live MiB`. Consulte [operações e limites](hub-offline.md) e a [matriz de cobertura](hub-paridade.md).
+
+Em VM descartável, valide adicionalmente o controle de cada serviço, o retorno de save-on após falha e os timers após reboot. Use somente cópias dos mundos para testar a partida dos jogos depois da restauração. Nunca ative cron e timer para o mesmo destino ao mesmo tempo.

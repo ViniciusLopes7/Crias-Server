@@ -59,4 +59,3 @@ with tempfile.TemporaryDirectory() as tmp:
         assert bad.returncode == 1 and not bad.stdout, bad
         assert marker in bad.stderr, bad.stderr
 print("OK: numeric menu identity and forbidden output regressions")
-

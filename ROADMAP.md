@@ -4,7 +4,8 @@
 
 ## Roadmap vigente — nova geração do Hub (25/11/2026)
 
-Planejamento aprovado em dez etapas na [issue #22](https://github.com/ViniciusLopes7/Crias-Server/issues/22). Consulte o [ADR Go](docs/decisions/hub-go.md) e a [auditoria C00](docs/hub-c00-baseline.md). O Hub Bash/Gum continua sendo a implementação distribuída até a troca validada; o instalador Bash permanece. As referências antigas abaixo são históricas, não decisões vigentes para a nova interface. A GUI web não faz parte deste roadmap.
+Planejamento em doze ciclos na [issue #22](https://github.com/ViniciusLopes7/Crias-Server/issues/22). Consulte o [ADR Go](docs/decisions/hub-go.md) e a [auditoria C00](docs/hub-c00-baseline.md). O Hub Bash/Gum continua sendo a implementação distribuída até a troca validada; o instalador Bash permanece. As referências antigas abaixo são históricas, não decisões vigentes para a nova interface. A GUI web não faz parte deste roadmap.
+Proposta para jogos em [instâncias Minecraft isoladas](docs/hub-minecraft-instances.md), ainda sem operações de escrita.
 
 | Fase | Ciclo | Entrega e gate |
 |---|---|---|
@@ -21,7 +22,7 @@ Planejamento aprovado em dez etapas na [issue #22](https://github.com/ViniciusLo
 | E — Consolidação | C10 | Profiling, benchmarks, testes prolongados, auditoria, QEMU, jogos e hardware reais. |
 | E | C11 | Distribuição, migração real, rollback, fallback Bash, documentação e release autorizada. |
 
-C01 validado em caráter experimental somente leitura no PR #46, sem merge; C02 validado experimentalmente no PR #47; C03 pode iniciar, demais ciclos planejados. Ver decisão de saída no documento C00. Dependências principais: C00 → C01 → C02 → C03 → C04; C05/C06/C08 após C04; C07 após C03. Contratos de segurança desde C01 e proteções implementadas antes de cada ação de escrita sensível, ainda que o C09 consolide mecanismos compartilhados. C10 depende do escopo entregue em C04–C09 e C11 depende de C10.
+C01 validado em caráter experimental somente leitura no PR #46, sem merge; C02 validado experimentalmente no PR #47; C03 implementado em caráter experimental, M2 aberto para homologação física e SSH, demais ciclos planejados. Ver decisão de saída no documento C00. Dependências principais: C00 → C01 → C02 → C03 → C04; C05/C06/C08 após C04; C07 após C03. Contratos de segurança desde C01 e proteções implementadas antes de cada ação de escrita sensível, ainda que o C09 consolide mecanismos compartilhados. C10 depende do escopo entregue em C04–C09 e C11 depende de C10.
 
 **Marcos verificáveis:** M1/C01 protótipo; M2/C03 interface e métricas reais; M3/C04 paridade experimental; M4/C07 expansão condicionada à segurança; M5/C09 resiliência; M6/C11 entrega padrão. A TUI experimental pode coexistir com Bash; nomes candidatos `crias-tui-next` e `--legacy` serão validados antes da distribuição. `--doctor` deve permanecer independente. Sem reinstalar jogos/host.
 

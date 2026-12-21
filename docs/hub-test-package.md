@@ -7,7 +7,9 @@ não é latest e não aciona a publicação estável. O bootstrap e atualizador
 legados consultam releases/latest (ou uma tag explicitamente escolhida);
 não apontar o instalador para esta pré-release.
 
-O workflow compila o SHA exato com Go 1.27.4, valida Go/race, contratos
+O empacotamento é manual. O padrão gera apenas o artefato. A opção publish_preview fica restrita à branch feat/hub-go-c03-metrics. O pacote inclui bin/crias-hubctl e o guia reference/docs/hub-offline.md. O teste de instalação usa um prefixo temporário sem sudo.
+
+O workflow compila o SHA exato com Go 1.27.5, valida Go/race, contratos
 negativos, PTY, govulncheck e a execução do pacote extraído sem Git/Go.
 O job de publicação recebe apenas o artefato testado e tem permissão
 contents:write limitada ao job; não executa scripts do checkout.
@@ -82,3 +84,7 @@ São 30 sessões, 600s de repouso por perfil Go mais 600s do Gum (cerca de
 temperatura e SSH real, sem alterar serviços. Ver reference/docs/hub-c03-host-validation.md
 para roteiro manual e critérios. evidence/ contém observações do CI, não
 do notebook. Hardware físico, desempenho controlado e M2 seguem abertos.
+
+## Distribuição sem Bash
+
+O artefato de testes inclui hub-native.zip com o controlador nativo e o painel Go. Para instalar o par, consulte a seção de distribuição nativa de reference/docs/hub-offline.md. O pacote externo mantém as ferramentas de validação e o controlador de compatibilidade.

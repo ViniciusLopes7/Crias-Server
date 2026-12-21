@@ -25,7 +25,7 @@ from hub_validation_common import metric_summary, legacy_report
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = {"quick": (3, 5, 2), "full": (30, 600, 15)}
 MODES = ("static", "economy", "balanced", "detailed")
-PIN = "go1.27.4"
+PIN = "go1.27.5"
 
 
 def digest(path):

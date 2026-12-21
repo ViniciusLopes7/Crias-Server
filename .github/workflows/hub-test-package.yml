@@ -2,18 +2,12 @@
 name: Hub experimental test package
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths:
-      - 'crias-hub/**'
-      - 'tools/hub-*.py'
-      - 'tools/hub_validation_common.py'
-      - 'tests/run-hub-contracts.sh'
-      - 'tests/hub-*.py'
-      - 'docs/hub-*.md'
-      - '.github/workflows/hub-test-package.yml'
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: 'Publicar prévia somente na branch experimental autorizada'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,7 +19,6 @@ concurrency:
 jobs:
   package:
     name: Build, test and package Linux AMD64
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit'))
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     outputs:
@@ -35,7 +28,7 @@ jobs:
       run:
         shell: bash
     env:
-      GO_VERSION: '1.27.4'
+      GO_VERSION: '1.27.5'
       GOTOOLCHAIN: local
       GOWORK: 'off'
       GOENV: 'off'
@@ -45,7 +38,7 @@ jobs:
       # The main CI continues testing the merge context.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -55,7 +48,7 @@ jobs:
       - name: Validate exact source and build
         working-directory: crias-hub
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test -z "$(git status --porcelain)"
@@ -70,6 +63,16 @@ jobs:
           go test -mod=readonly -race -timeout 120s ./... | tee "$RUNNER_TEMP/hub-package/evidence/go-test.log"
           CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=true \
             -o "$RUNNER_TEMP/hub-package/bin/crias-tui-next" ./cmd/crias-tui-next
+          CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/hub-package/bin/crias-hubctl" ./cmd/crias-hubctl
+          native="$RUNNER_TEMP/hub-native"
+          mkdir -p "$native"
+          cp "$RUNNER_TEMP/hub-package/bin/crias-tui-next" "$native/"
+          go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
+          CGO_ENABLED=0 go build -tags hub_native -mod=readonly -trimpath -buildvcs=true -o "$native/crias-hubctl" ./cmd/crias-hubctl
+          "$native/crias-hubctl" native-pack -dir "$native" -output "$RUNNER_TEMP/hub-package/hub-native.zip"
+          go version -m "$RUNNER_TEMP/hub-package/bin/crias-hubctl" > "$RUNNER_TEMP/hub-package/evidence/installer-build.txt"
+          grep -F "vcs.revision=$EXPECTED_SHA" "$RUNNER_TEMP/hub-package/evidence/installer-build.txt"
+          grep -F 'vcs.modified=false' "$RUNNER_TEMP/hub-package/evidence/installer-build.txt"
           go version -m "$RUNNER_TEMP/hub-package/bin/crias-tui-next" | tee "$RUNNER_TEMP/hub-package/evidence/build-info.txt"
           grep -F "vcs.revision=$EXPECTED_SHA" "$RUNNER_TEMP/hub-package/evidence/build-info.txt"
           grep -F 'vcs.modified=false' "$RUNNER_TEMP/hub-package/evidence/build-info.txt"
@@ -130,7 +133,7 @@ jobs:
             tests/hub-gum-negative-test.py tests/hub-vm-validation-test.py \
             tests/docs-links-test.py "$package/reference/tests/"
           cp crias-hub/go.mod crias-hub/go.sum "$package/reference/crias-hub/"
-          cp docs/hub-c03-host-validation.md docs/hub-c00-gum-protocol.md \
+          cp docs/hub-offline.md docs/hub-paridade.md docs/hub-arch.md docs/hub-c03-host-validation.md docs/hub-c00-gum-protocol.md \
             docs/hub-c03-metrics.md "$package/reference/docs/"
           printf '%s\n' "$sha" > "$package/SOURCE_COMMIT"
           printf '%s\n' "$GITHUB_RUN_ID" > "$package/WORKFLOW_RUN"
@@ -178,6 +181,16 @@ jobs:
           done
           extracted="$RUNNER_TEMP/hub-package-extract"
           expected="$(sha256sum "$extracted/bin/crias-tui-next" | cut -d ' ' -f 1)"
+          ctl="$extracted/bin/crias-hubctl"
+          prefix="$RUNNER_TEMP/hub-install-smoke"
+          "$ctl" install -prefix "$prefix" -file "$extracted/bin/crias-tui-next" -sha256 "$expected"
+          "$ctl" status -prefix "$prefix"
+          native_hash="$(sha256sum "$extracted/hub-native.zip" | cut -d ' ' -f 1)"
+          PATH=/nonexistent "$ctl" native-install -root "$prefix" -file "$extracted/hub-native.zip" -sha256 "$native_hash"
+          PATH=/nonexistent "$prefix/native/bin/crias-hubctl" native-status -root "$prefix"
+          cmp "$prefix/native/bin/crias-tui-next" "$extracted/bin/crias-tui-next"
+          cmp "$prefix/native/bin/crias-hubctl" "$RUNNER_TEMP/hub-native/crias-hubctl"
+          cmp "$prefix/bin/crias-tui-next" "$extracted/bin/crias-tui-next"
           PATH="$RUNNER_TEMP/standalone-path" python3 "$extracted/reference/tools/hub-vm-validation.py" \
             --package --expected-binary-sha256 "$expected" --go-only --mode quick \
             --output-parent "$RUNNER_TEMP/standalone-smoke"
@@ -214,7 +227,7 @@ jobs:
     name: Publish isolated Hub test prerelease
     needs: package
     # No fork, pull_request_target, stable tag, or arbitrary ref publication.
-    if: github.repository == 'ViniciusLopes7/Crias-Server' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/hub-go-c03-metrics') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/hub-go-c03-metrics'))
+    if: inputs.publish_preview && github.repository == 'ViniciusLopes7/Crias-Server' && github.ref == 'refs/heads/feat/hub-go-c03-metrics'
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     permissions:

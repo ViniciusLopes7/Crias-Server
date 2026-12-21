@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/systembus"
 )
 
 const serviceOutputLimit = 4096
@@ -43,6 +45,34 @@ func (b *serviceOutput) Write(p []byte) (int, error) {
 	b.data = append(b.data, p[:n]...)
 	b.overflow = b.overflow || n != len(p)
 	return len(p), nil
+}
+
+// A host without a booted systemd manager cannot answer system queries.
+// Probe on every cycle so a later mount becomes visible.
+func hostServices(ctx context.Context) []ServiceStatus {
+	if _, err := os.Stat("/run/systemd/system"); errors.Is(err, os.ErrNotExist) {
+		return readServices(ctx, func(context.Context, string) (string, Availability) { return "", Unavailable })
+	}
+	// Batch all four observations on the system bus. Keep the bounded
+	// systemctl fallback for hosts without a compatible bus method.
+	if reports, err := systembus.Units(ctx, serviceUnits[:]); err == nil {
+		return readServices(ctx, func(ctx context.Context, name string) (string, Availability) {
+			for _, u := range reports {
+				if u.Unit != name {
+					continue
+				}
+				if u.Load == "desconhecido" {
+					break
+				}
+				if !serviceToken(u.Load) || !serviceToken(u.Active) || !serviceToken(u.Sub) {
+					return "", Invalid
+				}
+				return "LoadState=" + u.Load + "\nActiveState=" + u.Active + "\nSubState=" + u.Sub + "\n", Available
+			}
+			return querySystemd(ctx, name)
+		})
+	}
+	return readServices(ctx, querySystemd)
 }
 
 func querySystemd(parent context.Context, unit string) (string, Availability) {

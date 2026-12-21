@@ -1,0 +1,69 @@
+#!/bin/bash
+# Only invoked by run-vm.sh in the disposable Arch guest after its baseline.
+set -euo pipefail
+expected="${1:?expected SHA-256 required}"
+[[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+test "$(ps -p 1 -o comm=)" = systemd
+test -f /etc/arch-release
+lab="$(mktemp -d)"
+ctl="$lab/crias-hubctl"
+install -m 0700 /tmp/crias-hubctl "$ctl"
+printf '%s  %s\n' "$expected" "$ctl" | sha256sum -c -
+options=(-game minecraft -version 1.20.1 -monitor)
+"$ctl" host-plan "${options[@]}" | tee "$lab/before.json"
+jq -e '.Java == 17 and .Inventory == "pacman -Qq" and (.Missing | length > 0)' "$lab/before.json"
+unit="minecraft@hubctl-test-$$.service"
+systemd-run --unit="$unit" --collect /bin/sh -c 'echo "WARN hubctl-journal-test"; exec /usr/bin/sleep 180'
+trap 'systemctl stop "$unit" || true' EXIT
+for attempt in {1..10}; do
+    "$ctl" logs "${unit%.service}" alerts > "$lab/alerts"
+    if grep -Fq 'WARN hubctl-journal-test' "$lab/alerts"; then break; fi
+    sleep 1
+done
+grep -Fq 'WARN hubctl-journal-test' "$lab/alerts"
+"$ctl" logs "${unit%.service}" boot > "$lab/boot"
+grep -Fq 'WARN hubctl-journal-test' "$lab/boot"
+pacman -Q > "$lab/before"
+if "$ctl" host-install -apply "${options[@]}" </dev/null >"$lab/guard" 2>&1; then
+    echo "FAIL: active instance ignored" >&2
+    exit 1
+fi
+cat "$lab/guard"
+grep -Fq 'serviços de jogos ativos' "$lab/guard"
+systemctl is-active --quiet "$unit"
+pacman -Q > "$lab/blocked"
+cmp "$lab/before" "$lab/blocked"
+systemctl stop "$unit"
+trap - EXIT
+# Approval is supplied only inside this disposable VM.
+printf 'y\n' | "$ctl" host-install -apply "${options[@]}"
+"$ctl" host-plan "${options[@]}" | jq -e '.Missing == []'
+pacman -Q > "$lab/after"
+"$ctl" host-install -apply "${options[@]}" </dev/null
+pacman -Q > "$lab/repeated"
+cmp "$lab/after" "$lab/repeated"
+echo 'PASS: Hub Go installer, active instance guard, inventory and idempotence'
+
+# Compare the effective D-Bus properties with a generated profile without
+# starting Minecraft. This fixture lives only in the disposable guest.
+profile="$lab/profile.json"
+cat > "$profile" <<'JSON'
+{"ID":"check-lab","Name":"Lab","World":"world","Game":25565,"Query":25565,"Voice":24454,"RCON":25575,"Heap":1024,"Limit":2048,"CPU":150}
+JSON
+"$ctl" provision -output "$lab/preview" -memory 4096 -cpu 300 -disk 4096 "$profile"
+fixture=minecraft@check-lab.service
+test ! -e "/run/systemd/system/$fixture"
+install -m 0644 "$lab/preview/etc/systemd/system/$fixture" "/run/systemd/system/$fixture"
+trap 'rm -f "/run/systemd/system/$fixture"; systemctl daemon-reload' EXIT
+systemctl daemon-reload
+"$ctl" service-check "$profile"
+for field in Heap Limit CPU; do
+    jq --arg field "$field" '.[$field] += 1' "$profile" > "$lab/drift.json"
+    if "$ctl" service-check "$lab/drift.json" > "$lab/check" 2>&1; then
+        echo "FAIL: ignored $field drift" >&2
+        exit 1
+    fi
+    grep -Eq '(ExecStart|MemoryMax|CPUQuotaPerSecUSec) divergente' "$lab/check"
+done
+test "$(systemctl show "$fixture" -p ActiveState --value)" = inactive
+echo 'PASS: checked effective systemd launch profile without starting Minecraft'

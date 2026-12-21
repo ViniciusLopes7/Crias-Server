@@ -1,0 +1,40 @@
+package instances
+
+import (
+	"fmt"
+)
+
+type Check struct{ Name, Issue string }
+
+func (s *Store) Diagnose(id string) ([]Check, error) {
+	dir, err := s.Path(id)
+	if err != nil {
+		return nil, err
+	}
+	spec := s.Entries[id].Server
+	var checks []Check
+	add := func(name string, e error) {
+		c := Check{Name: name}
+		if e != nil {
+			c.Issue = e.Error()
+		}
+		checks = append(checks, c)
+	}
+	_, err = spec.localJava()
+	add("Java "+spec.JavaLabel(), err)
+	add("server.jar (ZIP)", CheckJar(dir))
+	add("EULA", checkEULA(dir))
+	add("Perfil e rede", properties(dir, spec, true))
+	g, err := s.Game(id)
+	if err == nil {
+		err = ValidateGame(g.Values)
+	}
+	add("Opções do jogo", err)
+	add(fmt.Sprintf("Porta TCP local %d", spec.Game), ProbeGame(spec.Game))
+	var space error
+	if s.Fleet(0).Budget.FreeDisk < 1024 {
+		space = fmt.Errorf("menos de 1 GiB livre")
+	}
+	add("Espaço local", space)
+	return checks, nil
+}

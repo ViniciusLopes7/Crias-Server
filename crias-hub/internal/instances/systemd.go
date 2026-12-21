@@ -1,0 +1,62 @@
+package instances
+
+import (
+	"context"
+	"fmt"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/systembus"
+)
+
+func Units(ctx context.Context, servers []Server) ([]systembus.UnitReport, error) {
+	names := make([]string, 0, len(servers))
+	for _, s := range servers {
+		if !idPattern.MatchString(s.ID) {
+			return nil, fmt.Errorf("ID inválido")
+		}
+		names = append(names, s.Unit())
+	}
+	return systembus.Units(ctx, names)
+}
+
+func ControlService(ctx context.Context, s Server, action, confirmation string) (systembus.UnitReport, error) {
+	if !idPattern.MatchString(s.ID) || confirmation != s.Unit() {
+		return systembus.UnitReport{}, fmt.Errorf("confirme o nome exato da unidade cadastrada")
+	}
+	t := s.identity()
+	if action != "stop" {
+		var err error
+		t, err = s.launchTarget()
+		if err != nil {
+			return systembus.UnitReport{}, err
+		}
+	}
+	return systembus.Control(ctx, t, action)
+}
+
+func (s Server) javaArgs() []string {
+	return []string{"-Xms256M", fmt.Sprintf("-Xmx%dM", s.Heap), "-jar", "server.jar", "nogui"}
+}
+
+func (s Server) identity() systembus.Target {
+	return systembus.Target{Unit: s.Unit(), User: s.User(), Directory: s.Root()}
+}
+func (s Server) launchTarget() (systembus.Target, error) {
+	t := s.identity()
+	if err := (Fleet{Servers: []Server{s}}).Validate(); err != nil {
+		return t, err
+	}
+	java, err := s.JavaPath()
+	if err != nil {
+		return t, err
+	}
+	t.Args = append([]string{java}, s.javaArgs()...)
+	t.MemoryBytes = uint64(s.Limit) << 20
+	t.CPUQuotaUSec = uint64(s.CPU) * 10000
+	return t, nil
+}
+func CheckService(ctx context.Context, s Server) error {
+	target, err := s.launchTarget()
+	if err != nil {
+		return err
+	}
+	return systembus.Check(ctx, target)
+}

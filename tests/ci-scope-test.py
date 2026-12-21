@@ -32,17 +32,31 @@ class ScopeTest(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(ci.classify(paths), expected)
 
+    def test_integration_scope(self):
+        for paths, expected in [
+            (["README.md", "docs/hub-offline.md"], (False, False)),
+            (["crias-hub/go.mod", "docs/hub-offline.md"], (True, False)),
+            (["crias-hub/main.go", "tests/qemu/run-vm.sh"], (True, True)),
+            (["docs/fixture.json"], (True, True)),
+            ([".github/workflows/ci.yml"], (True, True)),
+            (["unknown"], (True, True)),
+            ([], (True, True)),
+        ]:
+            with self.subTest(paths=paths):
+                self.assertEqual(ci.integration_scope(paths), expected)
+
     def test_full_and_unknown(self):
         for event, ref, payload in [
             ("workflow_dispatch", "refs/heads/main", {}),
             ("push", "refs/tags/v1.0.0", {}),
             ("push", "refs/heads/main", {"head_commit": {"message": "ship [release]"}}),
+            ("push", "refs/heads/main", {"head_commit": {"message": "ship [RELEASE]"}, "before": "0"*40}),
             ("push", "refs/heads/main", {"before": "0"*40, "after": "a"*40}),
             ("pull_request", "refs/pull/1/merge", {}),
             ("other", "refs/heads/main", {}),
         ]:
             with self.subTest(event=event, ref=ref):
-                self.assertEqual(ci.scope(event, ref, payload)[:2], (True, True))
+                self.assertEqual(ci.scope(event, ref, payload)[:4], (True, True, True, True))
 
     def test_real_history(self):
         old = Path.cwd()
@@ -67,6 +81,9 @@ class ScopeTest(unittest.TestCase):
                 hub = commit("crias-hub/a.go", "hub")
                 self.assertEqual(ci.scope("push", "refs/heads/main", {"before": base, "after": hub})[:2], (True, False))
                 self.assertEqual(ci.scope("push", "refs/heads/main", {"before": agent, "after": hub})[:2], (False, False))
+                self.assertEqual(ci.scope("push", "refs/heads/main", {"before": agent, "after": hub})[2:4], (True, False))
+                docs = commit("docs/hub.md", "docs")
+                self.assertEqual(ci.scope("push", "refs/heads/main", {"before": hub, "after": docs})[2:4], (False, False))
                 git("checkout", "main")
                 main = commit("discord-bot/b.py", "base-only change")
                 event = {"pull_request": {"base": {"sha": main}, "head": {"sha": hub}}}

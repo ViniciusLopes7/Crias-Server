@@ -43,3 +43,15 @@ func TestTelemetryRender(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactUnits(t *testing.T) {
+	s := app.New().Resize(40, 12)
+	s.Detail = true
+	snapshot := metrics.Snapshot{CPU: metrics.Sample{State: metrics.Waiting}, Memory: metrics.Memory{Used: metrics.Sample{State: metrics.Available, Unit: metrics.Bytes, Value: 1139 * 1048576}}}
+	got := Render(s, Options{Telemetry: &snapshot})
+	for _, label := range []string{"RAM: 1139 MiB", "Detalhes em 60x20", "Nenhuma operação administrativa"} {
+		if !strings.Contains(got, label) {
+			t.Fatal(got)
+		}
+	}
+}

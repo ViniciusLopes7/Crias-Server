@@ -19,6 +19,7 @@ const (
 )
 
 type Options struct {
+	LabRows   []string
 	Color     bool
 	ASCII     bool
 	Palette16 bool
@@ -161,6 +162,7 @@ func overlay(s app.State, height int) ([]line, string) {
 			{"1-6 / setas / Tab: áreas", normal},
 			{"F6: foco | F2: lateral", normal},
 			{"/: buscar | Enter: detalhes", normal},
+			{"H: histórico | P: perfil (60x20+)", normal},
 			{"Esc: voltar | Q: sair", normal},
 			{"Ctrl+C: sair com restauração", muted},
 			{"Somente navegação; sem ações administrativas.", muted},
@@ -220,19 +222,33 @@ func Render(s app.State, opt Options) string {
 		return finish(lines, hint, width, height, opt)
 	}
 	if compact {
+		if len(opt.LabRows) > 0 && s.Tab == 1 {
+			lines = append(lines, line{"Simulação: use 60x20", heading})
+		}
 		lines = append(lines, line{"Área: " + s.Section(), normal})
 		if height >= 5 {
 			lines = append(lines, line{"Foco: " + focusLabel(s.Focus), muted})
 		}
 		if opt.Telemetry != nil && height >= 6 {
-			lines = append(lines, line{hostSummary(*opt.Telemetry), normal})
+			cpu := "CPU: " + percent(opt.Telemetry.CPU)
+			ram := "RAM: " + memoryText(opt.Telemetry.Memory.Used)
+			for _, v := range []string{cpu, ram} {
+				if lipgloss.Width(v) <= width {
+					lines = append(lines, line{v, normal})
+				}
+			}
+			if height >= len(lines)+2 && width >= 19 {
+				lines = append(lines, line{"Detalhes em 60x20", muted})
+			}
 		}
 		if s.Detail {
-			lines = append(lines, line{"Nenhuma operação administrativa disponível.", muted})
+			lines = append(lines, line{"Nenhuma operação administrativa", muted})
 		}
 	} else {
 		lines = append(lines, line{"Experimental · somente leitura | Foco: " + focusLabel(s.Focus), muted})
-		if opt.Telemetry == nil {
+		if len(opt.LabRows) > 0 {
+			lines = append(lines, line{"Ambiente de teste | sem serviços reais", muted})
+		} else if opt.Telemetry == nil {
 			lines = append(lines, line{"Host e métricas: indisponíveis (C03)", muted})
 		} else {
 			lines = append(lines, line{hostSummary(*opt.Telemetry), normal})
@@ -241,7 +257,11 @@ func Render(s app.State, opt Options) string {
 		lines = append(lines, tabs(s.Tab, width)...)
 		lines = append(lines, line{strings.Repeat("-", min(width, 100)), muted})
 		lines = append(lines, line{"Área: " + s.Section(), heading})
-		if opt.Telemetry != nil && s.Tab == 2 && s.Detail {
+		if s.Tab == 1 && len(opt.LabRows) > 0 {
+			for _, row := range opt.LabRows {
+				lines = append(lines, line{row, normal})
+			}
+		} else if opt.Telemetry != nil && s.Tab == 2 && s.Detail {
 			view := opt.Monitor.Hardware
 			if view == nil {
 				view = NewHardwareView(*opt.Telemetry)

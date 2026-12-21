@@ -44,7 +44,7 @@ type cpuCounters struct {
 }
 
 func parseCPU(text string) (cpuCounters, bool) {
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 0 || fields[0] != "cpu" {
 			continue
@@ -143,7 +143,7 @@ func ReadMemory(proc fs.FS, at time.Time) Memory {
 		return fail(state)
 	}
 	values := make(map[string]uint64, 4)
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		f := strings.Fields(line)
 		if len(f) == 0 {
 			continue

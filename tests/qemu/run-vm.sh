@@ -109,5 +109,13 @@ if ! tar -tzf "$log_dir/minecraft-logs.tar.gz" | grep -Fxq 'crias-qemu-minecraft
     exit 1
 fi
 echo "PASS: logs individuais Minecraft coletados e validados no QEMU"
+# Reuse the same guest only after all baseline checks and log collection.
+if [ -n "${CRIAS_HUB_INSTALLER:-}" ]; then
+    test -x "$CRIAS_HUB_INSTALLER"
+    expected_sha="$(sha256sum "$CRIAS_HUB_INSTALLER" | cut -d ' ' -f 1)"
+    scp -q -i "$tmp/key" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$CRIAS_HUB_INSTALLER" ci@127.0.0.1:/tmp/crias-hubctl
+    ssh "${ssh_opts[@]}" ci@127.0.0.1 \
+        "sudo -n bash /tmp/crias-repo/tests/qemu/hub-install.sh $expected_sha" 2>&1 | tee "$log_dir/hub-install.log"
+fi
 vm_success=true
 

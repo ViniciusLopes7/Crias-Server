@@ -1,0 +1,111 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/gameadmin"
+	"golang.org/x/term"
+)
+
+func panel(args []string) error {
+	f := flag.NewFlagSet("panel", flag.ContinueOnError)
+	game := f.String("game", "", "minecraft ou terraria")
+	dir := f.String("dir", "", "pasta absoluta do jogo")
+	if e := f.Parse(args); e != nil {
+		return e
+	}
+	if f.NArg() != 0 || (*game != "minecraft" && *game != "terraria") || !filepath.IsAbs(*dir) || *dir == "/" || filepath.Clean(*dir) != *dir || os.Geteuid() == 0 || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+		return errors.New("use terminal sem sudo e confira jogo e pasta")
+	}
+	in := bufio.NewScanner(os.Stdin)
+	ask := func(label string) string {
+		fmt.Print(label + " > ")
+		if !in.Scan() {
+			return ""
+		}
+		return strings.TrimSpace(in.Text())
+	}
+	for {
+		fmt.Printf("\nCRIAS | %s | %q\n1 Saúde TCP   2 Arquivos   3 Hardware   4 Configuração\n5 Backup      6 Desfazer   q Sair\n", *game, *dir)
+		if *game == "minecraft" {
+			fmt.Println("7 Voz         8 Chunky")
+		}
+		choice := ask("Opção")
+		if choice == "q" || choice == "" {
+			return in.Err()
+		}
+		if e := panelAction(*game, *dir, choice, ask); e != nil {
+			fmt.Printf("Aviso: %q\n", e.Error())
+		}
+	}
+}
+func panelAction(game, dir, choice string, ask func(string) string) error {
+	local := []string{"-game", game, "-dir", dir}
+	switch choice {
+	case "1":
+		return gameCommand("health", local)
+	case "2":
+		return gameCommand("files", append(local, "-area", ask("root, world, config, mods, logs ou backups")))
+	case "3":
+		return configuration("hardware-report", nil)
+	case "4", "6":
+		q := gameadmin.Edit{Dir: dir, Target: game}
+		if game == "minecraft" && ask("Digite voz para Simple Voice Chat ou Enter para Minecraft") == "voz" {
+			q.Target = "voice"
+		}
+		if choice == "4" {
+			fields := map[string]string{"voice": "port, max_voice_distance, whisper_distance", "minecraft": "max-players, view-distance, simulation-distance, difficulty", "terraria": "maxplayers, npcstream"}
+			q.Key = ask(fields[q.Target])
+			q.Value = ask("Novo valor")
+		} else {
+			q.Undo = ask("Referência para desfazer")
+			if q.Undo == "" {
+				return nil
+			}
+		}
+		r, e := q.Run()
+		if e != nil {
+			return e
+		}
+		fmt.Printf("Arquivo %s  Campo %q  Valor %q  Desfazer %q\n", r.File, r.Key, r.Value, q.Undo)
+		if ask("Com o jogo parado, digite APLICAR para confirmar") != "APLICAR" {
+			return nil
+		}
+		q.Confirm = r.Confirm
+		r, e = q.Run()
+		if r.Applied {
+			fmt.Println("Referência para desfazer", r.Undo)
+		}
+		return e
+	case "5":
+		out := ask("Pasta externa privada existente (0700)")
+		if out == "" {
+			return nil
+		}
+		action := "terraria-backup"
+		args := []string{"-dir", dir, "-output", out}
+		if game == "minecraft" {
+			action = "backup"
+			args = append(args, "-port", ask("Porta RCON local"))
+		}
+		if ask("Retenção de 7 cópias. Digite BACKUP para confirmar") != "BACKUP" {
+			return nil
+		}
+		return backupCommand(action, args)
+	case "7":
+		if game == "minecraft" {
+			return gameCommand("voice-status", []string{"-dir", dir})
+		}
+	case "8":
+		if game == "minecraft" {
+			return gameCommand("chunky", []string{"-dir", dir, "-port", ask("Porta RCON local")})
+		}
+	}
+	return errors.New("opção inválida")
+}

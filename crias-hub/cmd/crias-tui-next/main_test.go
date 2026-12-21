@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -52,6 +53,23 @@ func TestTerminalOptions(t *testing.T) {
 		})
 		if opt.Color != tc.color || opt.ASCII != tc.ascii || opt.Palette16 != tc.basic {
 			t.Fatalf("terminal options for %v: %+v", tc.env, opt)
+		}
+	}
+}
+
+func TestRunWithoutTerminal(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{{nil, 2}, {[]string{"--telemetry"}, 2}, {[]string{"--version"}, 0}, {[]string{"-h"}, 0}, {[]string{"--unknown"}, 2}} {
+		var msg strings.Builder
+		if code := run(tc.args, f, f, &msg); code != tc.code || (code != 0 && msg.Len() == 0) {
+			t.Fatalf("%v: %d %s", tc.args, code, msg.String())
 		}
 	}
 }

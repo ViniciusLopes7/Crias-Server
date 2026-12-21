@@ -19,6 +19,12 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 2
 fi
 
+# Never mutate the working tree, even if interrupted.
+sandbox="$(mktemp -d)" || exit 2
+trap 'rm -rf -- "$sandbox"' EXIT
+tar --exclude=.git --exclude=.venv --exclude=node_modules -cf - . | tar -xf - -C "$sandbox" || exit 2
+ROOT_DIR="$sandbox"
+cd "$ROOT_DIR" || exit 2
 KILLED=0
 SURVIVED=0
 EXPECTED_SURVIVED=0
@@ -321,16 +327,12 @@ echo ""
 echo "--- minecraft/start-server.sh ---"
 
 # M30: remove o gating (flag fabric sempre adicionada, mesmo p/ non-fabric).
-# GAP ESPERADO: minecraft-tuning-test não testa o gating de flags do
-# start-server.sh. Se SURVIVE, revela que o fix do F4 não tem teste direto.
 run_mutation \
     "minecraft/start-server.sh" \
     "M30: remove gating fabric (flag sempre adicionada — reverte fix F4)" \
     'if [ "$MINECRAFT_LOADER" = "fabric" ] || [ "$MINECRAFT_LOADER" = "quilt" ]; then' \
     'if true; then' \
-    "bash tests/minecraft-tuning-test.sh" \
-    0 \
-    1
+    "python3 tests/hub-launch-contract.py"
 
 # ===========================================================================
 # manager-common.sh mutations (F5 — subcomando monitor)
@@ -366,11 +368,9 @@ echo "--- install.sh (SSH + monitor hooks) ---"
 run_mutation \
     "install.sh" \
     "M50: PermitRootLogin no -> yes (hardening revertido)" \
-    'PermitRootLogin no' \
-    'PermitRootLogin yes' \
-    "bash tests/install-ssh-hook-test.sh" \
-    0 \
-    1
+    '\nPermitRootLogin no\n' \
+    '\nPermitRootLogin yes\n' \
+    "python3 tests/hub-launch-contract.py"
 
 # M51: remove useradd -m -s /bin/bash (não cria home/shell pro user crias).
 run_mutation \
@@ -378,9 +378,7 @@ run_mutation \
     "M51: remove useradd -m -s /bin/bash (não cria home)" \
     'useradd -m -s /bin/bash "$ssh_user"' \
     'useradd "$ssh_user"' \
-    "bash tests/install-ssh-hook-test.sh" \
-    0 \
-    1
+    "python3 tests/hub-launch-contract.py"
 
 # M60: pacman -S btop ncdu -> pacman -S htop ncdu (pacote errado).
 # install-monitor-hook-test checa 'pacman -S --needed --noconfirm btop ncdu'.
@@ -424,7 +422,7 @@ fi
 # F8: EXPECTED_SURVIVED não falha CI (são gaps conhecidos com testes
 # limitados por design — grep-based hook tests não pegam mutações de
 # 1a ocorrência quando o pattern match em múltiplas. Documentado no CHANGELOG).
-if [ "$SURVIVED" -gt 0 ]; then
+if [ "$SURVIVED" -gt 0 ] || [ "$SKIPPED" -gt 0 ]; then
     exit 1
 fi
 exit 0
