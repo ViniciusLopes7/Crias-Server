@@ -1,0 +1,4 @@
+# Opt-in drop-in for minecraft.service.d/50-launcher-go.conf
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/crias-hubctl minecraft-launch -dir /opt/minecraft-server -exec

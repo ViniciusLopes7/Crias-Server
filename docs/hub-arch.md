@@ -69,3 +69,17 @@ Use o usuário do jogo em uma cópia isolada e parada. Confira os caminhos absol
 Acrescente `-exec` para iniciar o jogo em primeiro plano. O processo assume o PID do controlador. Vanilla inicia diretamente o binário. O tModLoader ainda utiliza o ScriptCaller.sh distribuído com o jogo. A interface exige os nomes padrão, sem substituições SERVER_BIN e CONFIG_FILE.
 
 Para testar a unidade padrão em VM, confira antes que /usr/local/bin/crias-hubctl seja o novo controlador executável pela conta terraria. Com o serviço parado, instale [o exemplo](../terraria/launcher-go.conf.example) em /etc/systemd/system/terraria.service.d/50-launcher-go.conf e execute `systemctl daemon-reload`. Valide com `crias-hubctl game-service -game terraria -native -action check -memory 2048`, substituindo 2048 pelo limite real em MiB. Use -native também nas demais operações dessa unidade. Para voltar, pare o serviço, remova somente esse arquivo, recarregue o systemd e confira a unidade sem -native.
+
+## Inicializador Go do Minecraft tradicional
+
+O comando abaixo gera uma prévia JSON como usuário do servidor. Acrescente `-exec` para substituir o processo pelo Java. Use uma cópia parada e confira os caminhos, a porta e o heap antes de iniciar.
+
+```sh
+./bin/crias-hubctl minecraft-launch -dir "$HOME/lab-minecraft"
+```
+
+O diretório deve pertencer à conta atual e conter server.properties e os arquivos do servidor. O controlador lê as chaves conhecidas de runtime.env sem executar o arquivo. Sem configuração, assume Fabric, Minecraft 1.21, server.jar, 1024M iniciais e 2048M máximos. Configure MINECRAFT_VERSION e MINECRAFT_LOADER para o pack instalado. O OpenJDK deve ter a versão principal recomendada pelo Hub em um dos layouts reconhecidos por java-plan. JAVA_BIN personalizado não é usado. Remova JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS e _JAVA_OPTIONS da conta do serviço. O limite efetivo de memória é reavaliado dentro do cgroup no início.
+
+Vanilla, Fabric e Quilt usam SERVER_JAR na raiz. Forge e NeoForge priorizam o único unix_args.txt correspondente em libraries/net e aceitam user_jvm_args.txt com Java 9 ou posterior. Na ausência de unix_args.txt usam o JAR local. Arquivos com parâmetros conflitantes de memória ou continuações ambíguas são recusados. Use somente packs confiáveis. A prévia não executa o JAR e não verifica a compatibilidade de mods ou a aceitação da EULA.
+
+A troca é opcional e vale para minecraft.service. Os perfis minecraft@ID mantêm seus comandos Java individuais. Na VM, confira que a conta minecraft consegue executar /usr/local/bin/crias-hubctl. Com o serviço parado, instale [o exemplo](../minecraft/launcher-go.conf.example) em /etc/systemd/system/minecraft.service.d/50-launcher-go.conf e recarregue o systemd. Verifique com `crias-hubctl game-service -game minecraft -native -action check -memory 4096`, usando o MemoryMax real em MiB. Para retornar ao inicializador anterior, pare o serviço, remova somente o arquivo adicional, recarregue o systemd e confira sem -native.
