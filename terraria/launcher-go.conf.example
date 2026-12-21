@@ -1,0 +1,4 @@
+# Opt-in drop-in for terraria.service.d/50-launcher-go.conf
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/crias-hubctl terraria-launch -dir /opt/terraria-server -exec

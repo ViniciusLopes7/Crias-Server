@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/gameadmin"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/systembus"
 )
 
@@ -26,6 +28,7 @@ func traditionalTarget(game string, mb int) (systembus.Target, error) {
 
 func traditional(args []string) error {
 	f := flag.NewFlagSet("game-service", flag.ContinueOnError)
+	native := f.Bool("native", false, "unidade Terraria com inicializador Go")
 	game := f.String("game", "", "minecraft ou terraria")
 	action := f.String("action", "check", "check, start, stop ou restart")
 	memory := f.Int("memory", 0, "MemoryMax previsto em MiB")
@@ -39,6 +42,12 @@ func traditional(args []string) error {
 	t, e := traditionalTarget(*game, *memory)
 	if e != nil {
 		return e
+	}
+	if *native {
+		if *game != "terraria" {
+			return errors.New("-native requer Terraria")
+		}
+		t.Args = []string{"/usr/local/bin/crias-hubctl", "terraria-launch", "-dir", t.Directory, "-exec"}
 	}
 	ctx := context.Background()
 	if *action == "check" {
@@ -117,4 +126,27 @@ AccuracySec=10s
 WantedBy=terraria.service
 `, *minutes, *minutes),
 	})
+}
+
+func launchTerraria(args []string) error {
+	f := flag.NewFlagSet("terraria-launch", flag.ContinueOnError)
+	dir := f.String("dir", "", "diretório absoluto do servidor")
+	run := f.Bool("exec", false, "substituir o processo pelo servidor")
+	if e := f.Parse(args); e != nil {
+		return e
+	}
+	if f.NArg() != 0 || os.Geteuid() == 0 || os.Getuid() != os.Geteuid() {
+		return errors.New("execute como usuário do Terraria, sem sudo")
+	}
+	l, e := gameadmin.TerrariaLaunch(*dir, os.DirFS("/proc"))
+	if e != nil {
+		return e
+	}
+	if !*run {
+		return json.NewEncoder(os.Stdout).Encode(l)
+	}
+	if e = os.Chdir(l.Directory); e != nil {
+		return e
+	}
+	return syscall.Exec(l.Args[0], l.Args, os.Environ())
 }

@@ -22,11 +22,10 @@ type TerrariaPlan struct {
 }
 
 // Read only recognized runtime flags. Never source runtime.env.
-func terrariaPlan(root *os.Root, dir string, noMods bool) (TerrariaPlan, error) {
-	var plan TerrariaPlan
+func terrariaRuntime(root *os.Root) (string, string, error) {
 	v := map[string]string{"TERRARIA_USE_TMODLOADER": "", "BACKUP_INCLUDE_MODS": "true"}
 	if err := readSettings(root, "runtime.env", v, false); err != nil && !os.IsNotExist(err) {
-		return plan, err
+		return "", "", err
 	}
 	for key, value := range v {
 		if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
@@ -34,23 +33,32 @@ func terrariaPlan(root *os.Root, dir string, noMods bool) (TerrariaPlan, error) 
 		}
 		v[key] = strings.ToLower(value)
 	}
-	plan.Mode = "vanilla"
+	mode := "vanilla"
 	switch v["TERRARIA_USE_TMODLOADER"] {
 	case "true":
-		plan.Mode = "tml"
+		mode = "tml"
 	case "false":
 	case "":
 		st, e := root.Lstat("server/LaunchUtils/ScriptCaller.sh")
 		if e != nil && !os.IsNotExist(e) {
-			return plan, e
+			return "", "", e
 		}
 		if e == nil && st.Mode().IsRegular() && st.Mode().Perm()&0111 != 0 {
-			plan.Mode = "tml"
+			mode = "tml"
 		}
 	default:
-		return plan, errors.New("TERRARIA_USE_TMODLOADER inválido")
+		return "", "", errors.New("TERRARIA_USE_TMODLOADER inválido")
 	}
-	switch v["BACKUP_INCLUDE_MODS"] {
+	return mode, v["BACKUP_INCLUDE_MODS"], nil
+}
+
+func terrariaPlan(root *os.Root, dir string, noMods bool) (TerrariaPlan, error) {
+	mode, include, e := terrariaRuntime(root)
+	if e != nil {
+		return TerrariaPlan{}, e
+	}
+	plan := TerrariaPlan{Mode: mode}
+	switch include {
 	case "true", "yes", "1", "on":
 		plan.IncludeMods = plan.Mode == "tml" && !noMods
 	case "false", "no", "0", "off":
