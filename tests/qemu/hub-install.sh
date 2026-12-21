@@ -50,10 +50,14 @@ profile="$lab/profile.json"
 cat > "$profile" <<'JSON'
 {"ID":"check-lab","Name":"Lab","World":"world","Game":25565,"Query":25565,"Voice":24454,"RCON":25575,"Heap":1024,"Limit":2048,"CPU":150}
 JSON
-"$ctl" provision -output "$lab/preview" -memory 4096 -cpu 300 -disk 4096 "$profile"
+# Keep the package transaction and unit installation privileged. Generate
+# the preview as the ordinary VM user, just like a real operator.
+work=$(runuser -u ci -- mktemp -d)
+install -o ci -g "$(id -gn ci)" -m 0600 "$profile" "$work/profile.json"
+runuser -u ci -- /tmp/crias-hubctl provision -output "$work/preview" -memory 4096 -cpu 300 -disk 4096 "$work/profile.json"
 fixture=minecraft@check-lab.service
 test ! -e "/run/systemd/system/$fixture"
-install -m 0644 "$lab/preview/etc/systemd/system/$fixture" "/run/systemd/system/$fixture"
+install -m 0644 "$work/preview/etc/systemd/system/$fixture" "/run/systemd/system/$fixture"
 trap 'rm -f "/run/systemd/system/$fixture"; systemctl daemon-reload' EXIT
 systemctl daemon-reload
 "$ctl" service-check "$profile"
