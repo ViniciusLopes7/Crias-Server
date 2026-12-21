@@ -1,7 +1,7 @@
 #!/bin/bash
 # Disposable Arch cloud guest ONLY. Never run on an installed server.
 set -euo pipefail
-test "$(hostname)" = crias-ci
+test "$(</proc/sys/kernel/hostname)" = crias-ci
 test -f /etc/arch-release
 test "$(systemd-detect-virt --vm)" = kvm || test "$(systemd-detect-virt --vm)" = qemu
 ctl=/usr/local/bin/crias-hubctl
@@ -34,7 +34,7 @@ test "$1" = prepare
 test ! -e "$game"
 test ! -e "$vault"
 test ! -e "$ctl"
-pacman -Syu --needed --noconfirm jq
+pacman -Syu --needed --noconfirm jq diffutils procps-ng
 printf '[Service]\nUser=ci\nExecStart=/usr/bin/sleep infinity\n' > /run/systemd/system/minecraft.service
 systemctl daemon-reload
 for state in active inactive; do
