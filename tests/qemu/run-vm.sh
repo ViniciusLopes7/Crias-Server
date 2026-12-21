@@ -25,7 +25,7 @@ cleanup() {
     # Recupere todos os logs Minecraft, inclusive quando o convidado falhou.
     # Apenas dados sinteticos sao usados no CI; mantenha o conteudo completo
     # para investigar avisos Forge e erros de download nao resumidos.
-    if [ "$vm_ready" = true ] && [ ! -s "$log_dir/minecraft-logs.tar.gz" ]; then
+    if [ -z "${CRIAS_HUB_INSTALLER:-}" ] && [ "$vm_ready" = true ] && [ ! -s "$log_dir/minecraft-logs.tar.gz" ]; then
         if ssh "${ssh_opts[@]}" ci@127.0.0.1 \
             "sudo -n test -d /tmp/crias-qemu-minecraft && sudo -n tar -C /tmp -czf - crias-qemu-minecraft" \
             > "$log_dir/minecraft-logs.tar.gz" 2> "$log_dir/minecraft-log-collection.log"; then
@@ -62,16 +62,24 @@ ssh_pwauth: false
 CLOUD
 printf 'instance-id: crias-ci\nlocal-hostname: crias-ci\n' > "$tmp/meta-data"
 cloud-localds "$tmp/seed.img" "$tmp/user-data" "$tmp/meta-data"
-cp /usr/share/OVMF/OVMF_VARS.fd "$tmp/vars.fd"
+firmware=/usr/share/OVMF/OVMF
+if [ -f "${firmware}_CODE_4M.fd" ]; then
+    code="${firmware}_CODE_4M.fd"
+    cp "${firmware}_VARS_4M.fd" "$tmp/vars.fd"
+else
+    code="${firmware}_CODE.fd"
+    cp "${firmware}_VARS.fd" "$tmp/vars.fd"
+fi
 accel=tcg
-if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm; fi
-qemu-system-x86_64 -machine q35,accel="$accel" -cpu max -smp 2 -m 2048 \
-    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
+cpu=max
+if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm; cpu=host; fi
+qemu-system-x86_64 -machine q35,accel="$accel" -cpu "$cpu" -smp 2 -m 2048 \
+    -drive if=pflash,format=raw,readonly=on,file="$code" \
     -drive if=pflash,format=raw,file="$tmp/vars.fd" \
     -drive if=virtio,format=qcow2,file="$tmp/$image" \
     -drive if=virtio,format=raw,file="$tmp/seed.img" \
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
-    -nographic -no-reboot > "$tmp/serial.log" 2>&1 &
+    -nographic > "$tmp/serial.log" 2>&1 &
 vm_pid=$!
 ssh_opts=(-i "$tmp/key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR)
 ready=false
@@ -83,6 +91,11 @@ done
 if [ "$ready" != true ]; then cat "$tmp/serial.log" >&2; exit 1; fi
 vm_ready=true
 ssh "${ssh_opts[@]}" ci@127.0.0.1 'sudo cloud-init status --wait'
+if [ -n "${CRIAS_HUB_INSTALLER:-}" ]; then
+    bash "$root/tests/qemu/hub-run.sh" "$tmp/key" "$log_dir"
+    vm_success=true
+    exit 0
+fi
 tar -C "$root" --exclude=.git --exclude=crias-qemu-artifacts -czf "$tmp/repo.tar.gz" .
 scp -q -i "$tmp/key" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$tmp/repo.tar.gz" ci@127.0.0.1:/tmp/crias-repo.tar.gz
 if [ -n "${CRIAS_HUB_SYSTEMD_TEST:-}" ]; then
@@ -109,13 +122,4 @@ if ! tar -tzf "$log_dir/minecraft-logs.tar.gz" | grep -Fxq 'crias-qemu-minecraft
     exit 1
 fi
 echo "PASS: logs individuais Minecraft coletados e validados no QEMU"
-# Reuse the same guest only after all baseline checks and log collection.
-if [ -n "${CRIAS_HUB_INSTALLER:-}" ]; then
-    test -x "$CRIAS_HUB_INSTALLER"
-    expected_sha="$(sha256sum "$CRIAS_HUB_INSTALLER" | cut -d ' ' -f 1)"
-    scp -q -i "$tmp/key" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$CRIAS_HUB_INSTALLER" ci@127.0.0.1:/tmp/crias-hubctl
-    ssh "${ssh_opts[@]}" ci@127.0.0.1 \
-        "sudo -n bash /tmp/crias-repo/tests/qemu/hub-install.sh $expected_sha" 2>&1 | tee "$log_dir/hub-install.log"
-fi
 vm_success=true
-

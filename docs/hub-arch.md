@@ -43,3 +43,15 @@ Substitua a pasta pelo caminho absoluto da cópia do jogo. Use o usuário propri
 O painel centraliza saúde, listagem, hardware, edição por chave, reversão e backup. Para Minecraft inclui voz e Chunky. A TUI de instâncias Minecraft continua disponível com `--instances PASTA live MiB`. Consulte [operações e limites](hub-offline.md) e a [matriz de cobertura](hub-paridade.md).
 
 Em VM descartável, valide adicionalmente o controle de cada serviço, o retorno de save-on após falha e os timers após reboot. Use somente cópias dos mundos para testar a partida dos jogos depois da restauração. Nunca ative cron e timer para o mesmo destino ao mesmo tempo.
+
+## CI manual em QEMU
+
+Na raiz do repositório, com GitHub CLI autenticada, o comando abaixo consome minutos do Actions. Use uma branch confiável. O modo dedicado executa apenas a seleção de escopo e uma VM Arch descartável, sem publicar release.
+
+```sh
+gh workflow run ci.yml --ref feat/instances-lab -f validate_hub_install=true -f create_release=false
+```
+
+O job usa KVM quando disponível e aceita emulação por software. Baixa a imagem Arch cloud e confere o SHA-256 fornecido pelo espelho. Compila o par nativo e o teste de métricas, confere os hashes transferidos e executa arch-validate como ci. Testa leitura de estados ativo e inativo, bloqueio da instalação com instância ativa, pacman, journal e divergência do perfil. Em seguida habilita o timer de um minuto, reinicia a VM, exige mudança de boot_id e compara o mundo sintético restaurado com o original. Verifica também se parar a unidade interrompe o timer.
+
+Baixe qemu-arch-logs e confira arch-report.json, hub-install.log, reboot.log e serial.log. Uma falha inicial pode impedir a criação dos logs seguintes. Os serviços usam processos substitutos. A suíte dedicada não inicializa jogos, não verifica modpacks, não executa o restante do CI e não substitui a validação da interface no terminal. Não execute os scripts internos da VM em um host instalado.

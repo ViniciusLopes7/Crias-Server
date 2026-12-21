@@ -61,7 +61,7 @@ sudo ./crias-hubctl host-install -apply -game minecraft -version 1.20.1 -monitor
 
 O instalador consulta pacman -Qq, resolve os nomes ausentes com -Sp e consulta as unidades de sistema minecraft, terraria e suas instâncias @ antes de chamar -S --needed. Se a consulta falhar, o processo interrompe a instalação. O bloqueio verifica um instante, sem impedir partidas posteriores ou detectar processos Java avulsos. Mantenha os jogos parados até concluir. A ferramenta repete o inventário após instalar. Não sincroniza bases, não atualiza a distribuição, não instala mrpack-install e não habilita serviços. Pacotes alterados não são revertidos por admin-rollback.
 
-No CI principal, a entrada manual validate_hub_install vem desligada. Selecione-a com create_release desligada. O teste reutiliza a VM descartável após os testes normais e registra hub-install.log no artefato qemu-arch-logs. A execução manual ainda inclui os demais jobs do CI. O cenário exige ao menos um pacote ausente, verifica o bloqueio com uma unidade temporária, instala as dependências e compara o inventário após uma segunda execução. A aprovação automática do pacman fica restrita ao roteiro da VM.
+No CI principal, a entrada manual validate_hub_install vem desligada. Selecione-a com create_release desligada. O modo dedicado executa apenas a seleção de escopo e a VM descartável. Consulte [o roteiro](hub-arch.md) e o artefato qemu-arch-logs. O cenário exige ao menos um pacote ausente, verifica o bloqueio com uma unidade temporária, instala as dependências e compara o inventário após uma segunda execução. A aprovação automática do pacman fica restrita ao roteiro da VM.
 
 ## Instalação administrativa em uma raiz privada
 

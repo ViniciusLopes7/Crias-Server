@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       validate_hub_install:
-        description: 'Validar instalação Go com pacman na VM Arch descartável (sem criar release)'
+        description: 'Somente Hub Go em QEMU Arch, com pacman, systemd e reboot (sem release)'
         type: boolean
         default: false
       create_release:
@@ -39,7 +39,7 @@ on:
 # cancel-in-progress true para branches/PRs (economiza runner minutes);
 # false para tags (nao cancelar releases em andamento).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.validate_hub_install && 'hub-vm' || 'full' }}
   # Releases e outros runs na main preservam a fila: um push posterior nao
   # cancela a release depois da publicacao dos artefatos ou tag.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
@@ -79,13 +79,23 @@ jobs:
         run: python3 tests/ci-scope-test.py
       - name: Determine affected components
         id: scope
-        run: python3 tools/ci-scope.py
+        env:
+          HUB_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.validate_hub_install }}
+          RELEASE: ${{ inputs.create_release }}
+        run: |
+          if [[ "$HUB_ONLY" == true ]]; then
+            [[ "$RELEASE" != true ]] || exit 1
+            printf '%s\n' runtime=true legacy=false agent=false bot=false >> "$GITHUB_OUTPUT"
+          else
+            python3 tools/ci-scope.py
+          fi
 
   # ═══════════════════════════════════════════════════════
   # LINT (3 jobs paralelos: shell, go, python)
   # ═══════════════════════════════════════════════════════
 
   lint-shell:
+    if: (github.event_name != 'workflow_dispatch' || !inputs.validate_hub_install)
     name: Lint Shell
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -201,6 +211,7 @@ jobs:
   # ═══════════════════════════════════════════════════════
 
   test-shell:
+    if: (github.event_name != 'workflow_dispatch' || !inputs.validate_hub_install)
     name: Test Shell
     runs-on: ubuntu-22.04
     timeout-minutes: 15
@@ -340,18 +351,23 @@ jobs:
     needs: scope
     if: needs.scope.outputs.runtime == 'true'
     name: Arch VM (QEMU and systemd)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Reject combined installation test and publication
         if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install && inputs.create_release
         run: exit 1
+      - name: Check Hub orchestration before boot
+        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install
+        run: bash tests/qemu/hub-run-test.sh
       - name: Install virtualization tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf cloud-image-utils
-          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf cloud-image-utils acl
+          if [ -e /dev/kvm ]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
       - name: Set up Go for Hub integration test
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -364,7 +380,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install && !inputs.create_release
         working-directory: crias-hub
         run: |
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -trimpath -o "$RUNNER_TEMP/crias-hubctl" ./cmd/crias-hubctl
+          export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+          go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -o "$RUNNER_TEMP/crias-hubctl" ./cmd/crias-hubctl
+          go build -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/crias-tui-next" ./cmd/crias-tui-next
+          echo "CRIAS_HUB_TUI=$RUNNER_TEMP/crias-tui-next" >> "$GITHUB_ENV"
           echo "CRIAS_HUB_INSTALLER=$RUNNER_TEMP/crias-hubctl" >> "$GITHUB_ENV"
       - name: Boot and test Arch VM
         env:
@@ -374,6 +393,9 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install
         run: |
           grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
+          grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
+          grep -Fx 'PASS: timer and restored world after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
+          jq -e --arg rev "$GITHUB_SHA" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$RUNNER_TEMP/crias-qemu-artifacts/arch-report.json"
       - name: Preserve QEMU diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -432,7 +454,7 @@ jobs:
 
   test-hub:
     needs: scope
-    if: needs.scope.outputs.runtime == 'true'
+    if: needs.scope.outputs.runtime == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.validate_hub_install)
     name: Test Hub Go (race and PTY)
     runs-on: ubuntu-22.04
     timeout-minutes: 15

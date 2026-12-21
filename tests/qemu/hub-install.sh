@@ -1,5 +1,5 @@
 #!/bin/bash
-# Only invoked by run-vm.sh in the disposable Arch guest after its baseline.
+# Only invoked by hub-guest.sh in the disposable Arch guest.
 set -euo pipefail
 expected="${1:?expected SHA-256 required}"
 [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
