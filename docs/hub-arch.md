@@ -152,7 +152,7 @@ Confira a origem do pacote, as versões e os campos Pack.Selected, Pack.Override
 
 ### MRPack no gerenciador local em Go
 
-Use `install-native` e `update-native` com Vanilla, Fabric, Forge ou NeoForge. Vanilla e Fabric usam `server.jar`. Para Forge e NeoForge, o Hub usa o arquivo `unix_args.txt` da versão declarada no índice e verifica o JAR universal. Se houver arquivos de argumentos duplicados ou opções de memória conflitantes, o Hub interrompe a operação. O menu interativo e os comandos antigos continuam usando mrpack-install. Execute sem sudo e com o servidor parado. Use apenas pacotes confiáveis, pois a atualização executa os mods com as permissões do usuário do jogo.
+Use `install-native` e `update-native` com Vanilla, Fabric, Quilt, Forge ou NeoForge. Vanilla e Fabric usam `server.jar`. Para Forge e NeoForge, o Hub usa o arquivo `unix_args.txt` da versão declarada no índice e verifica o JAR universal. Se houver arquivos de argumentos duplicados ou opções de memória conflitantes, o Hub interrompe a operação. O menu interativo e os comandos antigos continuam usando mrpack-install. Execute sem sudo e com o servidor parado. Use apenas pacotes confiáveis, pois a atualização executa os mods com as permissões do usuário do jogo.
 
 Faça a prévia com `game-install` acima para cada versão. No exemplo Fabric, defina PACK com o caminho do arquivo, HASH_PACK com Pack.SHA256 e HASH_BASE com SHA256. Mantenha a mesma seleção de opcionais e versão do instalador. Para Vanilla, Forge e NeoForge, omita -installer-version tanto na prévia quanto na aplicação. Use -accept-eula apenas se concordar com a EULA do Minecraft.
 
@@ -172,8 +172,10 @@ hub update-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE"
 O Hub prepara o pacote, cria um backup e copia o mundo, server.properties, operadores, lista de acesso e banimentos para teste. Outras configurações vêm do novo pacote. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha --confirm "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
 
 
-#### Forge e NeoForge locais
+#### Quilt, Forge e NeoForge locais
 
 Para Minecraft 1.20.1 com Forge 47.4.28, instale o OpenJDK 17 e confirme que o perfil seleciona essa versão. Com Java automático, confira também o Java no PATH. O instalador exige um JDK reconhecido no layout do sistema. Para Minecraft 1.21.1, use Java 21. Execute `hub diagnose alpha` antes da primeira sessão local.
 
-Os perfis Forge e NeoForge criados pelo fluxo nativo usam a JVM local. O gerenciador bloqueia a geração da unidade individual, o início e o reinício pelo systemd nesses perfis. A geração e a sincronização em lote pela interface também ficam bloqueadas enquanto houver um desses perfis no cadastro, pois as unidades atuais pressupõem server.jar. A consulta e a parada continuam disponíveis. Perfis antigos criados por mrpack-install mantêm o launcher original.
+Para Quilt, use a mesma versão do instalador nas duas etapas, por exemplo `-installer-version 0.9.2` para o pacote de teste Minecraft 1.21 com Quilt Loader 0.27.1. O gerenciador confere a biblioteca da versão declarada no índice, o servidor e o launcher. A JVM inicia `quilt-server-launch.jar`. Se o launcher estiver ausente ou corrompido, a inicialização é interrompida para evitar abrir o mundo em Vanilla.
+
+Os perfis Quilt, Forge e NeoForge criados pelo fluxo nativo usam a JVM local. O gerenciador bloqueia a geração da unidade individual, o início e o reinício pelo systemd nesses perfis. A geração e a sincronização em lote pela interface também ficam bloqueadas enquanto houver um desses perfis no cadastro, pois as unidades atuais pressupõem server.jar. A consulta e a parada continuam disponíveis. Perfis antigos criados por mrpack-install mantêm o launcher original.

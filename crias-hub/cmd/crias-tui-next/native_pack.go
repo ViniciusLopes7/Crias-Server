@@ -17,7 +17,7 @@ func nativePack(ctx context.Context, s *instances.Store, op string, args []strin
 	pack := f.String("mrpack", "", "arquivo local")
 	digest := f.String("pack-sha256", "", "SHA-256 do pacote")
 	base := f.String("sha256", "", "SHA-256 da distribuição")
-	version := f.String("installer-version", "", "instalador Fabric")
+	version := f.String("installer-version", "", "instalador Fabric ou Quilt")
 	optional := f.Bool("include-optional", false, "incluir opcionais")
 	accept := f.Bool("accept-eula", false, "aceitar EULA")
 	current := f.String("confirm", "", "geração atual para atualização")
@@ -54,8 +54,8 @@ func nativePack(ctx context.Context, s *instances.Store, op string, args []strin
 	}
 	return s.ApplyNative(ctx, *p, func(ctx context.Context, file, dest string, index *instances.PackIndex) error {
 		for dep := range index.Dependencies {
-			if dep != "minecraft" && dep != "fabric-loader" && dep != "forge" && dep != "neoforge" {
-				return errors.New("instâncias nativas aceitam apenas Vanilla, Fabric, Forge ou NeoForge")
+			if dep != "minecraft" && dep != "fabric-loader" && dep != "forge" && dep != "neoforge" && dep != "quilt-loader" {
+				return errors.New("instâncias nativas aceitam apenas Vanilla, Fabric, Quilt, Forge ou NeoForge")
 			}
 		}
 		h, err := instances.DetectHardware()

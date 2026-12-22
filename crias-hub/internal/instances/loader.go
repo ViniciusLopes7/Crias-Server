@@ -132,9 +132,9 @@ func ForgeArgs(stage, mode, mc, version string, major int) ([]string, error) {
 	return args, nil
 }
 
-func (idx PackIndex) forgeMode() string {
+func (idx PackIndex) localLoader() string {
 	if idx.Native {
-		for _, mode := range []string{"forge", "neoforge"} {
+		for _, mode := range []string{"forge", "neoforge", "quilt-loader"} {
 			if _, ok := idx.Dependencies[mode]; ok {
 				return mode
 			}
@@ -162,7 +162,7 @@ func (s *Store) CheckUnitProfile(id string) error {
 	if err != nil {
 		return err
 	}
-	if mode := idx.forgeMode(); mode != "" {
+	if mode := idx.localLoader(); mode != "" {
 		return fmt.Errorf("%s usa %s e exige inicialização local, sem unidade server.jar", id, mode)
 	}
 	return nil
@@ -182,7 +182,7 @@ func (entry *Entry) localArgs(dir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	mode := idx.forgeMode()
+	mode := idx.localLoader()
 	if mode == "" {
 		return entry.Server.javaArgs(), CheckJar(dir)
 	}
@@ -198,7 +198,12 @@ func (entry *Entry) localArgs(dir string) ([]string, error) {
 	if _, err = verifyJava(binary, major); err != nil {
 		return nil, err
 	}
-	args, err := ForgeArgs(dir, mode, mc, idx.Dependencies[mode], major)
+	var args []string
+	if mode == "quilt-loader" {
+		args, err = QuiltArgs(dir, idx.Dependencies[mode])
+	} else {
+		args, err = ForgeArgs(dir, mode, mc, idx.Dependencies[mode], major)
+	}
 	if err != nil {
 		return nil, err
 	}

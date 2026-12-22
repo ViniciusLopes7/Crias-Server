@@ -1,6 +1,7 @@
 package instances
 
 import (
+	"archive/zip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -73,5 +74,60 @@ func TestMissingDifficulty(t *testing.T) {
 		if err != nil || (ValidateGame(g.Values) == nil) != (extra == "") {
 			t.Fatal(g, err)
 		}
+	}
+}
+
+func TestManagedQuiltLauncher(t *testing.T) {
+	root := t.TempDir()
+	writeJar := func(name string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		z := zip.NewWriter(f)
+		w, err := z.Create("META-INF/MANIFEST.MF")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = w.Write([]byte("Manifest-Version: 1.0\nMain-Class: Test\n")); err != nil {
+			t.Fatal(err)
+		}
+		if err = z.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err = f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeJar("server.jar")
+	writeJar("libraries/org/quiltmc/quilt-loader/0.27.1/quilt-loader-0.27.1.jar")
+	if _, err := QuiltArgs(root, "0.27.1"); err == nil {
+		t.Fatal("unexpected vanilla fallback")
+	}
+	writeJar("quilt-server-launch.jar")
+	args, err := QuiltArgs(root, "0.27.1")
+	if err != nil || !slices.Equal(args, []string{"-jar", "quilt-server-launch.jar", "nogui"}) {
+		t.Fatal(args, err)
+	}
+	for _, version := range []string{"0.27.2", "../0.27.1", ""} {
+		if _, err = QuiltArgs(root, version); err == nil {
+			t.Fatal(version)
+		}
+	}
+	if err = os.WriteFile(filepath.Join(root, "quilt-server-launch.jar"), []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = QuiltArgs(root, "0.27.1"); err == nil {
+		t.Fatal("corrupt launcher")
+	}
+	s := fixtureStore(t)
+	s.Entries["alpha"].Pack = []byte(`{"native":true,"dependencies":{"quilt-loader":"0.27.1","minecraft":"1.21"}}`)
+	if s.CheckUnitProfile("alpha") == nil {
+		t.Fatal("vanilla unit allowed")
 	}
 }

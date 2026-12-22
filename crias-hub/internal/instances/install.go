@@ -236,7 +236,7 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 		return "", e
 	}
 	idx.Native = build != nil
-	if idx.forgeMode() == "" {
+	if idx.localLoader() == "" {
 		_, e = canonical(filepath.Join(dest, "server.jar"))
 	}
 	if e != nil {
@@ -268,7 +268,7 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	idx.SHA256 = fmt.Sprintf("%x", h.Sum(nil))
 	meta, _ := json.Marshal(idx)
 	entry := &Entry{Server: spec, Pack: meta}
-	if idx.forgeMode() != "" {
+	if idx.localLoader() != "" {
 		if _, e = entry.localArgs(dest); e != nil {
 			return "", e
 		}

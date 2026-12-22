@@ -2,7 +2,6 @@ package provision
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -160,24 +159,8 @@ func checkLoaderOutput(r InstallReport, stage string) (string, error) {
 		return "", e
 	}
 	if r.Loader == "quilt" {
-		lib := filepath.Join(stage, "libraries/org/quiltmc/quilt-loader", r.LoaderVersion, "quilt-loader-"+r.LoaderVersion+".jar")
-		if st, e := os.Stat(lib); e != nil || !st.Mode().IsRegular() || st.Size() == 0 {
-			return "", errors.New("biblioteca Quilt esperada ausente")
-		}
-		for _, name := range []string{"server.jar", "quilt-server-launch.jar"} {
-			data, e := safefs.Local(filepath.Join(stage, name), packageLimit)
-			if e != nil {
-				return "", e
-			}
-			z, e := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-			if e != nil {
-				return "", e
-			}
-			if e = minecraftJar(z); e != nil {
-				return "", e
-			}
-		}
-		return "quilt-server-launch.jar", nil
+		_, err := instances.QuiltArgs(stage, r.LoaderVersion)
+		return "quilt-server-launch.jar", err
 	}
 	_, e = instances.ForgeArgs(stage, r.Loader, r.Version, r.LoaderVersion, r.Java)
 	return "server.jar", e
