@@ -83,3 +83,20 @@ O diretório deve pertencer à conta atual e conter server.properties e os arqui
 Vanilla, Fabric e Quilt usam SERVER_JAR na raiz. Forge e NeoForge priorizam o único unix_args.txt correspondente em libraries/net e aceitam user_jvm_args.txt com Java 9 ou posterior. Na ausência de unix_args.txt usam o JAR local. Arquivos com parâmetros conflitantes de memória ou continuações ambíguas são recusados. Use somente packs confiáveis. A prévia não executa o JAR e não verifica a compatibilidade de mods ou a aceitação da EULA.
 
 A troca é opcional e vale para minecraft.service. Os perfis minecraft@ID mantêm seus comandos Java individuais. Na VM, confira que a conta minecraft consegue executar /usr/local/bin/crias-hubctl. Com o serviço parado, instale [o exemplo](../minecraft/launcher-go.conf.example) em /etc/systemd/system/minecraft.service.d/50-launcher-go.conf e recarregue o systemd. Verifique com `crias-hubctl game-service -game minecraft -native -action check -memory 4096`, usando o MemoryMax real em MiB. Para retornar ao inicializador anterior, pare o serviço, remova somente o arquivo adicional, recarregue o systemd e confira sem -native.
+
+## Instalação local de servidores vanilla
+
+O comando `game-install` prepara uma pasta nova com o pacote local e a configuração inicial. Execute com a conta do jogo, sem sudo. O diretório pai deve existir, pertencer a essa conta e não permitir escrita pelo grupo ou por outros. Use uma cópia confiável e confira a procedência e o SHA-256 antes de aplicar. O hash confirma a correspondência dos bytes com o valor informado. A versão Minecraft é declarada pelo operador e determina o Java recomendado.
+
+Exemplos de prévia para o JAR de servidor Minecraft e o ZIP de servidor dedicado Terraria. Defina as variáveis com os hashes esperados em hexadecimal minúsculo. Acrescente `-apply` ao comando escolhido para instalar.
+
+```sh
+./bin/crias-hubctl game-install -game minecraft -version 1.21 -file "$HOME/server.jar" -sha256 "$MC_SHA256" -output "$HOME/lab-minecraft"
+./bin/crias-hubctl game-install -game terraria -file "$HOME/terraria-server.zip" -sha256 "$TT_SHA256" -output "$HOME/lab-terraria"
+```
+
+- A prévia valida o pacote e imprime os parâmetros sem criar a pasta. A aplicação prepara uma pasta privada temporária no mesmo volume e publica sem sobrescrever. Se houver erro de sincronização após a publicação, confira o campo Applied e a pasta antes de repetir.
+- Os limites são 256 MiB de entrada, 20 mil entradas e 512 MiB descompactados para os arquivos processados. Terraria usa a subárvore do executável ELF x86-64. Minecraft exige um manifesto com Main-Class. Essas verificações não garantem autenticidade ou compatibilidade com o jogo.
+- Minecraft começa em 127.0.0.1 com modo online, RCON e Query desligados e eula=false. Leia a EULA e decida se deseja aceitá-la antes da primeira partida. O heap máximo inicial é metade da memória efetiva, limitado a 2048 MiB. Revise o orçamento antes de rodar servidores simultâneos.
+- Terraria usa uma senha aleatória em config/serverconfig.txt, com UPnP desligado. Restrinja a rede no host antes de iniciar. Os caminhos do mundo são absolutos e precisam de ajuste ao mover a instalação.
+- A opção `-port` seleciona a porta entre 1024 e 65535. Use a prévia de minecraft-launch ou terraria-launch para conferir o ambiente e a porta antes de iniciar. O instalador não baixa dependências, não inicia jogos, não habilita serviços e não importa mundos existentes.

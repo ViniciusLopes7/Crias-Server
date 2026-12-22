@@ -202,3 +202,33 @@ func serviceCheck(args []string) error {
 	fmt.Println("Unidade compatível com o perfil", servers[0].Unit())
 	return nil
 }
+
+func gameInstall(args []string) error {
+	if os.Geteuid() == 0 || os.Getuid() != os.Geteuid() {
+		return errors.New("instale como usuário do jogo, sem sudo")
+	}
+	var s fleetops.Vanilla
+	f := flag.NewFlagSet("game-install", flag.ContinueOnError)
+	f.StringVar(&s.Game, "game", "", "minecraft ou terraria")
+	f.StringVar(&s.Version, "version", "", "versão Minecraft")
+	f.StringVar(&s.File, "file", "", "JAR Minecraft ou ZIP Terraria")
+	f.StringVar(&s.SHA256, "sha256", "", "SHA-256 esperado")
+	f.StringVar(&s.Output, "output", "", "pasta nova")
+	f.IntVar(&s.Port, "port", 0, "porta TCP")
+	apply := f.Bool("apply", false, "publicar instalação")
+	if e := f.Parse(args); e != nil {
+		return e
+	}
+	if f.NArg() != 0 || s.File == "" || len(s.SHA256) != 64 {
+		return errors.New("informe -game, -file, -sha256 e -output")
+	}
+	h, e := instances.DetectHardware()
+	if e != nil {
+		return e
+	}
+	report, e := fleetops.InstallVanilla(s, h, *apply)
+	if e != nil && !report.Applied {
+		return e
+	}
+	return errors.Join(e, json.NewEncoder(os.Stdout).Encode(report))
+}
