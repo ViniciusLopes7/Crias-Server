@@ -31,6 +31,7 @@ type GameSpec struct {
 	Build                               string `json:",omitempty"`
 }
 type InstallReport struct {
+	Pack *PackReport `json:",omitempty"`
 	GameSpec
 	Java, Players, HeapMiB int
 	Applied                bool
@@ -50,7 +51,13 @@ func InstallVanilla(spec GameSpec, h instances.Hardware, apply bool) (InstallRep
 }
 
 func installGame(ctx context.Context, spec GameSpec, h instances.Hardware, apply bool, load func(*InstallReport) ([]byte, error)) (InstallReport, error) {
+	return stageGame(ctx, spec, h, apply, nil, load)
+}
+func stageGame(ctx context.Context, spec GameSpec, h instances.Hardware, apply bool, pack *serverPack, load func(*InstallReport) ([]byte, error)) (InstallReport, error) {
 	r := InstallReport{GameSpec: spec}
+	if pack != nil {
+		r.Pack = &pack.report
+	}
 	if apply && len(spec.SHA256) != 64 {
 		return r, errors.New("para aplicar, informe o SHA-256 confirmado")
 	}
@@ -156,6 +163,14 @@ func installGame(ctx context.Context, spec GameSpec, h instances.Hardware, apply
 		}
 	}
 	if e != nil || !apply {
+		return r, e
+	}
+	if pack != nil {
+		if e = pack.write(ctx, stage, officialSource{}); e != nil {
+			return r, e
+		}
+	}
+	if e = ctx.Err(); e != nil {
 		return r, e
 	}
 	if e = syncInstall(stage); e != nil {

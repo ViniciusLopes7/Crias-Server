@@ -211,6 +211,9 @@ func gameInstall(args []string) error {
 	f := flag.NewFlagSet("game-install", flag.ContinueOnError)
 	f.StringVar(&s.Game, "game", "", "minecraft ou terraria")
 	f.StringVar(&s.Version, "version", "", "versão Minecraft")
+	pack := f.String("mrpack", "", "pacote Modrinth local para servidor")
+	packHash := f.String("pack-sha256", "", "SHA-256 do MRPack revisado")
+	optional := f.Bool("include-optional", false, "incluir downloads opcionais de servidor")
 	official := f.Bool("official", false, "baixar distribuição oficial")
 	f.StringVar(&s.Loader, "loader", "", "fabric, quilt, forge ou neoforge")
 	f.StringVar(&s.LoaderVersion, "loader-version", "", "versão do loader")
@@ -224,10 +227,20 @@ func gameInstall(args []string) error {
 	if e := f.Parse(args); e != nil {
 		return e
 	}
-	if f.NArg() != 0 || *official == (s.File != "") || s.Output == "" {
-		return errors.New("use somente -official ou -file e informe -output")
+	if *pack != "" {
+		if *official || s.File != "" {
+			return errors.New("-mrpack substitui -file e -official")
+		}
+		if (*apply || *packHash != "") && !shaRE.MatchString(*packHash) {
+			return errors.New("confira -pack-sha256")
+		}
+	} else if *packHash != "" || *optional {
+		return errors.New("opções exclusivas de -mrpack")
 	}
-	if (*apply || !*official || s.SHA256 != "") && !shaRE.MatchString(s.SHA256) {
+	if f.NArg() != 0 || (*pack == "" && *official == (s.File != "")) || s.Output == "" {
+		return errors.New("use apenas uma origem entre -mrpack, -official e -file e informe -output")
+	}
+	if (*apply || (!*official && *pack == "") || s.SHA256 != "") && !shaRE.MatchString(s.SHA256) {
 		return errors.New("informe -sha256 com 64 dígitos hexadecimais minúsculos")
 	}
 	h, e := instances.DetectHardware()
@@ -235,7 +248,9 @@ func gameInstall(args []string) error {
 		return e
 	}
 	var report fleetops.InstallReport
-	if *official {
+	if *pack != "" {
+		report, e = fleetops.InstallPack(context.Background(), s, h, *pack, *packHash, *optional, *apply)
+	} else if *official {
 		report, e = fleetops.InstallOfficial(context.Background(), s, h, *apply)
 	} else {
 		report, e = fleetops.InstallVanilla(s, h, *apply)

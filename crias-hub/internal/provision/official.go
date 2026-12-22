@@ -28,6 +28,7 @@ func (src officialSource) get(ctx context.Context, url string, limit int64) ([]b
 	if e != nil {
 		return nil, e
 	}
+	req.Header.Set("User-Agent", "Crias-Server/Hub (https://github.com/ViniciusLopes7/Crias-Server)")
 	resp, e := client.Do(req)
 	if e != nil {
 		return nil, fmt.Errorf("download de %s: %w", req.URL.Host, e)
@@ -128,7 +129,10 @@ func (src officialSource) download(ctx context.Context, r *InstallReport) ([]byt
 }
 
 func InstallOfficial(ctx context.Context, s GameSpec, h instances.Hardware, apply bool) (InstallReport, error) {
-	return installGame(ctx, s, h, apply, func(r *InstallReport) ([]byte, error) {
+	return installDistribution(ctx, s, h, apply, nil)
+}
+func installDistribution(ctx context.Context, s GameSpec, h instances.Hardware, apply bool, pack *serverPack) (InstallReport, error) {
+	return stageGame(ctx, s, h, apply, pack, func(r *InstallReport) ([]byte, error) {
 		if s.File != "" {
 			return nil, errors.New("não combine -official e -file")
 		}

@@ -134,3 +134,18 @@ Para instalar, confirme a procedência do pacote e repita a linha escolhida com 
 Use `minecraft-launch -dir PASTA` para revisar o resultado. A instalação cria eula=false e não inicia o jogo. Cada exemplo usa a porta padrão. Para uso simultâneo, escolha portas distintas com -port e confira o orçamento de memória total. Esses comandos preparam servidores base, sem importar modpacks ou registrar unidades systemd.
 
 Os quatro exemplos chegaram ao aviso da EULA com Java 21 no sandbox. O Forge 47.4.28 para 1.20.1 também passou pela prévia, sem teste de partida em Java 17.
+
+## Pacote Modrinth local para um novo servidor
+
+Use um MRPack de origem confiável. Mods e scripts do pacote poderão executar código com as permissões do usuário do servidor. A prévia lê o índice, escolhe a versão de Minecraft e o loader, baixa o componente oficial de base e informa o que será instalado. Os mods do índice são baixados somente ao aplicar. Para Fabric e Quilt informe a versão do instalador. Para Forge, NeoForge e vanilla omita -installer-version.
+
+```sh
+./bin/crias-hubctl game-install -game minecraft -mrpack "$HOME/pack.mrpack" -installer-version 1.0.3 -output "$HOME/lab-pack-v1" -port 25565
+```
+
+Confira a origem do pacote, as versões e os campos Pack.Selected, Pack.OverridePaths, Pack.SkippedClient e Pack.SkippedOptional. Para aplicar, repita o comando com os valores revisados de Pack.SHA256 em -pack-sha256 e de SHA256 em -sha256, mais -apply. Mantenha os mesmos parâmetros nas duas etapas. O segundo hash cobre o JAR oficial inicial, não os downloads posteriores do instalador Java. O arquivo .crias-pack.json registra a seleção na pasta publicada.
+
+- O índice v1 deve declarar Minecraft e no máximo um loader suportado. O instalador usa os arquivos declarados pelo autor, sem buscar dependências extras fora do índice. Arquivos opcionais de servidor exigem -include-optional. Arquivos marcados como incompatíveis com servidor e a árvore client-overrides não são instalados.
+- Downloads do índice exigem HTTPS em cdn.modrinth.com/data/, tamanho declarado e SHA-512. O limite é de 256 MiB por arquivo e 8 GiB para a seleção. O MRPack local também tem limite de 256 MiB.
+- A camada server-overrides tem prioridade sobre overrides. São aceitas pastas de conteúdo como mods, config, defaultconfigs, kubejs e scripts. Caminhos não suportados, arquivos de controle na raiz, mundos e colisões com downloads são recusados. Um arquivo incluído diretamente em overrides não possui classificação automática de compatibilidade com o servidor.
+- Para testar uma atualização, use uma pasta nova e outra porta. O comando preserva a instalação anterior, sem migrar dados, trocar o servidor ativo ou cadastrar perfis. Faça backup antes de testar a migração de mundos. O menu de instâncias mantém o fluxo anterior com mrpack-install.

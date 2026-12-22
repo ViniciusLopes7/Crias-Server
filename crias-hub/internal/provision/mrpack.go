@@ -1,0 +1,245 @@
+package provision
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"crypto/sha512"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
+)
+
+type PackReport struct {
+	Selected, OverridePaths, SkippedClient, SkippedOptional []string
+	Minecraft, Loader, LoaderVersion                        string
+	Name, Version, SHA256                                   string
+	Downloads, Overrides, ClientSkipped, OptionalSkipped    int
+	Bytes                                                   int64
+	IncludeOptional                                         bool
+}
+type serverPack struct {
+	report    PackReport
+	files     []instances.PackFile
+	overrides map[string]*zip.File
+}
+
+// InstallPack resolves the server and loader from the same immutable ZIP
+// snapshot that supplies overrides. Only new destinations are eligible.
+func InstallPack(ctx context.Context, s GameSpec, h instances.Hardware, file, expected string, optional, apply bool) (InstallReport, error) {
+	if s.Game != "minecraft" || s.File != "" || s.Version != "" || s.Loader != "" || s.LoaderVersion != "" || s.Build != "" {
+		return InstallReport{}, errors.New("o índice do MRPack deve definir Minecraft e o loader")
+	}
+	if apply && len(expected) != 64 {
+		return InstallReport{}, errors.New("confirme -pack-sha256 antes de aplicar")
+	}
+	raw, e := safefs.Local(file, packageLimit)
+	if e != nil {
+		return InstallReport{}, e
+	}
+	p, e := planPack(&s, raw, expected, optional)
+	if e != nil {
+		return InstallReport{}, e
+	}
+	return installDistribution(ctx, s, h, apply, p)
+}
+
+func packPath(n string) bool {
+	if !fs.ValidPath(n) || strings.ContainsAny(n, "\\:\x00\n\r") || len(n) > 1024 {
+		return false
+	}
+	top, rest, ok := strings.Cut(n, "/")
+	if !ok || rest == "" {
+		return false
+	}
+	switch top {
+	case "mods", "config", "defaultconfigs", "kubejs", "scripts", "datapacks", "resourcepacks", "shaderpacks", "global_packs", "globalpacks", "openloader", "patchouli_books", "resources", "data", "paxi", "crafttweaker", "serverconfig":
+		return true
+	}
+	return false
+}
+
+func modURL(raw string) bool {
+	u, e := url.Parse(raw)
+	return e == nil && u.Scheme == "https" && u.Host == "cdn.modrinth.com" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && strings.HasPrefix(u.Path, "/data/") && path.Clean(u.Path) == u.Path && !strings.ContainsAny(u.Path, "\\\r\n\x00")
+}
+
+func planPack(s *GameSpec, raw []byte, expected string, optional bool) (*serverPack, error) {
+	digest := fmt.Sprintf("%x", sha256.Sum256(raw))
+	if expected != "" && expected != digest {
+		return nil, errors.New("MRPack alterado após revisão")
+	}
+	z, e := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if e != nil {
+		return nil, e
+	}
+	idx, e := instances.ReadPackIndex(z)
+	if e != nil {
+		return nil, e
+	}
+	s.Version = idx.Dependencies["minecraft"]
+	if _, e = instances.RecommendedJava(s.Version); e != nil {
+		return nil, e
+	}
+	for key, v := range idx.Dependencies {
+		if key == "minecraft" {
+			continue
+		}
+		loader := map[string]string{"fabric-loader": "fabric", "quilt-loader": "quilt", "forge": "forge", "neoforge": "neoforge"}[key]
+		if loader == "" || s.Loader != "" {
+			return nil, errors.New("dependências desconhecidas ou múltiplos loaders")
+		}
+		s.Loader, s.LoaderVersion = loader, v
+	}
+	if s.Loader != "" {
+		if _, e = loaderURL(*s); e != nil {
+			return nil, e
+		}
+	} else if s.InstallerVersion != "" {
+		return nil, errors.New("pacote sem loader")
+	}
+	p := &serverPack{report: PackReport{Minecraft: s.Version, Loader: s.Loader, LoaderVersion: s.LoaderVersion, Name: idx.Name, Version: idx.VersionID, SHA256: digest, IncludeOptional: optional}, overrides: map[string]*zip.File{}}
+	names := map[string]bool{}
+	skipped := map[string]bool{}
+	dirs := map[string]bool{}
+	reserve := func(n string, size int64) error {
+		if !packPath(n) || skipped[n] || names[n] || dirs[n] || size < 0 || size > packageLimit || p.report.Bytes+size > 8<<30 {
+			return fmt.Errorf("entrada inválida, duplicada ou excessiva: %q", n)
+		}
+		for d := path.Dir(n); d != "." && !dirs[d]; d = path.Dir(d) {
+			if names[d] {
+				return fmt.Errorf("conflito de diretório: %q", d)
+			}
+			dirs[d] = true
+		}
+		names[n] = true
+		p.report.Bytes += size
+		return nil
+	}
+	if len(idx.Files) > 10000 {
+		return nil, errors.New("índice excessivo")
+	}
+	for _, f := range idx.Files {
+		if names[f.Path] || skipped[f.Path] {
+			return nil, fmt.Errorf("caminho repetido: %q", f.Path)
+		}
+		switch f.Env["server"] {
+		case "unsupported":
+			p.report.ClientSkipped++
+			skipped[f.Path] = true
+			p.report.SkippedClient = append(p.report.SkippedClient, f.Path)
+			continue
+		case "optional":
+			if !optional {
+				p.report.OptionalSkipped++
+				skipped[f.Path] = true
+				p.report.SkippedOptional = append(p.report.SkippedOptional, f.Path)
+				continue
+			}
+		case "", "required":
+		default:
+			return nil, errors.New("ambiente de servidor inválido")
+		}
+		if e = reserve(f.Path, f.FileSize); e != nil {
+			return nil, e
+		}
+		hash, err := hex.DecodeString(f.Hashes["sha512"])
+		if err != nil || len(hash) != 64 || f.FileSize == 0 {
+			return nil, fmt.Errorf("tamanho ou SHA-512 ausente em %q", f.Path)
+		}
+		i := slices.IndexFunc(f.Downloads, modURL)
+		if i < 0 {
+			return nil, fmt.Errorf("sem URL CDN Modrinth permitida para %q", f.Path)
+		}
+		f.Downloads = []string{f.Downloads[i]}
+		p.files = append(p.files, f)
+		p.report.Selected = append(p.report.Selected, f.Path)
+	}
+	for _, prefix := range []string{"overrides/", "server-overrides/"} {
+		for _, f := range z.File {
+			n, ok := strings.CutPrefix(f.Name, prefix)
+			if !ok || f.FileInfo().IsDir() {
+				continue
+			}
+			if !f.Mode().IsRegular() || !packPath(n) {
+				return nil, fmt.Errorf("override não permitido: %q", n)
+			}
+			p.overrides[n] = f
+		}
+	}
+	for n, f := range p.overrides {
+		p.report.OverridePaths = append(p.report.OverridePaths, n)
+		if e = reserve(n, int64(f.UncompressedSize64)); e != nil {
+			return nil, e
+		}
+	}
+	slices.Sort(p.report.OverridePaths)
+	p.report.Downloads = len(p.files)
+	p.report.Overrides = len(p.overrides)
+	return p, nil
+}
+
+func (p *serverPack) write(ctx context.Context, stage string, src officialSource) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Hour)
+	defer cancel()
+	write := func(name string, b []byte) error {
+		if e := ctx.Err(); e != nil {
+			return e
+		}
+		target := filepath.Join(stage, name)
+		if e := os.MkdirAll(filepath.Dir(target), 0700); e != nil {
+			return e
+		}
+		f, e := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if e != nil {
+			return e
+		}
+		_, e = f.Write(b)
+		return errors.Join(e, f.Close())
+	}
+	for _, item := range p.files {
+		transfer, stop := context.WithTimeout(ctx, 3*time.Minute)
+		b, e := src.get(transfer, item.Downloads[0], item.FileSize)
+		stop()
+		if e != nil {
+			return fmt.Errorf("%q: %w", item.Path, e)
+		}
+		if int64(len(b)) != item.FileSize || !strings.EqualFold(fmt.Sprintf("%x", sha512.Sum512(b)), item.Hashes["sha512"]) {
+			return fmt.Errorf("integridade divergente: %q", item.Path)
+		}
+		if e = write(item.Path, b); e != nil {
+			return e
+		}
+	}
+	for name, f := range p.overrides {
+		in, e := f.Open()
+		if e != nil {
+			return e
+		}
+		b, e := safefs.Bounded(in, int64(f.UncompressedSize64))
+		if e = errors.Join(e, in.Close()); e != nil {
+			return e
+		}
+		if e = write(name, b); e != nil {
+			return e
+		}
+	}
+	data, e := json.Marshal(p.report)
+	if e != nil {
+		return e
+	}
+	return write(".crias-pack.json", data)
+}

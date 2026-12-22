@@ -18,14 +18,22 @@ import (
 
 func safe(n string) bool { return fs.ValidPath(n) && n != "." && !strings.ContainsAny(n, "\\:") }
 
-type packIndex struct {
+type PackFile struct {
+	Path      string
+	Downloads []string
+	Hashes    map[string]string
+	Env       map[string]string
+	FileSize  int64
+}
+type PackIndex struct {
+	Files        []PackFile        `json:"-"`
 	Name         string            `json:"name,omitempty"`
 	VersionID    string            `json:"versionId,omitempty"`
 	Dependencies map[string]string `json:"dependencies"`
 	SHA256       string            `json:"sha256"`
 }
 
-func checkPack(file string) (*packIndex, error) {
+func checkPack(file string) (*PackIndex, error) {
 	st, err := os.Stat(file)
 	if err != nil || !st.Mode().IsRegular() {
 		return nil, errors.New("selecione um arquivo MRPack regular")
@@ -35,9 +43,9 @@ func checkPack(file string) (*packIndex, error) {
 		return nil, e
 	}
 	defer z.Close()
-	return readIndex(&z.Reader)
+	return ReadPackIndex(&z.Reader)
 }
-func readIndex(z *zip.Reader) (*packIndex, error) {
+func ReadPackIndex(z *zip.Reader) (*PackIndex, error) {
 	seen := map[string]bool{}
 	var size uint64
 	var index *zip.File
@@ -65,10 +73,7 @@ func readIndex(z *zip.Reader) (*packIndex, error) {
 		FormatVersion   int
 		Game            string
 		Dependencies    map[string]string
-		Files           []struct {
-			Path      string
-			Downloads []string
-		}
+		Files           []PackFile
 	}
 	b, e := io.ReadAll(io.LimitReader(r, 16<<20+1))
 	if e != nil || json.Unmarshal(b, &m) != nil || m.Game != "minecraft" || m.FormatVersion != 1 || m.Dependencies["minecraft"] == "" {
@@ -84,7 +89,7 @@ func readIndex(z *zip.Reader) (*packIndex, error) {
 			}
 		}
 	}
-	return &packIndex{Name: m.Name, VersionID: m.VersionID, Dependencies: m.Dependencies}, nil
+	return &PackIndex{Files: m.Files, Name: m.Name, VersionID: m.VersionID, Dependencies: m.Dependencies}, nil
 }
 func (s *Store) Install(ctx context.Context, spec Server, file string, accept bool) (string, error) {
 	return s.install(ctx, spec, file, accept, os.Stderr, "")
@@ -132,7 +137,7 @@ func Review(spec Server, file, current string, accept bool) (*Proposal, error) {
 	if err != nil {
 		return nil, err
 	}
-	idx, err := readIndex(reader)
+	idx, err := ReadPackIndex(reader)
 	if err != nil {
 		return nil, err
 	}
