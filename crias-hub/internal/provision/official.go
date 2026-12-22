@@ -127,13 +127,21 @@ func (src officialSource) download(ctx context.Context, r *InstallReport) ([]byt
 	return data, e
 }
 
-func InstallOfficial(ctx context.Context, s Vanilla, h instances.Hardware, apply bool) (InstallReport, error) {
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
-	defer cancel()
-	return installVanilla(s, h, apply, func(r *InstallReport) ([]byte, error) {
+func InstallOfficial(ctx context.Context, s GameSpec, h instances.Hardware, apply bool) (InstallReport, error) {
+	return installGame(ctx, s, h, apply, func(r *InstallReport) ([]byte, error) {
 		if s.File != "" {
 			return nil, errors.New("não combine -official e -file")
 		}
-		return (officialSource{}).download(ctx, r)
+		download, cancel := context.WithTimeout(ctx, 4*time.Minute)
+		defer cancel()
+		if s.Loader != "" || s.LoaderVersion != "" || s.InstallerVersion != "" {
+			url, e := loaderURL(s)
+			if e != nil {
+				return nil, e
+			}
+			r.URL = url
+			return (officialSource{}).get(download, url, packageLimit)
+		}
+		return (officialSource{}).download(download, r)
 	})
 }

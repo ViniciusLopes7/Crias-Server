@@ -62,7 +62,7 @@ func minecraftLaunch(dir string, proc fs.FS, limit int, selectJava func(string) 
 	if j == nil || j.Major != major {
 		return l, fmt.Errorf("instale o OpenJDK %d para Minecraft %s", major, version)
 	}
-	tail, e := loaderArgs(dir, mode, v["SERVER_JAR"], major)
+	tail, e := LoaderArgs(dir, mode, v["SERVER_JAR"], major)
 	if e != nil {
 		return l, e
 	}
@@ -139,7 +139,8 @@ func jvmOptions(v map[string]string, limit int) ([]string, error) {
 	return args, nil
 }
 
-func loaderArgs(dir, mode, jar string, major int) ([]string, error) {
+// LoaderArgs validates the installed launcher or argument files without starting Java.
+func LoaderArgs(dir, mode, jar string, major int) ([]string, error) {
 	var args []string
 	if mode == "forge" || mode == "neoforge" {
 		var found string

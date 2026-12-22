@@ -15,7 +15,7 @@ import (
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
 )
 
-func fixtureGame(t *testing.T, entries map[string]string) Vanilla {
+func fixtureGame(t *testing.T, entries map[string]string) GameSpec {
 	t.Helper()
 	base := t.TempDir()
 	if e := os.Chmod(base, 0700); e != nil {
@@ -39,7 +39,7 @@ func fixtureGame(t *testing.T, entries map[string]string) Vanilla {
 	if e := os.WriteFile(file, buf.Bytes(), 0600); e != nil {
 		t.Fatal(e)
 	}
-	return Vanilla{Game: "terraria", Output: filepath.Join(base, "server lab"), File: file, SHA256: fmt.Sprintf("%x", sha256.Sum256(buf.Bytes()))}
+	return GameSpec{Game: "terraria", Output: filepath.Join(base, "server lab"), File: file, SHA256: fmt.Sprintf("%x", sha256.Sum256(buf.Bytes()))}
 }
 
 var labHost = instances.Hardware{MemoryMiB: 4096, MinecraftPlayers: 8, TerrariaPlayers: 8, ViewDistance: 6, SimulationDistance: 4, TerrariaNPCStream: 30}

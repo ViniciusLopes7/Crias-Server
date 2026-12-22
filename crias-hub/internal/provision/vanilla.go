@@ -3,6 +3,7 @@ package provision
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
@@ -20,13 +21,17 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-type Vanilla struct {
+type GameSpec struct {
+	Loader           string `json:",omitempty"`
+	LoaderVersion    string `json:",omitempty"`
+	InstallerVersion string `json:",omitempty"`
+
 	Game, Version, File, SHA256, Output string
 	Port                                int
 	Build                               string `json:",omitempty"`
 }
 type InstallReport struct {
-	Vanilla
+	GameSpec
 	Java, Players, HeapMiB int
 	Applied                bool
 	URL                    string `json:",omitempty"`
@@ -34,15 +39,18 @@ type InstallReport struct {
 
 // InstallVanilla validates a single immutable snapshot. No network, execution
 // of package contents, service changes or replacement of an existing world.
-func InstallVanilla(spec Vanilla, h instances.Hardware, apply bool) (InstallReport, error) {
+func InstallVanilla(spec GameSpec, h instances.Hardware, apply bool) (InstallReport, error) {
+	if spec.Loader != "" || spec.LoaderVersion != "" || spec.InstallerVersion != "" {
+		return InstallReport{}, errors.New("loaders exigem -official")
+	}
 	if spec.Build != "" || spec.SHA256 == "" {
 		return InstallReport{}, errors.New("pacote local requer SHA-256 e não aceita -build")
 	}
-	return installVanilla(spec, h, apply, func(*InstallReport) ([]byte, error) { return safefs.Local(spec.File, packageLimit) })
+	return installGame(context.Background(), spec, h, apply, func(*InstallReport) ([]byte, error) { return safefs.Local(spec.File, packageLimit) })
 }
 
-func installVanilla(spec Vanilla, h instances.Hardware, apply bool, load func(*InstallReport) ([]byte, error)) (InstallReport, error) {
-	r := InstallReport{Vanilla: spec}
+func installGame(ctx context.Context, spec GameSpec, h instances.Hardware, apply bool, load func(*InstallReport) ([]byte, error)) (InstallReport, error) {
+	r := InstallReport{GameSpec: spec}
 	if apply && len(spec.SHA256) != 64 {
 		return r, errors.New("para aplicar, informe o SHA-256 confirmado")
 	}
@@ -111,10 +119,21 @@ func installVanilla(spec Vanilla, h instances.Hardware, apply bool, load func(*I
 	}
 	if r.Game == "minecraft" {
 		e = minecraftJar(z)
+		if e == nil && spec.Loader != "" {
+			e = loaderProfile(spec, z)
+		}
 		if e == nil && apply {
-			runtime := fmt.Sprintf("MINECRAFT_VERSION=%s\nMINECRAFT_LOADER=vanilla\nSERVER_JAR=server.jar\nMIN_RAM=512M\nMAX_RAM=%dM\nNATIVE_OVERHEAD_MB=512\n", r.Version, r.HeapMiB)
+			jar, err := installLoader(ctx, r, stage, data)
+			if err != nil {
+				return r, err
+			}
+			loader := spec.Loader
+			if loader == "" {
+				loader = "vanilla"
+			}
+			runtime := fmt.Sprintf("MINECRAFT_VERSION=%s\nMINECRAFT_LOADER=%s\nSERVER_JAR=%s\nMIN_RAM=512M\nMAX_RAM=%dM\nNATIVE_OVERHEAD_MB=512\n", r.Version, loader, jar, r.HeapMiB)
 			props := fmt.Sprintf("server-ip=127.0.0.1\nserver-port=%d\nonline-mode=true\nenable-rcon=false\nenable-query=false\nlevel-name=world\nmax-players=%d\nview-distance=%d\nsimulation-distance=%d\n", r.Port, r.Players, h.ViewDistance, h.SimulationDistance)
-			for name, b := range map[string][]byte{"server.jar": data, "runtime.env": []byte(runtime), "server.properties": []byte(props), "eula.txt": []byte("eula=false\n")} {
+			for name, b := range map[string][]byte{"runtime.env": []byte(runtime), "server.properties": []byte(props), "eula.txt": []byte("eula=false\n")} {
 				if e = os.WriteFile(filepath.Join(stage, name), b, 0600); e != nil {
 					return r, e
 				}

@@ -62,7 +62,7 @@ func TestOfficialCatalog(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 			})}
-			r := InstallReport{Vanilla: Vanilla{Game: "minecraft", Version: "1.21"}}
+			r := InstallReport{GameSpec: GameSpec{Game: "minecraft", Version: "1.21"}}
 			data, e := src.download(t.Context(), &r)
 			if mode == "ok" {
 				if e != nil || string(data) != jar || r.URL != url {
@@ -87,7 +87,7 @@ func TestOfficialLimits(t *testing.T) {
 		}
 	}
 	for _, build := range []string{"", "../foo", "1458?", "1458/", "-1458"} {
-		r := InstallReport{Vanilla: Vanilla{Game: "terraria", Build: build}}
+		r := InstallReport{GameSpec: GameSpec{Game: "terraria", Build: build}}
 		src := officialSource{gameHTTP(func(*http.Request) (*http.Response, error) { t.Fatal("unexpected network"); return nil, nil })}
 		if _, e := src.download(t.Context(), &r); e == nil {
 			t.Fatal(build)
@@ -96,7 +96,7 @@ func TestOfficialLimits(t *testing.T) {
 }
 
 func TestOfficialRequiresPin(t *testing.T) {
-	s := Vanilla{Game: "terraria", Build: "1458", Output: t.TempDir() + "/new"}
+	s := GameSpec{Game: "terraria", Build: "1458", Output: t.TempDir() + "/new"}
 	if _, e := InstallOfficial(t.Context(), s, labHost, true); e == nil || !strings.Contains(e.Error(), "SHA-256") {
 		t.Fatal(e)
 	}

@@ -207,11 +207,14 @@ func gameInstall(args []string) error {
 	if os.Geteuid() == 0 || os.Getuid() != os.Geteuid() {
 		return errors.New("instale como usuário do jogo, sem sudo")
 	}
-	var s fleetops.Vanilla
+	var s fleetops.GameSpec
 	f := flag.NewFlagSet("game-install", flag.ContinueOnError)
 	f.StringVar(&s.Game, "game", "", "minecraft ou terraria")
 	f.StringVar(&s.Version, "version", "", "versão Minecraft")
 	official := f.Bool("official", false, "baixar distribuição oficial")
+	f.StringVar(&s.Loader, "loader", "", "fabric, quilt, forge ou neoforge")
+	f.StringVar(&s.LoaderVersion, "loader-version", "", "versão do loader")
+	f.StringVar(&s.InstallerVersion, "installer-version", "", "versão do instalador Fabric ou Quilt")
 	f.StringVar(&s.Build, "build", "", "build oficial do Terraria")
 	f.StringVar(&s.File, "file", "", "JAR Minecraft ou ZIP Terraria")
 	f.StringVar(&s.SHA256, "sha256", "", "SHA-256 esperado")
