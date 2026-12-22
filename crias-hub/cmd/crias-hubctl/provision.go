@@ -211,6 +211,8 @@ func gameInstall(args []string) error {
 	f := flag.NewFlagSet("game-install", flag.ContinueOnError)
 	f.StringVar(&s.Game, "game", "", "minecraft ou terraria")
 	f.StringVar(&s.Version, "version", "", "versão Minecraft")
+	official := f.Bool("official", false, "baixar distribuição oficial")
+	f.StringVar(&s.Build, "build", "", "build oficial do Terraria")
 	f.StringVar(&s.File, "file", "", "JAR Minecraft ou ZIP Terraria")
 	f.StringVar(&s.SHA256, "sha256", "", "SHA-256 esperado")
 	f.StringVar(&s.Output, "output", "", "pasta nova")
@@ -219,14 +221,22 @@ func gameInstall(args []string) error {
 	if e := f.Parse(args); e != nil {
 		return e
 	}
-	if f.NArg() != 0 || s.File == "" || len(s.SHA256) != 64 {
-		return errors.New("informe -game, -file, -sha256 e -output")
+	if f.NArg() != 0 || *official == (s.File != "") || s.Output == "" {
+		return errors.New("use somente -official ou -file e informe -output")
+	}
+	if (*apply || !*official || s.SHA256 != "") && !shaRE.MatchString(s.SHA256) {
+		return errors.New("informe -sha256 com 64 dígitos hexadecimais minúsculos")
 	}
 	h, e := instances.DetectHardware()
 	if e != nil {
 		return e
 	}
-	report, e := fleetops.InstallVanilla(s, h, *apply)
+	var report fleetops.InstallReport
+	if *official {
+		report, e = fleetops.InstallOfficial(context.Background(), s, h, *apply)
+	} else {
+		report, e = fleetops.InstallVanilla(s, h, *apply)
+	}
 	if e != nil && !report.Applied {
 		return e
 	}

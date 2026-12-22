@@ -100,3 +100,16 @@ Exemplos de prévia para o JAR de servidor Minecraft e o ZIP de servidor dedicad
 - Minecraft começa em 127.0.0.1 com modo online, RCON e Query desligados e eula=false. Leia a EULA e decida se deseja aceitá-la antes da primeira partida. O heap máximo inicial é metade da memória efetiva, limitado a 2048 MiB. Revise o orçamento antes de rodar servidores simultâneos.
 - Terraria usa uma senha aleatória em config/serverconfig.txt, com UPnP desligado. Restrinja a rede no host antes de iniciar. Os caminhos do mundo são absolutos e precisam de ajuste ao mover a instalação.
 - A opção `-port` seleciona a porta entre 1024 e 65535. Use a prévia de minecraft-launch ou terraria-launch para conferir o ambiente e a porta antes de iniciar. O instalador não baixa dependências, não inicia jogos, não habilita serviços e não importa mundos existentes.
+
+## Download oficial de servidores vanilla
+
+A opção `-official` substitui `-file`. Informe a versão estável exata de Minecraft ou o número da distribuição do Terraria. Estes exemplos usam pacotes testados no sandbox, sem selecionar automaticamente uma versão mais recente.
+
+```sh
+./bin/crias-hubctl game-install -game minecraft -version 1.21 -official -output "$HOME/lab-minecraft"
+./bin/crias-hubctl game-install -game terraria -build 1458 -official -output "$HOME/lab-terraria"
+```
+
+A prévia baixa o pacote em memória e informa URL, SHA256 e parâmetros de instalação em JSON. Confira a origem e o hash, de preferência com uma referência independente. Repita o comando escolhido acrescentando `-sha256 HASH_CONFIRMADO -apply`. A aplicação baixa o arquivo de novo e rejeita qualquer mudança de conteúdo. Para evitar o segundo download, use o fluxo local com um arquivo já verificado. O hash da prévia confirma continuidade entre as etapas e, sozinho, não comprova a autenticidade do primeiro download.
+
+Para Minecraft, o Hub consulta o catálogo v2 da Mojang, confere a versão e os identificadores SHA-1 publicados para os metadados e o JAR, além do tamanho do servidor. Para Terraria, o número do build compõe o endereço do ZIP em terraria.org. O Hub não segue redirecionamentos nem aceita endereços personalizados. O prazo total de rede é de quatro minutos. O fluxo mantém os limites, permissões e configurações da instalação local, inclusive a EULA desativada.

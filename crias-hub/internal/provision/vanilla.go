@@ -23,17 +23,29 @@ import (
 type Vanilla struct {
 	Game, Version, File, SHA256, Output string
 	Port                                int
+	Build                               string `json:",omitempty"`
 }
 type InstallReport struct {
 	Vanilla
 	Java, Players, HeapMiB int
 	Applied                bool
+	URL                    string `json:",omitempty"`
 }
 
 // InstallVanilla validates a single immutable snapshot. No network, execution
 // of package contents, service changes or replacement of an existing world.
 func InstallVanilla(spec Vanilla, h instances.Hardware, apply bool) (InstallReport, error) {
+	if spec.Build != "" || spec.SHA256 == "" {
+		return InstallReport{}, errors.New("pacote local requer SHA-256 e não aceita -build")
+	}
+	return installVanilla(spec, h, apply, func(*InstallReport) ([]byte, error) { return safefs.Local(spec.File, packageLimit) })
+}
+
+func installVanilla(spec Vanilla, h instances.Hardware, apply bool, load func(*InstallReport) ([]byte, error)) (InstallReport, error) {
 	r := InstallReport{Vanilla: spec}
+	if apply && len(spec.SHA256) != 64 {
+		return r, errors.New("para aplicar, informe o SHA-256 confirmado")
+	}
 	dest := spec.Output
 	if !filepath.IsAbs(dest) || dest == "/" || filepath.Clean(dest) != dest || strings.ContainsAny(dest, "\r\n\x00") {
 		return r, errors.New("use destino absoluto novo")
@@ -74,11 +86,12 @@ func InstallVanilla(spec Vanilla, h instances.Hardware, apply bool) (InstallRepo
 	if r.Port < 1024 || r.Port > 65535 {
 		return r, errors.New("porta fora de 1024 a 65535")
 	}
-	data, e := safefs.Local(spec.File, 256<<20)
+	data, e := load(&r)
 	if e != nil {
 		return r, e
 	}
-	if fmt.Sprintf("%x", sha256.Sum256(data)) != spec.SHA256 {
+	r.SHA256 = fmt.Sprintf("%x", sha256.Sum256(data))
+	if spec.SHA256 != "" && r.SHA256 != spec.SHA256 {
 		return r, errors.New("SHA-256 divergente")
 	}
 	z, e := zip.NewReader(bytes.NewReader(data), int64(len(data)))
