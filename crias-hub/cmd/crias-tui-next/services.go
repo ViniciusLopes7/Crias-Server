@@ -53,6 +53,11 @@ func (m liveModel) changeService() tea.Msg {
 	if active, _ := j.Active(); len(active) > 0 {
 		return serviceResult{rows, "Pare as JVMs locais primeiro."}
 	}
+	if m.pending != "stop" {
+		if err := j.Store.CheckUnitProfile(s.ID); err != nil {
+			return serviceResult{rows, err.Error()}
+		}
+	}
 	_, err = instances.ControlService(j.Ctx, s, m.pending, rows[m.index].Unit)
 	out := m.readServices().(serviceResult)
 	if err != nil {
@@ -209,6 +214,9 @@ func (m liveModel) readBackup() tea.Msg {
 
 func (m liveModel) checkProfile() tea.Msg {
 	s := m.fleet.Servers[m.index]
+	if err := m.state.java.Store.CheckUnitProfile(s.ID); err != nil {
+		return serviceResult{m.units, err.Error()}
+	}
 	msg := "Unidade compatível com o perfil " + s.ID
 	if err := instances.CheckService(m.state.java.Ctx, s); err != nil {
 		msg = err.Error()

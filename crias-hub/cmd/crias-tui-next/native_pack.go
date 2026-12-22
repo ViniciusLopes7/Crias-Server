@@ -54,8 +54,8 @@ func nativePack(ctx context.Context, s *instances.Store, op string, args []strin
 	}
 	return s.ApplyNative(ctx, *p, func(ctx context.Context, file, dest string, index *instances.PackIndex) error {
 		for dep := range index.Dependencies {
-			if dep != "minecraft" && dep != "fabric-loader" {
-				return errors.New("instâncias nativas aceitam apenas Vanilla ou Fabric")
+			if dep != "minecraft" && dep != "fabric-loader" && dep != "forge" && dep != "neoforge" {
+				return errors.New("instâncias nativas aceitam apenas Vanilla, Fabric, Forge ou NeoForge")
 			}
 		}
 		h, err := instances.DetectHardware()

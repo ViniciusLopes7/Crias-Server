@@ -26,6 +26,7 @@ type PackFile struct {
 	FileSize  int64
 }
 type PackIndex struct {
+	Native       bool              `json:"native,omitempty"`
 	Files        []PackFile        `json:"-"`
 	Name         string            `json:"name,omitempty"`
 	VersionID    string            `json:"versionId,omitempty"`
@@ -234,7 +235,11 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	if _, e = canonical(dest); e != nil {
 		return "", e
 	}
-	if _, e = canonical(filepath.Join(dest, "server.jar")); e != nil {
+	idx.Native = build != nil
+	if idx.forgeMode() == "" {
+		_, e = canonical(filepath.Join(dest, "server.jar"))
+	}
+	if e != nil {
 		return "", e
 	}
 	lines, e := props(dest)
@@ -262,7 +267,13 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	}
 	idx.SHA256 = fmt.Sprintf("%x", h.Sum(nil))
 	meta, _ := json.Marshal(idx)
-	return s.Snapshot("import", spec.ID, dest, "", &Entry{Server: spec, Pack: meta})
+	entry := &Entry{Server: spec, Pack: meta}
+	if idx.forgeMode() != "" {
+		if _, e = entry.localArgs(dest); e != nil {
+			return "", e
+		}
+	}
+	return s.Snapshot("import", spec.ID, dest, "", entry)
 }
 
 func legacyPack(ctx context.Context, spec Server, pack, dest string, output io.Writer) error {

@@ -17,6 +17,9 @@ type fleetReview struct {
 
 func (m liveModel) reviewProvision() (fleetReview, error) {
 	store := m.state.java.Store
+	if err := store.CheckUnitProfiles(); err != nil {
+		return fleetReview{}, err
+	}
 	f := store.Fleet(m.fleet.Budget.Memory)
 	summary, err := provision.Review(store.ProvisionRoot(), f.Servers, f.Budget)
 	return fleetReview{summary, f.Servers, f.Budget, m.index}, err
@@ -28,6 +31,9 @@ func (m liveModel) applyProvision() (string, error) {
 		return "", errors.New("pare as JVMs locais primeiro")
 	}
 	store := m.state.java.Store
+	if err := store.CheckUnitProfiles(); err != nil {
+		return "", err
+	}
 	f := store.Fleet(m.fleet.Budget.Memory)
 	result, err := provision.Apply(store.ProvisionRoot(), f.Servers, f.Budget, &m.setup.summary)
 	if err != nil {

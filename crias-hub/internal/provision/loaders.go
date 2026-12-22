@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/gameadmin"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
 )
@@ -180,21 +179,6 @@ func checkLoaderOutput(r InstallReport, stage string) (string, error) {
 		}
 		return "quilt-server-launch.jar", nil
 	}
-	args, e := gameadmin.LoaderArgs(stage, r.Loader, "server.jar", r.Java)
-	if e != nil {
-		return "", e
-	}
-	expected := "libraries/net/neoforged/neoforge/" + r.LoaderVersion + "/unix_args.txt"
-	if r.Loader == "forge" {
-		expected = "libraries/net/minecraftforge/forge/" + r.Version + "-" + r.LoaderVersion + "/unix_args.txt"
-	}
-	if len(args) < 2 || args[len(args)-2] != "@"+expected {
-		return "", errors.New("unix_args.txt não corresponde ao loader solicitado")
-	}
-	dir := filepath.Dir(expected)
-	file := r.Loader + "-" + filepath.Base(dir) + "-universal.jar"
-	if st, e := os.Stat(filepath.Join(stage, dir, file)); e != nil || !st.Mode().IsRegular() || st.Size() == 0 {
-		return "", errors.New("JAR universal do loader ausente")
-	}
-	return "server.jar", nil
+	_, e = instances.ForgeArgs(stage, r.Loader, r.Version, r.LoaderVersion, r.Java)
+	return "server.jar", e
 }

@@ -133,7 +133,7 @@ func (j *Java) Preflight(s Server) error {
 	if e = checkEULA(dir); e != nil {
 		return e
 	}
-	if e = CheckJar(dir); e != nil {
+	if _, e = j.Store.Entries[s.ID].localArgs(dir); e != nil {
 		return e
 	}
 	if _, e = s.localJava(); e != nil {
@@ -223,7 +223,11 @@ func (j *Java) StartReady(s Server) error {
 	if e != nil {
 		return e
 	}
-	cmd := exec.Command(binary, s.javaArgs()...)
+	args, e := j.Store.Entries[s.ID].localArgs(dir)
+	if e != nil {
+		return e
+	}
+	cmd := exec.Command(binary, args...)
 	s.javaEnv(cmd, binary)
 	cmd.Dir = dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

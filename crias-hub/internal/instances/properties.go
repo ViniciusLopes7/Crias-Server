@@ -58,6 +58,8 @@ func (s *Store) Game(id string) (GameSettings, error) {
 	}
 	g.generation = s.Entries[id].Current
 	g.digest = sha256.Sum256(data)
+	// Minecraft uses easy when the property is absent. An explicit empty value stays invalid.
+	g.Values[3] = "easy"
 	seen := [4]bool{}
 	text := strings.ReplaceAll(string(data), "\r\n", "\n")
 	if strings.Contains(text, "\r") {

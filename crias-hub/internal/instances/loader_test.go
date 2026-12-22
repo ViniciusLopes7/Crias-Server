@@ -1,0 +1,77 @@
+package instances
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+func TestManagedForgeArgs(t *testing.T) {
+	for _, c := range []struct{ mode, mc, v, base string }{
+		{"forge", "1.20.1", "47.4.28", "libraries/net/minecraftforge/forge/1.20.1-47.4.28"},
+		{"neoforge", "1.21.1", "21.1.172", "libraries/net/neoforged/neoforge/21.1.172"},
+	} {
+		t.Run(c.mode, func(t *testing.T) {
+			root := t.TempDir()
+			put := func(name, data string) {
+				p := filepath.Join(root, name)
+				if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(data), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			major, _ := RecommendedJava(c.mc)
+			check := func(ok bool) {
+				t.Helper()
+				args, err := ForgeArgs(root, c.mode, c.mc, c.v, major)
+				if (err == nil) != ok {
+					t.Fatal(args, err)
+				}
+				if ok && !slices.Equal(args, []string{"@user_jvm_args.txt", "@" + c.base + "/unix_args.txt", "nogui"}) {
+					t.Fatal(args)
+				}
+			}
+			put("server.jar", "vanilla")
+			check(false)
+			put(c.base+"/unix_args.txt", "--launchTarget forgeserver")
+			check(false)
+			put(c.base+"/"+c.mode+"-"+filepath.Base(c.base)+"-universal.jar", "loader")
+			put("user_jvm_args.txt", "# -Xmx8G")
+			check(true)
+			if _, err := ForgeArgs(root, c.mode, c.mc, "99.0.0", major); err == nil {
+				t.Fatal("wrong version")
+			}
+			put("user_jvm_args.txt", "-Xmx8G")
+			check(false)
+			put("user_jvm_args.txt", "")
+			put(filepath.Dir(c.base)+"/other/unix_args.txt", "other")
+			check(false)
+		})
+	}
+}
+
+func TestManagedForgeUnitIsolation(t *testing.T) {
+	s := fixtureStore(t)
+	s.Entries["alpha"].Pack = []byte(`{"native":true,"dependencies":{"forge":"47.4.28","minecraft":"1.20.1"}}`)
+	s.Entries["beta"].Pack = []byte(`{"dependencies":{"forge":"47.4.28"}}`)
+	if s.CheckUnitProfiles() == nil || s.CheckUnitProfile("alpha") == nil || s.CheckUnitProfile("beta") != nil {
+		t.Fatal("unit selection")
+	}
+}
+
+func TestMissingDifficulty(t *testing.T) {
+	s := fixtureStore(t)
+	dir, _ := s.Path("alpha")
+	for _, extra := range []string{"", "difficulty=\n"} {
+		if err := os.WriteFile(filepath.Join(dir, "server.properties"), []byte("max-players=16\nview-distance=8\nsimulation-distance=5\n"+extra), 0600); err != nil {
+			t.Fatal(err)
+		}
+		g, err := s.Game("alpha")
+		if err != nil || (ValidateGame(g.Values) == nil) != (extra == "") {
+			t.Fatal(g, err)
+		}
+	}
+}

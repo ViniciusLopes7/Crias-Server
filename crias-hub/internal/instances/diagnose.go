@@ -22,7 +22,8 @@ func (s *Store) Diagnose(id string) ([]Check, error) {
 	}
 	_, err = spec.localJava()
 	add("Java "+spec.JavaLabel(), err)
-	add("server.jar (ZIP)", CheckJar(dir))
+	_, err = s.Entries[id].localArgs(dir)
+	add("Inicialização Java", err)
 	add("EULA", checkEULA(dir))
 	add("Perfil e rede", properties(dir, spec, true))
 	g, err := s.Game(id)

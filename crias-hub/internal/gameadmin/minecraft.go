@@ -5,12 +5,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
-	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
 )
 
 // Use the same JDK selection and effective cgroup budget as the profile manager.
@@ -62,7 +60,7 @@ func minecraftLaunch(dir string, proc fs.FS, limit int, selectJava func(string) 
 	if j == nil || j.Major != major {
 		return l, fmt.Errorf("instale o OpenJDK %d para Minecraft %s", major, version)
 	}
-	tail, e := LoaderArgs(dir, mode, v["SERVER_JAR"], major)
+	tail, e := instances.LoaderArgs(dir, mode, v["SERVER_JAR"], major)
 	if e != nil {
 		return l, e
 	}
@@ -137,100 +135,4 @@ func jvmOptions(v map[string]string, limit int) ([]string, error) {
 		args = append(args, "-Dfabric.log.disable-ansi=true")
 	}
 	return args, nil
-}
-
-// LoaderArgs validates the installed launcher or argument files without starting Java.
-func LoaderArgs(dir, mode, jar string, major int) ([]string, error) {
-	var args []string
-	if mode == "forge" || mode == "neoforge" {
-		var found string
-		base := filepath.Join(dir, "libraries/net")
-		if _, e := os.Lstat(base); e == nil {
-			if real, err := filepath.EvalSymlinks(base); err != nil || real != base {
-				return nil, errors.New("libraries/net indireto")
-			}
-			e = filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
-				if err != nil {
-					return err
-				}
-				if d.Name() != "unix_args.txt" || filepath.Base(filepath.Dir(filepath.Dir(path))) != mode {
-					return nil
-				}
-				if found != "" {
-					return errors.New("múltiplos unix_args.txt para o loader")
-				}
-				found = path
-				return nil
-			})
-			if e != nil {
-				return nil, e
-			}
-		} else if !os.IsNotExist(e) {
-			return nil, e
-		}
-		for _, p := range []string{filepath.Join(dir, "user_jvm_args.txt"), found} {
-			if p == "" {
-				continue
-			}
-			if _, e := os.Lstat(p); os.IsNotExist(e) && p != found {
-				continue
-			}
-			if major < 9 {
-				return nil, errors.New("arquivos de argumentos exigem Java 9 ou superior")
-			}
-			data, e := safefs.Local(p, 2<<20)
-			if e != nil {
-				return nil, e
-			}
-			if e = checkJVMFile(data, p == found); e != nil {
-				return nil, fmt.Errorf("%s: %w", filepath.Base(p), e)
-			}
-			rel, e := filepath.Rel(dir, p)
-			if e != nil {
-				return nil, e
-			}
-			args = append(args, "@"+rel)
-		}
-		if found != "" {
-			return append(args, "nogui"), nil
-		}
-	}
-	if filepath.Base(jar) != jar || !strings.HasSuffix(jar, ".jar") || strings.HasPrefix(jar, "@") {
-		return nil, errors.New("SERVER_JAR deve ser um nome .jar local")
-	}
-	st, e := os.Lstat(filepath.Join(dir, jar))
-	if e != nil {
-		return nil, e
-	}
-	if !st.Mode().IsRegular() || st.Size() == 0 {
-		return nil, errors.New("JAR ausente, vazio ou indireto")
-	}
-	return append(args, "-jar", jar, "nogui"), nil
-}
-
-// Java accepts quoted options and line continuations. Reject ambiguous
-// continuations instead of trying to emulate the Java argument parser.
-func checkJVMFile(data []byte, required bool) error {
-	unquote := strings.NewReplacer("\"", "", "'", "", "\\", "")
-	active := false
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		active = true
-		if strings.HasSuffix(line, "\\") || strings.ContainsRune(line, 0) {
-			return errors.New("argumentos ambíguos")
-		}
-		flat := strings.ToLower(unquote.Replace(line))
-		for _, s := range []string{"-xmx", "-xms", "-xx:maxram", "-xx:minram", "-xx:initialram", "-xx:maxdirectmemorysize", "-xx:maxheapsize", "-xx:initialheapsize", "-xx:minheapsize", "-xx:flags=", "-xx:vmoptionsfile="} {
-			if strings.Contains(flat, s) {
-				return errors.New("defina a memória somente no runtime.env")
-			}
-		}
-	}
-	if required && !active {
-		return errors.New("arquivo do loader vazio")
-	}
-	return nil
 }

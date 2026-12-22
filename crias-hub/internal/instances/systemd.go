@@ -33,7 +33,10 @@ func ControlService(ctx context.Context, s Server, action, confirmation string) 
 }
 
 func (s Server) javaArgs() []string {
-	return []string{"-Xms256M", fmt.Sprintf("-Xmx%dM", s.Heap), "-jar", "server.jar", "nogui"}
+	return append(s.heapArgs(), "-jar", "server.jar", "nogui")
+}
+func (s Server) heapArgs() []string {
+	return []string{"-Xms256M", fmt.Sprintf("-Xmx%dM", s.Heap)}
 }
 
 func (s Server) identity() systembus.Target {

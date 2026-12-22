@@ -93,6 +93,11 @@ func manage(args []string) error {
 	case op == "install-native" || op == "update-native":
 		val, e = nativePack(ctx, s, op, a)
 	case op == "service" && len(a) == 4 && a[2] == "--confirm" && s.Entries[a[1]] != nil:
+		if a[0] != "stop" {
+			if err := s.CheckUnitProfile(a[1]); err != nil {
+				return err
+			}
+		}
 		report, err := instances.ControlService(ctx, s.Entries[a[1]].Server, a[0], a[3])
 		if err != nil {
 			return err
@@ -169,6 +174,9 @@ func manage(args []string) error {
 	case op == "list" && len(a) == 0:
 		return json.NewEncoder(os.Stdout).Encode(s)
 	case op == "unit" && len(a) == 1 && s.Entries[a[0]] != nil:
+		if err := s.CheckUnitProfile(a[0]); err != nil {
+			return err
+		}
 		val = s.Entries[a[0]].Server.UnitText()
 	case op == "path" && len(a) == 1:
 		val, e = s.Path(a[0])
