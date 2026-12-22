@@ -92,7 +92,7 @@ func ReadPackIndex(z *zip.Reader) (*PackIndex, error) {
 	return &PackIndex{Files: m.Files, Name: m.Name, VersionID: m.VersionID, Dependencies: m.Dependencies}, nil
 }
 func (s *Store) Install(ctx context.Context, spec Server, file string, accept bool) (string, error) {
-	return s.install(ctx, spec, file, accept, os.Stderr, "")
+	return s.install(ctx, spec, file, accept, os.Stderr, "", nil)
 }
 
 type Proposal struct {
@@ -165,7 +165,7 @@ func (t *installTail) Write(b []byte) (int, error) {
 
 func (s *Store) AcceptProposal(ctx context.Context, p Proposal) error {
 	var tail installTail
-	_, err := s.install(ctx, p.Spec, p.File, p.Accept, &tail, p.Hash)
+	_, err := s.install(ctx, p.Spec, p.File, p.Accept, &tail, p.Hash, nil)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		msg := strings.ToLower(string(tail))
@@ -180,7 +180,7 @@ func (s *Store) AcceptProposal(ctx context.Context, p Proposal) error {
 	}
 	return err
 }
-func (s *Store) install(ctx context.Context, spec Server, file string, accept bool, output io.Writer, expected string) (string, error) {
+func (s *Store) install(ctx context.Context, spec Server, file string, accept bool, output io.Writer, expected string, build PackBuilder) (string, error) {
 	if s.Entries[spec.ID] != nil {
 		return "", errors.New("ID ocupado")
 	}
@@ -189,20 +189,8 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	if e := f.Validate(); e != nil {
 		return "", e
 	}
-	tool, e := exec.LookPath("mrpack-install")
-	if e != nil {
-		return "", e
-	}
-	tool, e = filepath.Abs(tool)
-	if e != nil {
-		return "", e
-	}
 	ctx, cancel := context.WithTimeout(ctx, time.Hour)
 	defer cancel()
-	ver, e := exec.CommandContext(ctx, tool, "--version").Output()
-	if e != nil || strings.TrimPrefix(strings.Split(string(ver), "\n")[0], "v") != "0.23.0" {
-		return "", errors.New("requer mrpack-install 0.23.0")
-	}
 	tmp, e := os.MkdirTemp("", "hub-")
 	if e != nil {
 		return "", e
@@ -232,19 +220,16 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	if e != nil {
 		return "", e
 	}
-	cmd := exec.CommandContext(ctx, tool, pack, "--server-dir", dest, "--server-file", "server.jar")
-	if spec.JavaMajor != 0 {
-		binary, err := spec.localJava()
-		if err != nil {
-			return "", err
-		}
-		spec.javaEnv(cmd, binary)
+	if build != nil {
+		e = build(ctx, pack, dest, idx)
+	} else {
+		e = legacyPack(ctx, spec, pack, dest, output)
 	}
-	cmd.Dir = tmp
-	cmd.Stderr = output
-	cmd.Stdout = output
-	if e = cmd.Run(); e != nil {
+	if e != nil {
 		return "", e
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	if _, e = canonical(dest); e != nil {
 		return "", e
@@ -278,4 +263,31 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	idx.SHA256 = fmt.Sprintf("%x", h.Sum(nil))
 	meta, _ := json.Marshal(idx)
 	return s.Snapshot("import", spec.ID, dest, "", &Entry{Server: spec, Pack: meta})
+}
+
+func legacyPack(ctx context.Context, spec Server, pack, dest string, output io.Writer) error {
+	tool, e := exec.LookPath("mrpack-install")
+	if e != nil {
+		return e
+	}
+	tool, e = filepath.Abs(tool)
+	if e != nil {
+		return e
+	}
+	ver, e := exec.CommandContext(ctx, tool, "--version").Output()
+	if e != nil || strings.TrimPrefix(strings.Split(string(ver), "\n")[0], "v") != "0.23.0" {
+		return errors.New("requer mrpack-install 0.23.0")
+	}
+	cmd := exec.CommandContext(ctx, tool, pack, "--server-dir", dest, "--server-file", "server.jar")
+	if spec.JavaMajor != 0 {
+		binary, err := spec.localJava()
+		if err != nil {
+			return err
+		}
+		spec.javaEnv(cmd, binary)
+	}
+	cmd.Dir = filepath.Dir(pack)
+	cmd.Stderr = output
+	cmd.Stdout = output
+	return cmd.Run()
 }

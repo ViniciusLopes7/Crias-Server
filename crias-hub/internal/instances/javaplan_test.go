@@ -46,7 +46,8 @@ func TestJavaPlan(t *testing.T) {
 	}
 }
 
-func TestReviewPackJava(t *testing.T) {
+func reviewFixture(t *testing.T) string {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "test.mrpack")
 	f, e := os.Create(path)
 	if e != nil {
@@ -66,8 +67,11 @@ func TestReviewPackJava(t *testing.T) {
 	if e = f.Close(); e != nil {
 		t.Fatal(e)
 	}
+	return path
+}
+func TestReviewPackJava(t *testing.T) {
+	path := reviewFixture(t)
 	s := fixtureStore(t)
-	defer s.Close()
 	entry := s.Entries["alpha"]
 	p, e := Review(entry.Server, path, entry.Current, true)
 	if e != nil || p.Java.Recommended != 17 || len(p.Hash) != 64 {

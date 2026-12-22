@@ -19,7 +19,7 @@ import (
 
 func manage(args []string) error {
 	if os.Geteuid() == 0 || len(args) < 2 {
-		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|versions|diagnose|storage|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|logs|services|service|host|session|live")
+		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|install-native|update-native|versions|diagnose|storage|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|logs|services|service|host|session|live")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	defer cancel()
@@ -90,6 +90,8 @@ func manage(args []string) error {
 	a := args[2:]
 	var val string
 	switch {
+	case op == "install-native" || op == "update-native":
+		val, e = nativePack(ctx, s, op, a)
 	case op == "service" && len(a) == 4 && a[2] == "--confirm" && s.Entries[a[1]] != nil:
 		report, err := instances.ControlService(ctx, s.Entries[a[1]].Server, a[0], a[3])
 		if err != nil {

@@ -1,9 +1,11 @@
 package instances
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -103,5 +105,45 @@ func TestPreserve(t *testing.T) {
 	}
 	if err := preserve(src, dst, "world"); err == nil {
 		t.Fatal("collision")
+	}
+}
+
+func TestNativePackFailureIsolation(t *testing.T) {
+	s := fixtureStore(t)
+	a := s.Entries["alpha"]
+	old := a.Current
+	p, err := Review(a.Server, reviewFixture(t), old, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	build := func(ctx context.Context, file, dest string, index *PackIndex) error {
+		calls++
+		if file == p.File || index.Dependencies["minecraft"] != "1.20.1" {
+			t.Fatal("archive")
+		}
+		if err := os.Mkdir(dest, 0700); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dest, "server.jar"), []byte("invalid"), 0600)
+	}
+	for _, change := range []func(*Proposal){
+		func(v *Proposal) { v.Hash = strings.Repeat("0", 64) },
+		func(v *Proposal) { v.Accept = false },
+		func(v *Proposal) { v.Current = "stale" },
+		func(v *Proposal) { v.Spec.Game++ },
+	} {
+		v := *p
+		change(&v)
+		if _, err = s.ApplyNative(context.Background(), v, build); err == nil || calls != 0 {
+			t.Fatal("invalid proposal accepted", err)
+		}
+	}
+	if _, err = s.ApplyNative(context.Background(), *p, build); err == nil || calls != 1 {
+		t.Fatal("bad jar", err)
+	}
+	active := s.Entries["alpha"]
+	if active.Current != old || len(active.Backups) != 1 || active.Rollback != "" {
+		t.Fatal(active)
 	}
 }

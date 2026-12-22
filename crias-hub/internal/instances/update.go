@@ -71,7 +71,7 @@ func preserve(src, dst, world string) error {
 // Update boots a disposable copy. The active generation stays untouched until
 // the candidate has saved, exited successfully and passed snapshot validation.
 func (s *Store) Update(ctx context.Context, id, file, expected string) (string, error) {
-	return s.update(ctx, id, file, expected, "")
+	return s.update(ctx, id, file, expected, "", nil)
 }
 func (s *Store) ApplyReview(ctx context.Context, p Proposal) (string, error) {
 	if !p.Accept || len(p.Hash) != 64 || p.Current == "" {
@@ -80,9 +80,26 @@ func (s *Store) ApplyReview(ctx context.Context, p Proposal) (string, error) {
 	if old := s.Entries[p.Spec.ID]; old == nil || old.Server != p.Spec {
 		return "", errors.New("perfil alterado após revisão")
 	}
-	return s.update(ctx, p.Spec.ID, p.File, p.Current, p.Hash)
+	return s.update(ctx, p.Spec.ID, p.File, p.Current, p.Hash, nil)
 }
-func (s *Store) update(ctx context.Context, id, file, expected, hash string) (string, error) {
+
+// PackBuilder receives a private verified archive and an unused destination.
+type PackBuilder func(context.Context, string, string, *PackIndex) error
+
+func (s *Store) ApplyNative(ctx context.Context, p Proposal, build PackBuilder) (string, error) {
+	if build == nil || !p.Accept || len(p.Hash) != 64 {
+		return "", errors.New("confirme pacote e EULA")
+	}
+	if p.Current == "" {
+		return s.install(ctx, p.Spec, p.File, true, nil, p.Hash, build)
+	}
+	if old := s.Entries[p.Spec.ID]; old == nil || old.Server != p.Spec {
+		return "", errors.New("perfil alterado após revisão")
+	}
+	return s.update(ctx, p.Spec.ID, p.File, p.Current, p.Hash, build)
+}
+
+func (s *Store) update(ctx context.Context, id, file, expected, hash string, build PackBuilder) (string, error) {
 	old := s.Entries[id]
 	if old == nil || old.Current != expected {
 		return "", errors.New("confira a geração ativa")
@@ -103,7 +120,9 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string) (st
 		return "", err
 	}
 	defer stage.Close()
-	if hash != "" {
+	if build != nil {
+		_, err = stage.install(ctx, spec, file, true, nil, hash, build)
+	} else if hash != "" {
 		err = stage.AcceptProposal(ctx, Proposal{Spec: spec, File: file, Accept: true, Hash: hash})
 	} else {
 		_, err = stage.Install(ctx, spec, file, true)

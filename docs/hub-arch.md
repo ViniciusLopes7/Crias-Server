@@ -149,3 +149,24 @@ Confira a origem do pacote, as versões e os campos Pack.Selected, Pack.Override
 - Downloads do índice exigem HTTPS em cdn.modrinth.com/data/, tamanho declarado e SHA-512. O limite é de 256 MiB por arquivo e 8 GiB para a seleção. O MRPack local também tem limite de 256 MiB.
 - A camada server-overrides tem prioridade sobre overrides. São aceitas pastas de conteúdo como mods, config, defaultconfigs, kubejs e scripts. Caminhos não suportados, arquivos de controle na raiz, mundos e colisões com downloads são recusados. Um arquivo incluído diretamente em overrides não possui classificação automática de compatibilidade com o servidor.
 - Para testar uma atualização, use uma pasta nova e outra porta. O comando preserva a instalação anterior, sem migrar dados, trocar o servidor ativo ou cadastrar perfis. Faça backup antes de testar a migração de mundos. O menu de instâncias mantém o fluxo anterior com mrpack-install.
+
+### MRPack no gerenciador local em Go
+
+Use `install-native` e `update-native` com Vanilla ou Fabric. O gerenciador inicia `server.jar` e rejeita outros loaders nesse fluxo. O menu interativo e os comandos antigos continuam usando mrpack-install. Execute sem sudo e com o servidor parado. Use apenas pacotes confiáveis, pois a atualização executa os mods com as permissões do usuário do jogo.
+
+Faça a prévia com `game-install` acima para cada versão. No exemplo Fabric, defina PACK com o caminho do arquivo, HASH_PACK com Pack.SHA256 e HASH_BASE com SHA256. Mantenha a mesma seleção de opcionais e versão do instalador. Para Vanilla, omita -installer-version. Use -accept-eula apenas se concordar com a EULA do Minecraft.
+
+```bash
+hub() { ./bin/crias-tui-next --instances "$HOME/instancias" "$@"; }
+hub profile alpha > alpha.json
+hub install-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula alpha.json
+hub versions alpha
+```
+
+Para atualizar, confira o campo current em `versions` e defina ATUAL com esse valor. Revise o novo arquivo e atualize PACK e os dois hashes antes de executar.
+
+```bash
+hub update-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula -confirm "$ATUAL" alpha
+```
+
+O Hub prepara o pacote, cria um backup e copia o mundo, server.properties, operadores, lista de acesso e banimentos para teste. Outras configurações vêm do novo pacote. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha --confirm "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
