@@ -89,14 +89,14 @@ func (m liveModel) perform() tea.Msg {
 		if len(before) > 0 {
 			err = errors.New("pare todos antes de atualizar")
 		} else {
-			_, err = j.Store.ApplyReview(j.Ctx, *m.pack.review)
+			_, err = applyPack(j.Ctx, j.Store, *m.pack.review, m.pack.plan)
 			message = "Atualização concluída em " + s.ID
 		}
 	case "install":
 		if len(before) > 0 {
 			err = errors.New("pare todos antes de instalar")
 		} else {
-			err = j.Store.AcceptProposal(j.Ctx, *m.proposal)
+			_, err = applyPack(j.Ctx, j.Store, *m.proposal, m.pack.plan)
 			message = "Instalado: " + m.proposal.Spec.ID
 		}
 	case "rollback":
@@ -223,11 +223,12 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		if v.err != nil {
 			m.msg = v.err.Error()
 		} else {
+			m.pack.plan = v.plan
 			m.pack.review = v.p
 			m.pack.step = "review"
 		}
 	case result:
-		if m.pending == "update" {
+		if m.pending == "update" || m.pending == "install" {
 			m.pack = packScreen{}
 		}
 		if m.pending == "install" {
@@ -351,7 +352,9 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			} else if m.proposal == nil {
 				m.pack = packScreen{step: "id"}
 			} else {
-				m.pending = "install"
+				m.pack = packScreen{step: "file", spec: m.proposal.Spec, input: m.proposal.File}
+				m.busy = true
+				return m, m.reviewPack(m.proposal)
 			}
 			return m, nil
 		}
@@ -598,15 +601,6 @@ func (m liveModel) View() tea.View {
 	}
 	if m.pending == "provision" && m.width >= 64 && m.height >= 17 {
 		lines = m.provisionLines()
-	}
-	if m.pending == "install" && m.width >= 64 && m.height >= 17 {
-		p := m.proposal
-		lines = []string{"NOVA INSTÂNCIA | " + p.Spec.ID, p.Spec.Name + " | mundo " + p.Spec.World, p.JavaReview(), fmt.Sprintf("Porta %d | limite %d MiB | EULA aceito: %t", p.Spec.Game, p.Spec.Limit, p.Accept), "SHA-256", p.Hash[:32], p.Hash[32:], "A instalação usa downloads externos."}
-		if m.busy {
-			lines = append(lines, "Instalando...")
-		} else {
-			lines = append(lines, "Enter confirma | Esc cancela")
-		}
 	}
 	if m.edit.mode != "" && m.width >= 64 && m.height >= 17 {
 		lines = m.settingsLines()

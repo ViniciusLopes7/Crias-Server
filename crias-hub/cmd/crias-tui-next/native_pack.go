@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
@@ -52,18 +53,49 @@ func nativePack(ctx context.Context, s *instances.Store, op string, args []strin
 		}
 		p.Spec = entry.Server
 	}
-	return s.ApplyNative(ctx, *p, func(ctx context.Context, file, dest string, index *instances.PackIndex) error {
-		for dep := range index.Dependencies {
-			if dep != "minecraft" && dep != "fabric-loader" && dep != "forge" && dep != "neoforge" && dep != "quilt-loader" {
-				return errors.New("instâncias nativas aceitam apenas Vanilla, Fabric, Quilt, Forge ou NeoForge")
-			}
-		}
+	return applyPack(ctx, s, *p, packPlan{base: *base, installer: *version, optional: *optional})
+}
+
+type packPlan struct {
+	base, installer, loader string
+	downloads, skipped      int
+	optional, quiet         bool
+}
+
+func previewPack(ctx context.Context, p *instances.Proposal) (packPlan, error) {
+	var plan packPlan
+	root, err := os.MkdirTemp("", "hub-review-")
+	if err != nil {
+		return plan, err
+	}
+	defer os.RemoveAll(root)
+	h, err := instances.DetectHardware()
+	if err != nil {
+		return plan, err
+	}
+	spec := provision.GameSpec{Game: "minecraft", Output: filepath.Join(root, "server"), Port: p.Spec.Game, InstallerVersion: p.InstallerVersion}
+	r, err := provision.InstallPack(ctx, spec, h, p.File, p.Hash, false, false)
+	if err != nil {
+		return plan, err
+	}
+	loader := strings.TrimSpace(r.Loader + " " + r.LoaderVersion)
+	if loader == "" {
+		loader = "Vanilla"
+	}
+	return packPlan{base: r.SHA256, installer: p.InstallerVersion, loader: loader, downloads: r.Pack.Downloads, skipped: r.Pack.OptionalSkipped, quiet: true}, nil
+}
+
+func applyPack(ctx context.Context, s *instances.Store, p instances.Proposal, plan packPlan) (string, error) {
+	if len(plan.base) != 64 {
+		return "", errors.New("revise a distribuição antes de instalar")
+	}
+	return s.ApplyNative(ctx, p, func(ctx context.Context, file, dest string, _ *instances.PackIndex) error {
 		h, err := instances.DetectHardware()
 		if err != nil {
 			return err
 		}
-		spec := provision.GameSpec{Game: "minecraft", Output: dest, Port: p.Spec.Game, SHA256: *base, InstallerVersion: *version}
-		_, err = provision.InstallPack(ctx, spec, h, file, *digest, *optional, true)
+		spec := provision.GameSpec{Game: "minecraft", Output: dest, Port: p.Spec.Game, SHA256: plan.base, InstallerVersion: plan.installer, QuietInstaller: plan.quiet}
+		_, err = provision.InstallPack(ctx, spec, h, file, p.Hash, plan.optional, true)
 		return err
 	})
 }

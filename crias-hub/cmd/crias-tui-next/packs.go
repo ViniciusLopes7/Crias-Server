@@ -11,13 +11,15 @@ import (
 )
 
 type packScreen struct {
+	plan                 packPlan
 	step, input, current string
 	spec                 instances.Server
 	review               *instances.Proposal
 }
 type reviewed struct {
-	p   *instances.Proposal
-	err error
+	plan packPlan
+	p    *instances.Proposal
+	err  error
 }
 
 func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -49,8 +51,8 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.msg = ""
 		}
 		if k == "enter" {
-			if w.current != "" && !w.review.Accept {
-				m.msg = "Aceite o EULA para iniciar o teste."
+			if !w.review.Accept {
+				m.msg = "Aceite a EULA com e para confirmar."
 				return m, nil
 			}
 			if len(m.fleet.Running) > 0 {
@@ -60,7 +62,6 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.msg = ""
 			if w.current == "" {
 				m.proposal = w.review
-				m.pack = packScreen{}
 				m.pending = "install"
 			} else {
 				m.pending = "update"
@@ -84,14 +85,7 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			m.busy = true
-			req := *w
-			return m, func() tea.Msg {
-				p, e := instances.Review(req.spec, req.input, req.current, false)
-				if e == nil {
-					p.SelectSuggested()
-				}
-				return reviewed{p, e}
-			}
+			return m, m.reviewPack(nil)
 		case "backspace":
 			_, n := utf8.DecodeLastRuneInString(w.input)
 			w.input = w.input[:len(w.input)-n]
@@ -106,7 +100,7 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m liveModel) packLines() []string {
 	w := m.pack
 	if m.busy {
-		return []string{"MRPack | " + w.spec.ID, "Aguarde a conclusão da operação..."}
+		return []string{"MRPack | " + w.spec.ID, "Verificando pacote e distribuição. Aguarde..."}
 	}
 	if w.step == "versions" {
 		e := m.state.java.Store.Entries[w.spec.ID]
@@ -141,7 +135,16 @@ func (m liveModel) packLines() []string {
 				choice = "j alterna sugestão e PATH"
 			}
 		}
-		return []string{title + " | " + p.Spec.ID, p.Name + " " + p.Version, "Minecraft " + p.Minecraft, p.JavaReview(), choice, fmt.Sprintf("Porta %d | limite %d MiB", p.Spec.Game, p.Spec.Limit), "SHA-256", p.Hash[:32], p.Hash[32:], "Use somente pacotes confiáveis.", "Atualizar executa o pacote com uma cópia do mundo.", fmt.Sprintf("e alterna aceite do EULA Minecraft | %s", map[bool]string{true: "aceito", false: "pendente"}[p.Accept]), "Enter confirma | Esc cancela", m.msg}
+		plan := w.plan
+		loader := plan.loader
+		if plan.installer != "" {
+			loader += " | instalador " + plan.installer
+		}
+		lines := []string{title + " | " + p.Spec.ID, p.Name + " " + p.Version, "Minecraft " + p.Minecraft + " | " + loader, p.JavaReview(), choice, fmt.Sprintf("Porta %d | %d MiB | %d downloads | %d opcionais fora", p.Spec.Game, p.Spec.Limit, plan.downloads, plan.skipped), "SHA-256 do pacote", p.Hash[:32], p.Hash[32:]}
+		if len(plan.base) == 64 {
+			lines = append(lines, "SHA-256 da distribuição", plan.base[:32], plan.base[32:])
+		}
+		return append(lines, "Use pacotes confiáveis. Atualizar testa a cópia do mundo.", fmt.Sprintf("e alterna EULA Minecraft | %s", map[bool]string{true: "aceita", false: "pendente"}[p.Accept]), "Enter confirma | Esc cancela", m.msg)
 	}
 	title := "Caminho do MRPack | " + w.spec.ID
 	if w.step == "id" {
@@ -149,4 +152,24 @@ func (m liveModel) packLines() []string {
 	}
 	input := []rune(w.input)
 	return []string{title, "> " + string(input[max(0, len(input)-(m.width-5)/2):]), m.msg, "Enter avança | Esc cancela"}
+}
+
+func (m liveModel) reviewPack(prepared *instances.Proposal) tea.Cmd {
+	return func() tea.Msg {
+		p := prepared
+		if prepared != nil {
+			copy := *prepared
+			p = &copy
+		}
+		if p == nil {
+			var err error
+			p, err = instances.Review(m.pack.spec, m.pack.input, m.pack.current, false)
+			if err != nil {
+				return reviewed{err: err}
+			}
+			p.SelectSuggested()
+		}
+		plan, err := previewPack(m.state.java.Ctx, p)
+		return reviewed{p: p, plan: plan, err: err}
+	}
 }

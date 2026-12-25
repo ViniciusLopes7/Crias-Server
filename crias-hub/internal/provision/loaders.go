@@ -133,7 +133,9 @@ func installLoader(ctx context.Context, r InstallReport, stage string, data []by
 	defer cancel()
 	cmd := exec.CommandContext(ctx, j.Path, args...)
 	cmd.Dir = stage
-	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	if !r.QuietInstaller {
+		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	if e := cmd.Run(); e != nil {

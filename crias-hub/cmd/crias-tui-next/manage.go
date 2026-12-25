@@ -90,6 +90,11 @@ func manage(args []string) error {
 	a := args[2:]
 	var val string
 	switch {
+	case op == "install" || op == "update":
+		if len(a) > 0 && !strings.HasPrefix(a[0], "-") {
+			return errors.New("sintaxe antiga desativada. Use live ou informe -mrpack, -pack-sha256, -sha256 e -accept-eula antes do perfil ou ID. Para atualizar, inclua -confirm GERAÇÃO")
+		}
+		val, e = nativePack(ctx, s, op+"-native", a)
 	case op == "install-native" || op == "update-native":
 		val, e = nativePack(ctx, s, op, a)
 	case op == "service" && len(a) == 4 && a[2] == "--confirm" && s.Entries[a[1]] != nil:
@@ -167,8 +172,6 @@ func manage(args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(inv)
 	case op == "versions" && len(a) == 1 && s.Entries[a[0]] != nil:
 		return json.NewEncoder(os.Stdout).Encode(s.Entries[a[0]])
-	case op == "update" && len(a) == 5 && a[2] == "--confirm" && a[4] == "--accept-eula":
-		val, e = s.Update(ctx, a[0], a[1], a[3])
 	case op == "rollback" && len(a) == 3 && a[1] == "--confirm":
 		val, e = s.Rollback(a[0], a[2])
 	case op == "list" && len(a) == 0:
@@ -203,7 +206,7 @@ func manage(args []string) error {
 		val, e = s.Snapshot(op, a[0], "", "", nil)
 	case op == "restore" && len(a) == 2:
 		val, e = s.Snapshot(op, a[0], "", a[1], nil)
-	case (op == "install" || op == "import") && (len(a) == 2 || op == "install" && len(a) == 3 && a[2] == "--accept-eula"):
+	case op == "import" && len(a) == 2:
 		b, err := os.ReadFile(a[0])
 		if err != nil {
 			return err
@@ -212,11 +215,7 @@ func manage(args []string) error {
 		if err = json.Unmarshal(b, &v); err != nil {
 			return err
 		}
-		if op == "install" {
-			val, e = s.Install(ctx, v, a[1], len(a) == 3)
-		} else {
-			val, e = s.Snapshot(op, v.ID, a[1], "", &instances.Entry{Server: v})
-		}
+		val, e = s.Snapshot(op, v.ID, a[1], "", &instances.Entry{Server: v})
 	case (op == "session" || op == "live") && len(a) == 1 || op == "live" && (len(a) == 3 || len(a) == 4 && a[3] == "--accept-eula"):
 		mem, err := strconv.Atoi(a[0])
 		if err != nil || mem < 1024 {

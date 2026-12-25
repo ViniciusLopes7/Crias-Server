@@ -1,6 +1,6 @@
 # Hub de instâncias em Go · prévia local Linux AMD64
 
-O executável inclui catálogo, importação, backup, restauração, planejamento e supervisão local. Use uma conta de teste comum sem sudo. Java continua necessário para jogar. A instalação via install ou pelo painel exige mrpack-install 0.23.0 no PATH. A distribuição não inclui Python, jogos, Java ou o instalador externo. O repositório mantém scripts de validação e o instalador legado.
+O executável inclui catálogo, importação, backup, restauração, planejamento e supervisão local. Use uma conta de teste comum sem sudo. Java continua necessário para jogar. O painel e os comandos de instâncias instalam MRPack em Go. A distribuição não inclui Python, jogos, Java ou o instalador externo. O repositório mantém scripts de validação e o instalador legado.
 
 ## Instalar e atualizar o próprio Hub em Go
 
@@ -117,7 +117,7 @@ Na atualização por **u**, a tela mostra a recomendação e preserva o Java do 
 
 ## Dependências administrativas remanescentes
 
-O painel local e o planejamento de Java são escritos em Go. O fluxo de instalação de modpacks usa mrpack-install e o servidor usa Java. A preparação administrativa do ZIP slim chama /bin/bash -n para validar os scripts legados de menu, atualização, gerenciamento de jogos e cron que ainda integram a distribuição. O provisionamento integral do host continua dependente desses scripts. Os comandos do Arch e as consultas a systemctl usam executáveis do sistema diretamente.
+O painel local e o planejamento de Java são escritos em Go. O fluxo de instalação de modpacks usa Go e o servidor usa Java. A preparação administrativa do ZIP slim chama /bin/bash -n para validar os scripts legados de menu, atualização, gerenciamento de jogos e cron que ainda integram a distribuição. O provisionamento integral do host continua dependente desses scripts. Os comandos do Arch e as consultas a systemctl usam executáveis do sistema diretamente.
 
 ## Java por instância
 
@@ -181,7 +181,7 @@ No painel live, pare as JVMs locais e pressione **w**. Navegue com ↑ e ↓ e v
 ./crias-hubctl provision-doctor -output "$area" -version 1.20.1
 ```
 
-O comando imprime JSON. Errors indica pendências e produz saída diferente de zero. Warnings identifica avisos. Runtimes mostra o caminho, a versão esperada e a detectada por instância. JavaMajor no resumo vale zero se as versões detectadas diferirem. A opção -version define a referência para perfis sem Java fixado. Um perfil explícito tem prioridade. A comparação lê o arquivo release do Java sem executar o binário. A presença de mrpack-install no PATH é consultada, com a verificação da versão reservada para a instalação. O diagnóstico verifica se server.jar abre como ZIP na pasta privada. Sua ausência é esperada em uma prévia sem jogo.
+O comando imprime JSON. Errors indica pendências e produz saída diferente de zero. Warnings identifica avisos. Runtimes mostra o caminho, a versão esperada e a detectada por instância. JavaMajor no resumo vale zero se as versões detectadas diferirem. A opção -version define a referência para perfis sem Java fixado. Um perfil explícito tem prioridade. A comparação lê o arquivo release do Java sem executar o binário. O diagnóstico verifica se server.jar abre como ZIP na pasta privada. Sua ausência é esperada em uma prévia sem jogo.
 
 A consulta tenta abrir e fechar as portas de jogo TCP e voz UDP em 127.0.0.1. A porta TCP ocupada gera erro. A voz é opcional e gera aviso. RCON e Query constam como desativados no modelo gerado. A consulta não reserva portas, não testa conectividade externa e não inicia serviços. Os números vêm do cadastro, inclusive quando existem edições manuais divergentes.
 
@@ -212,12 +212,12 @@ dados=$(mktemp -d)
 
 ## Servidores reais
 
-Use outra pasta para o teste real. O mini.mrpack contém apenas o índice da versão 1.20.1 e uma configuração de prova. O download do servidor acontece durante a instalação. Use Java 21 como no ensaio. Os comandos abaixo pressupõem que você aceita o EULA do Minecraft. Sem a opção --accept-eula o instalador grava eula=false e a inicialização fica bloqueada.
+Use outra pasta para o teste real. O mini.mrpack contém apenas o índice da versão 1.20.1 e uma configuração de prova. O download do servidor acontece durante a instalação. Use Java 21 como no ensaio. Os comandos abaixo pressupõem que você aceita o EULA do Minecraft. Faça a [prévia de cada pacote](hub-arch.md#mrpack-no-gerenciador-local-em-go) e defina HASH_PACK e HASH_BASE com os dois hashes conferidos.
 
 ```bash
 area=$(mktemp -d)
-./crias-tui-next --instances "$area" install alpha.json mini.mrpack --accept-eula
-./crias-tui-next --instances "$area" install beta.json mini.mrpack --accept-eula
+./crias-tui-next --instances "$area" install -mrpack mini.mrpack -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -accept-eula alpha.json
+./crias-tui-next --instances "$area" install -mrpack mini.mrpack -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -accept-eula beta.json
 ./crias-tui-next --instances "$area" live 4096
 ```
 
@@ -257,7 +257,7 @@ A sessão funciona em primeiro plano. Não dependa dela para recuperação autom
 
 No modo live, use **c** na instância ativa para digitar um comando. Enter revisa o destino e outro Enter envia. Esc cancela. Use **l** para consultar os últimos 8192 bytes do log, ↑ e ↓ para rolar e End para acompanhar. Com todas as instâncias paradas, use **r** para selecionar um backup e confirmar a restauração.
 
-Para acrescentar beta a uma área que já contém alpha, abra uma sessão com a proposta abaixo e pressione **i**. Confira o ID e confirme com Enter. O painel verifica o hash do pacote antes de chamar mrpack-install. Use um ID livre. A instalação requer acesso à rede e herda o proxy e os certificados do ambiente. Sem --accept-eula, o novo servidor fica com eula=false.
+Para acrescentar beta a uma área que já contém alpha, abra uma sessão com a proposta abaixo e pressione **i**. Confira o ID e confirme com Enter. O painel verifica o pacote e a distribuição antes da instalação em Go. Use um ID livre. A instalação requer acesso à rede e herda o proxy e os certificados do ambiente. Sem --accept-eula, aceite a EULA na revisão com **e** se concordar.
 
 ```bash
 ./crias-tui-next --instances "$area" live 4096 beta.json mini.mrpack
@@ -304,12 +304,12 @@ Encerre a sessão local. Faça uma cópia externa e reserve espaço para a insta
 
 ```bash
 ./crias-tui-next --instances "$area" versions alpha
-./crias-tui-next --instances "$area" update alpha novo.mrpack --confirm GERACAO_ATUAL --accept-eula
+./crias-tui-next --instances "$area" update -mrpack novo.mrpack -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -confirm GERACAO_ATUAL -accept-eula alpha
 ```
 
-Substitua GERACAO_ATUAL pelo campo current exibido na consulta. Use a opção de aceite somente se concordar com o EULA. O Hub instala o pacote em área temporária, cria um backup e copia o mundo, server.properties, operadores, permissões de entrada e banimentos. Se o pacote já trouxer uma pasta que conflite com o mundo existente, a operação para. Configurações próprias de mods fora desses caminhos ficam na versão anterior. Revise-as antes de reabrir o servidor aos jogadores.
+Revise os hashes do novo pacote antes de atualizar. Substitua GERACAO_ATUAL pelo campo current exibido na consulta. Use a opção de aceite somente se concordar com o EULA. O Hub instala o pacote em área temporária, cria um backup e copia o mundo, server.properties, operadores, permissões de entrada e banimentos. Se o pacote já trouxer uma pasta que conflite com o mundo existente, a operação para. Configurações próprias de mods fora desses caminhos ficam na versão anterior. Revise-as antes de reabrir o servidor aos jogadores.
 
-O teste exige Java, mrpack-install 0.23.0, inicialização via server.jar, indicação Done, conexão TCP, encerramento bem-sucedido e level.dat não vazio. Só então o Hub publica uma nova geração. Uma falha de inicialização mantém a anterior selecionada. O teste não comprova compatibilidade de todos os mods, itens ou dimensões.
+O teste exige Java, inicialização pelo launcher do perfil, indicação Done, conexão TCP, encerramento bem-sucedido e level.dat não vazio. Só então o Hub publica uma nova geração. Uma falha de inicialização mantém a anterior selecionada. O teste não comprova compatibilidade de todos os mods, itens ou dimensões.
 
 Para desfazer a última atualização use **v** em live, ou consulte versions novamente e execute `./crias-tui-next --instances "$area" rollback alpha --confirm NOVA_GERACAO`. O retorno recupera também o mundo anterior, inclusive o progresso da época do backup. A geração substituída continua no disco. Para outros backups use restore com o token correspondente. Backups antigos sem metadados podem retornar sem identificação do pacote. O leitor anterior usa validação estrita e pode rejeitar os novos campos do registro. Guarde uma cópia da área antes de migrar.
 
@@ -320,7 +320,7 @@ Abra `./crias-tui-next --instances "$area" live 4096` em uma área privada, incl
 - **i** inicia o cadastro. Digite o ID, pressione Enter e informe o caminho do MRPack. O Hub gera um perfil com portas disponíveis no catálogo. Se você passou um perfil e pacote na linha de comando, **i** abre aquela proposta.
 - **h** mostra nome, versão declarada, versão de Minecraft, geração, hash disponível e contagem de backups. Dados importados podem não incluir a identificação do pacote.
 - **u** prepara uma atualização da instância selecionada. Pare as JVMs locais, informe o MRPack e confira o destino e o SHA-256. A atualização testa o servidor com uma cópia do mundo.
-- Na revisão interativa, **e** alterna o aceite do EULA do Minecraft, inicialmente desmarcado. Enter confirma. A instalação sem aceite grava eula=false e impede a inicialização. A atualização exige o aceite porque inicia a JVM de teste.
+- Na revisão interativa, **e** alterna o aceite do EULA do Minecraft, inicialmente desmarcado. Enter confirma. O painel exige aceite nas duas operações. A revisão baixa a distribuição inicial e mostra os dois hashes antes da confirmação.
 - **v** propõe retornar ao backup anterior à atualização, incluindo o mundo. Confirme com Enter somente se deseja retornar ao progresso daquela cópia.
 
 O instalador verifica novamente o hash antes de executar o pacote. Uma versão declarada igual não garante conteúdo idêntico. Compare também o SHA-256.
@@ -384,7 +384,7 @@ Use **f** para consultar o diagnóstico ou, fora da sessão, execute `./crias-tu
 
 ## Escopo de consolidação do C03
 
-A inspeção estática nesta rodada encontrou no código Go de execução chamadas diretas a java, mrpack-install e ao fallback systemctl em internal/metrics/services.go. As ações locais de instâncias usam Go. A presença do executável por si só não substitui o provisionamento do host.
+A inspeção estática nesta rodada encontrou no código Go de execução chamadas diretas a java e ao fallback systemctl em internal/metrics/services.go. As ações locais de instâncias usam Go. A presença do executável por si só não substitui o provisionamento do host.
 
 | Área do repositório | Scripts .sh | Responsabilidades ainda presentes |
 |---|---:|---|
@@ -560,7 +560,7 @@ Use o SHA-256 registrado na criação da cópia. A primeira chamada valida o ZIP
 
 ### Dependências administrativas após a migração
 
-O Hub Go consulta e controla as unidades de instâncias por D-Bus. RCON, cópia e restauração de mundos usam Go. A consulta do journal ainda chama journalctl e a telemetria pode consultar systemctl. A instalação de pacotes Arch depende do pacman. Java e mrpack-install continuam necessários nas operações correspondentes.
+O Hub Go consulta e controla as unidades de instâncias por D-Bus. RCON, cópia e restauração de mundos usam Go. A consulta do journal ainda chama journalctl e a telemetria pode consultar systemctl. A instalação de pacotes Arch depende do pacman. O servidor precisa de Java. Somente o instalador Bash legado ainda usa mrpack-install.
 
 A imagem administrativa de compatibilidade ainda inclui crias-tui.sh, crias-update.sh, os gerenciadores de Minecraft e Terraria, utilitários de cron e bibliotecas compartilhadas. O preparo do ZIP em admin-stage e admin-apply chama /bin/bash com -n, sem executar os scripts, para recusar sintaxe inválida. Mantenha o Bash enquanto essa imagem ou os gerenciadores legados estiverem em uso. O controle de serviços Go não depende desse preparo.
 

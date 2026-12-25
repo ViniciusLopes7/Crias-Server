@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 
@@ -151,9 +150,7 @@ func Doctor(root string, expected int) (Diagnostics, error) {
 			d.Errors = append(d.Errors, fmt.Sprintf("%s: perfil requer Java %d, unidade usa Java %d", s.ID, want, n))
 		}
 	}
-	if _, e := exec.LookPath("mrpack-install"); e != nil {
-		d.Warnings = append(d.Warnings, "mrpack-install ausente no PATH (importação de modpacks)")
-	}
+
 	for _, s := range r.checked {
 		d.probe(s)
 		dir := filepath.Join(root, s.Root())

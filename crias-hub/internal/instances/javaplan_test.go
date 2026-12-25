@@ -78,7 +78,7 @@ func TestReviewPackJava(t *testing.T) {
 		t.Fatal(p, e)
 	}
 	entry.Server.JavaMajor = 21
-	if _, e = s.ApplyReview(context.Background(), *p); e == nil || !strings.Contains(e.Error(), "perfil alterado") {
+	if _, e = s.ApplyNative(context.Background(), *p, func(context.Context, string, string, *PackIndex) error { t.Fatal("unexpected builder"); return nil }); e == nil || !strings.Contains(e.Error(), "perfil alterado") {
 		t.Fatal(e)
 	}
 }

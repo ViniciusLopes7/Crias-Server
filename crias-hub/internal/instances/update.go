@@ -68,21 +68,6 @@ func preserve(src, dst, world string) error {
 	return nil
 }
 
-// Update boots a disposable copy. The active generation stays untouched until
-// the candidate has saved, exited successfully and passed snapshot validation.
-func (s *Store) Update(ctx context.Context, id, file, expected string) (string, error) {
-	return s.update(ctx, id, file, expected, "", nil)
-}
-func (s *Store) ApplyReview(ctx context.Context, p Proposal) (string, error) {
-	if !p.Accept || len(p.Hash) != 64 || p.Current == "" {
-		return "", errors.New("confirme pacote e EULA")
-	}
-	if old := s.Entries[p.Spec.ID]; old == nil || old.Server != p.Spec {
-		return "", errors.New("perfil alterado após revisão")
-	}
-	return s.update(ctx, p.Spec.ID, p.File, p.Current, p.Hash, nil)
-}
-
 // PackBuilder receives a private verified archive and an unused destination.
 type PackBuilder func(context.Context, string, string, *PackIndex) error
 
@@ -91,7 +76,7 @@ func (s *Store) ApplyNative(ctx context.Context, p Proposal, build PackBuilder) 
 		return "", errors.New("confirme pacote e EULA")
 	}
 	if p.Current == "" {
-		return s.install(ctx, p.Spec, p.File, true, nil, p.Hash, build)
+		return s.install(ctx, p.Spec, p.File, p.Hash, build)
 	}
 	if old := s.Entries[p.Spec.ID]; old == nil || old.Server != p.Spec {
 		return "", errors.New("perfil alterado após revisão")
@@ -120,13 +105,7 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 		return "", err
 	}
 	defer stage.Close()
-	if build != nil {
-		_, err = stage.install(ctx, spec, file, true, nil, hash, build)
-	} else if hash != "" {
-		err = stage.AcceptProposal(ctx, Proposal{Spec: spec, File: file, Accept: true, Hash: hash})
-	} else {
-		_, err = stage.Install(ctx, spec, file, true)
-	}
+	_, err = stage.install(ctx, spec, file, hash, build)
 	if err != nil {
 		return "", err
 	}

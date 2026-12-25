@@ -10,7 +10,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -92,11 +91,9 @@ func ReadPackIndex(z *zip.Reader) (*PackIndex, error) {
 	}
 	return &PackIndex{Files: m.Files, Name: m.Name, VersionID: m.VersionID, Dependencies: m.Dependencies}, nil
 }
-func (s *Store) Install(ctx context.Context, spec Server, file string, accept bool) (string, error) {
-	return s.install(ctx, spec, file, accept, os.Stderr, "", nil)
-}
 
 type Proposal struct {
+	InstallerVersion                  string
 	Java                              JavaPlan
 	Name, Version, Minecraft, Current string
 	Spec                              Server
@@ -121,8 +118,8 @@ func (s *Store) Propose(profile, file string, accept bool) (*Proposal, error) {
 	return Review(p.Spec, file, "", accept)
 }
 func Review(spec Server, file, current string, accept bool) (*Proposal, error) {
-	st, err := os.Stat(file)
-	if err != nil || !st.Mode().IsRegular() {
+	st, err := os.Lstat(file)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > 256<<20 {
 		return nil, errors.New("selecione um arquivo MRPack regular")
 	}
 	in, err := os.Open(file)
@@ -147,41 +144,17 @@ func Review(spec Server, file, current string, accept bool) (*Proposal, error) {
 		return nil, err
 	}
 	p := &Proposal{Spec: spec, File: file, Current: current, Accept: accept, Name: idx.Name, Version: idx.VersionID, Minecraft: idx.Dependencies["minecraft"], Hash: fmt.Sprintf("%x", h.Sum(nil))}
+	if _, ok := idx.Dependencies["fabric-loader"]; ok {
+		p.InstallerVersion = "1.0.3"
+	}
+	if _, ok := idx.Dependencies["quilt-loader"]; ok {
+		p.InstallerVersion = "0.9.2"
+	}
 	p.Java = PlanJava(p.Minecraft)
 	return p, nil
 }
 
-// Keep a bounded tail for classification. Installer URLs can contain secrets.
-type installTail string
-
-func (t *installTail) Write(b []byte) (int, error) {
-	n := len(b)
-	if n > 4096 {
-		b = b[n-4096:]
-	}
-	v := string(*t) + string(b)
-	*t = installTail(v[max(0, len(v)-4096):])
-	return n, nil
-}
-
-func (s *Store) AcceptProposal(ctx context.Context, p Proposal) error {
-	var tail installTail
-	_, err := s.install(ctx, p.Spec, p.File, p.Accept, &tail, p.Hash, nil)
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		msg := strings.ToLower(string(tail))
-		switch {
-		case strings.Contains(msg, "x509"):
-			return fmt.Errorf("verifique os certificados TLS (%w)", err)
-		case strings.Contains(msg, "dial tcp"), strings.Contains(msg, "network is unreachable"), strings.Contains(msg, "proxyconnect"):
-			return fmt.Errorf("verifique rede, DNS e proxy (%w)", err)
-		default:
-			return fmt.Errorf("mrpack-install falhou (%w)", err)
-		}
-	}
-	return err
-}
-func (s *Store) install(ctx context.Context, spec Server, file string, accept bool, output io.Writer, expected string, build PackBuilder) (string, error) {
+func (s *Store) install(ctx context.Context, spec Server, file string, expected string, build PackBuilder) (string, error) {
 	if s.Entries[spec.ID] != nil {
 		return "", errors.New("ID ocupado")
 	}
@@ -209,25 +182,23 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 		return "", e
 	}
 	h := sha256.New()
-	_, e = io.Copy(io.MultiWriter(out, h), in)
+	size, e := io.Copy(io.MultiWriter(out, h), io.LimitReader(in, (256<<20)+1))
 	c := out.Close()
 	if e != nil || c != nil {
 		return "", errors.Join(e, c)
 	}
-	if expected != "" && expected != fmt.Sprintf("%x", h.Sum(nil)) {
+	if size > 256<<20 {
+		return "", errors.New("MRPack acima de 256 MiB")
+	}
+	if expected != fmt.Sprintf("%x", h.Sum(nil)) {
 		return "", errors.New("MRPack alterado após revisão")
 	}
 	idx, e := checkPack(pack)
 	if e != nil {
 		return "", e
 	}
-	if build != nil {
-		e = build(ctx, pack, dest, idx)
-	} else {
-		e = legacyPack(ctx, spec, pack, dest, output)
-	}
-	if e != nil {
-		return "", e
+	if err := build(ctx, pack, dest, idx); err != nil {
+		return "", err
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -235,7 +206,7 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	if _, e = canonical(dest); e != nil {
 		return "", e
 	}
-	idx.Native = build != nil
+	idx.Native = true
 	if idx.localLoader() == "" {
 		_, e = canonical(filepath.Join(dest, "server.jar"))
 	}
@@ -256,7 +227,7 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 	for k, v := range values {
 		keep = append(keep, k+"="+v)
 	}
-	for n, v := range map[string]string{"server.properties": strings.Join(keep, "\n") + "\n", "eula.txt": fmt.Sprintf("eula=%t\n", accept)} {
+	for n, v := range map[string]string{"server.properties": strings.Join(keep, "\n") + "\n", "eula.txt": "eula=true\n"} {
 		path := filepath.Join(dest, n)
 		if e = os.Remove(path); e != nil && !os.IsNotExist(e) {
 			return "", e
@@ -274,31 +245,4 @@ func (s *Store) install(ctx context.Context, spec Server, file string, accept bo
 		}
 	}
 	return s.Snapshot("import", spec.ID, dest, "", entry)
-}
-
-func legacyPack(ctx context.Context, spec Server, pack, dest string, output io.Writer) error {
-	tool, e := exec.LookPath("mrpack-install")
-	if e != nil {
-		return e
-	}
-	tool, e = filepath.Abs(tool)
-	if e != nil {
-		return e
-	}
-	ver, e := exec.CommandContext(ctx, tool, "--version").Output()
-	if e != nil || strings.TrimPrefix(strings.Split(string(ver), "\n")[0], "v") != "0.23.0" {
-		return errors.New("requer mrpack-install 0.23.0")
-	}
-	cmd := exec.CommandContext(ctx, tool, pack, "--server-dir", dest, "--server-file", "server.jar")
-	if spec.JavaMajor != 0 {
-		binary, err := spec.localJava()
-		if err != nil {
-			return err
-		}
-		spec.javaEnv(cmd, binary)
-	}
-	cmd.Dir = filepath.Dir(pack)
-	cmd.Stderr = output
-	cmd.Stdout = output
-	return cmd.Run()
 }

@@ -69,7 +69,7 @@ func dependencyPlan(args []string, allowPack bool) (plan, error) {
 		}
 		p.Java = j
 		p.Packages = append(p.Packages, "logrotate", fmt.Sprintf("jdk%d-openjdk", j))
-		p.External = []string{"mrpack-install 0.23.0"}
+		p.External = []string{}
 	case "terraria":
 		if p.Version != "" {
 			return p, errors.New("-version só se aplica a Minecraft")

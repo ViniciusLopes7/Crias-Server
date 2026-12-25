@@ -22,6 +22,7 @@ import (
 )
 
 type GameSpec struct {
+	QuietInstaller   bool   `json:"-"`
 	Loader           string `json:",omitempty"`
 	LoaderVersion    string `json:",omitempty"`
 	InstallerVersion string `json:",omitempty"`
