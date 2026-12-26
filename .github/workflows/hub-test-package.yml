@@ -63,14 +63,14 @@ jobs:
           go test -mod=readonly -race -timeout 120s ./... | tee "$RUNNER_TEMP/hub-package/evidence/go-test.log"
           CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=true \
             -o "$RUNNER_TEMP/hub-package/bin/crias-tui-next" ./cmd/crias-tui-next
-          CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/hub-package/bin/crias-hubctl" ./cmd/crias-hubctl
+          CGO_ENABLED=0 go build -tags hub_native -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/hub-package/bin/crias-hubctl" ./cmd/crias-hubctl
           native="$RUNNER_TEMP/hub-native"
           mkdir -p "$native"
           cp "$RUNNER_TEMP/hub-package/bin/crias-tui-next" "$native/"
           go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
-          CGO_ENABLED=0 go build -tags hub_native -mod=readonly -trimpath -buildvcs=true -o "$native/crias-hubctl" ./cmd/crias-hubctl
+          cp "$RUNNER_TEMP/hub-package/bin/crias-hubctl" "$native/"
           for tool in crias-hubctl crias-tui-next; do
-            PATH=/nonexistent "$native/$tool" --version | grep -Fx "$tool C03 RC1 $EXPECTED_SHA"
+            PATH=/nonexistent "$native/$tool" --version | grep -Fx "$tool C03 RC2 $EXPECTED_SHA"
           done
           "$native/crias-hubctl" native-pack -dir "$native" -output "$RUNNER_TEMP/hub-package/hub-native.zip"
           go version -m "$RUNNER_TEMP/hub-package/bin/crias-hubctl" > "$RUNNER_TEMP/hub-package/evidence/installer-build.txt"
@@ -84,7 +84,7 @@ jobs:
       - name: Verify test contracts and packaged executable
         run: |
           python3 tests/docs-links-test.py
-          bash tests/run-hub-contracts.sh
+          python3 tests/hub-contracts.py
           binary="$RUNNER_TEMP/hub-package/bin/crias-tui-next"
           expected="$(sha256sum "$binary" | cut -d ' ' -f 1)"
           mkdir -p "$RUNNER_TEMP/hub-package-smoke"
@@ -169,7 +169,7 @@ jobs:
             echo "- Source: $sha"
             echo "- Artifact: $name"
             echo "- Validation: Go race, PTY quick Go-only, negative contracts and govulncheck."
-            echo "- VM full, installed Bash comparison, SSH and M2 remain pending."
+            echo "- VM full, SSH and M2 remain pending."
             echo "Checksum:"
             cat "$dist/SHA256SUMS"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -226,7 +226,7 @@ jobs:
           unzip -q hub-native.zip -d extracted
           for tool in crias-hubctl crias-tui-next; do
             cmp "extracted/bin/$tool" "$RUNNER_TEMP/hub-native/$tool"
-            PATH=/nonexistent "extracted/bin/$tool" --version | grep -Fx "$tool C03 RC1 $GITHUB_SHA"
+            PATH=/nonexistent "extracted/bin/$tool" --version | grep -Fx "$tool C03 RC2 $GITHUB_SHA"
           done
           rm -r extracted
           cp "$GITHUB_WORKSPACE/docs/hub-rc.md" README.md
@@ -235,7 +235,7 @@ jobs:
       - name: Upload native candidate without publishing a release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: crias-hub-c03-rc1-linux-amd64-${{ github.sha }}
+          name: crias-hub-c03-rc2-linux-amd64-${{ github.sha }}
           path: ${{ runner.temp }}/hub-rc/
           if-no-files-found: error
           retention-days: 7

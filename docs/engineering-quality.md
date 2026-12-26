@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Política de qualidade e melhoria contínua
 
 **Estado:** política instituída com a integração do PR #28 à `main` (2026-11-23). Aplica-se a Shell, Java runtime, systemd, Go, Python, CI e documentação.

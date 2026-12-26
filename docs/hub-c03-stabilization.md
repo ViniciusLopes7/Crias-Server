@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # C03 — estabilização pós-auditoria #49
 
 ## Base e decisão

@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Arquitetura atual do Crias-Server
 
 **Referência de código:** `main` no commit `9496a5f` (2026-11-23). Este texto documenta o estado observado, não uma arquitetura futura.

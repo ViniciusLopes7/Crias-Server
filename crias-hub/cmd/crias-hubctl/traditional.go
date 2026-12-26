@@ -18,17 +18,15 @@ import (
 // explicit CPUQuota. Do not relax the checks for Minecraft instance units.
 func traditionalTarget(game string, mb int) (systembus.Target, error) {
 	var t systembus.Target
-	launcher := map[string]string{"minecraft": "start-server.sh", "terraria": "start-terraria.sh"}[game]
-	if launcher == "" || mb < 0 || mb > 2097152 {
+	if (game != "minecraft" && game != "terraria") || mb < 0 || mb > 2097152 {
 		return t, errors.New("jogo ou memória inválida")
 	}
 	dir := "/opt/" + game + "-server"
-	return systembus.Target{Unit: game + ".service", User: game, Directory: dir, Args: []string{dir + "/" + launcher}, MemoryBytes: uint64(mb) << 20, CPUQuotaUSec: ^uint64(0)}, nil
+	return systembus.Target{Unit: game + ".service", User: game, Directory: dir, Args: []string{"/usr/local/bin/crias-hubctl", game + "-launch", "-dir", dir, "-exec"}, MemoryBytes: uint64(mb) << 20, CPUQuotaUSec: ^uint64(0)}, nil
 }
 
 func traditional(args []string) error {
 	f := flag.NewFlagSet("game-service", flag.ContinueOnError)
-	native := f.Bool("native", false, "unidade com inicializador Go")
 	game := f.String("game", "", "minecraft ou terraria")
 	action := f.String("action", "check", "check, start, stop ou restart")
 	memory := f.Int("memory", 0, "MemoryMax previsto em MiB")
@@ -42,9 +40,6 @@ func traditional(args []string) error {
 	t, e := traditionalTarget(*game, *memory)
 	if e != nil {
 		return e
-	}
-	if *native {
-		t.Args = []string{"/usr/local/bin/crias-hubctl", *game + "-launch", "-dir", t.Directory, "-exec"}
 	}
 	ctx := context.Background()
 	if *action == "check" {

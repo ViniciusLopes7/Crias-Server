@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](../hub-rc.md) e a [operação em Go](../hub-arch.md).
+
 # Stack Terraria
 
 Guia de operação do Terraria no Crias-Server, com servidor vanilla e opção de tModLoader. A instalação inicial é explicada no [tutorial](../tutorial.md).

@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](../hub-rc.md) e a [operação em Go](../hub-arch.md).
+
 # Stack Minecraft
 
 Guia de operação do Minecraft no Crias-Server. Para instalar o sistema desde o início, siga o [tutorial](../tutorial.md); para importar um modpack particular, veja [modpacks](modpacks.md).

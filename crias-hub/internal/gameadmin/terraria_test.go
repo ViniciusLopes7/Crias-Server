@@ -26,10 +26,10 @@ func TestTerrariaModes(t *testing.T) {
 			if e := os.Chmod(out, 0700); e != nil {
 				t.Fatal(e)
 			}
-			for _, name := range []string{"worlds/legacy.wld", "Worlds/test.wld", "Worlds/test.twld", "Mods/mod.tmod", "config/serverconfig.txt", "server/LaunchUtils/ScriptCaller.sh"} {
+			for _, name := range []string{"worlds/legacy.wld", "Worlds/test.wld", "Worlds/test.twld", "Mods/mod.tmod", "config/serverconfig.txt", "server/tModLoader.dll"} {
 				put(t, dir, name, "fixture")
 			}
-			if e := os.Chmod(filepath.Join(dir, "server/LaunchUtils/ScriptCaller.sh"), 0700); e != nil {
+			if e := os.Chmod(filepath.Join(dir, "server/tModLoader.dll"), 0700); e != nil {
 				t.Fatal(e)
 			}
 			put(t, dir, "runtime.env", tc.env)

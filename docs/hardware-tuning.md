@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Tuning por Hardware
 
 O Crias-Server detecta os recursos do host e propõe parâmetros conservadores para cada servidor. O ajuste automático é uma estimativa inicial: modpacks pesados e múltiplos serviços devem ser validados no hardware real.

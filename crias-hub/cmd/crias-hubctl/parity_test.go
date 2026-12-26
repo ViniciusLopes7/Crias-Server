@@ -1,38 +1,61 @@
 package main
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 )
 
-// A manager action added or removed must also be reviewed in the audit.
+// Freeze the 18 original management operations and check the real Go dispatcher.
 func TestParityInventory(t *testing.T) {
-	src, e := os.ReadFile("../../../shared/lib/manager-common.sh")
-	if e != nil {
-		t.Fatal(e)
+	routes := map[string]string{
+		"start": "game-service", "stop": "game-service", "restart": "game-service", "status": "service-status",
+		"logs": "logs", "console": "console", "chunky": "chunky", "memory": "game-tune", "files": "files",
+		"setup-files": "setup-files", "voicechat": "voice-status", "setup-console": "setup-console",
+		"monitor": "monitor", "health": "health", "backup": "backup", "setup-cron": "backup-timers",
+		"reconfigure-hardware": "game-tune", "hardware-report": "hardware-report",
 	}
+	f, err := parser.ParseFile(token.NewFileSet(), "main.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		sw, ok := n.(*ast.SwitchStmt)
+		if !ok {
+			return true
+		}
+		id, ok := sw.Tag.(*ast.Ident)
+		if !ok || id.Name != "action" {
+			return false
+		}
+		for _, c := range sw.Body.List {
+			for _, v := range c.(*ast.CaseClause).List {
+				if l, ok := v.(*ast.BasicLit); ok {
+					commands[strings.Trim(l.Value, "\"")] = true
+				}
+			}
+		}
+		return false
+	})
 	doc, e := os.ReadFile("../../../docs/hub-paridade.md")
-	if os.IsNotExist(e) {
-		t.Skip("documentation not included in slim source")
-	}
-	if e != nil {
+	if e != nil && !os.IsNotExist(e) {
 		t.Fatal(e)
 	}
-	_, dispatch, ok := strings.Cut(string(src), "manager_dispatch() {")
-	if !ok {
-		t.Fatal("missing dispatcher")
+	for old, cmd := range routes {
+		if !commands[cmd] {
+			t.Errorf("%s missing %s", old, cmd)
+		}
+		if e == nil && strings.Count(string(doc), "\n| "+old+" |") != 1 {
+			t.Error(old)
+		}
 	}
-	dispatch, _, _ = strings.Cut(dispatch, "\n}")
-	commands := regexp.MustCompile(`(?m)^\s*([a-z][a-z-]*)\)\s`).FindAllStringSubmatch(dispatch, -1)
-	rows := regexp.MustCompile(`(?m)^\| ([a-z][a-z-]*) \|`).FindAllStringSubmatch(string(doc), -1)
-	if len(commands) == 0 || len(commands) != len(rows) {
-		t.Fatal(len(commands), len(rows))
-	}
-	for _, cmd := range commands {
-		if strings.Count(string(doc), "\n| "+cmd[1]+" |") != 1 {
-			t.Fatal(cmd[1])
+	for name := range commands {
+		if strings.HasPrefix(name, "admin-") {
+			t.Error(name)
 		}
 	}
 }

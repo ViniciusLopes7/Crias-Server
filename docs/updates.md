@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Atualizações pelo Hub do Crias-Server
 
 O sistema de atualização distingue o **gerenciador Crias-Server**, o **Arch Linux** e os **jogos/modpacks**. O Hub (`crias-tui`) oferece um menu `Atualizações` com confirmações explícitas. Nenhuma tarefa de atualização é agendada automaticamente.

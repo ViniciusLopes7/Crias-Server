@@ -75,7 +75,7 @@ func dependencyPlan(args []string, allowPack bool) (plan, error) {
 			return p, errors.New("-version só se aplica a Minecraft")
 		}
 		if *mod {
-			p.Packages = append(p.Packages, "icu", "krb5", "zlib")
+			p.Packages = append(p.Packages, "icu", "krb5", "zlib", "dotnet-runtime")
 		}
 	default:
 		return p, errors.New("selecione -game minecraft ou terraria")

@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Proposta para C04–C05 · instâncias Minecraft
 
 C03 permanece somente leitura. O instalador seleciona uma fonte por execução (incluindo MRPack local, URL ou Modrinth) e usa MINECRAFT_SERVER_DIR. O manager fixa SERVICE_NAME=minecraft, o ajuste de memória usa minecraft.service.d e o Hub consulta minecraft.service. Trocar somente o caminho não separa os serviços.

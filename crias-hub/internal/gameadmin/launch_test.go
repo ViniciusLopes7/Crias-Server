@@ -18,16 +18,16 @@ func TestTerrariaLaunch(t *testing.T) {
 	const config = "config/serverconfig.txt"
 	cfg := "worldpath=" + worlds + "\nworld=" + worlds + "/new.wld\nport=7777\nmaxplayers=8\n"
 	put(t, dir, config, cfg)
-	const caller = "server/LaunchUtils/ScriptCaller.sh"
+	const caller = "server/tModLoader.dll"
 	const exe = "TerrariaServer.bin.x86_64"
-	for _, name := range []string{caller, exe} {
+	for _, name := range []string{caller, exe, "server/dotnet/dotnet"} {
 		put(t, dir, name, "fixture")
 		if err := os.Chmod(filepath.Join(dir, name), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	l, e := TerrariaLaunch(dir, proc)
-	if e != nil || l.Directory != dir+"/server" || l.Mode != "tml" || !slices.Equal(l.Args, []string{dir + "/" + caller, "-server", "-config", dir + "/" + config, "-steamworkshopfolder", dir + "/steamapps/workshop", "-tmlsavedirectory", dir}) {
+	if e != nil || l.Directory != dir+"/server" || l.Mode != "tml" || !slices.Equal(l.Args, []string{dir + "/server/dotnet/dotnet", dir + "/" + caller, "-server", "-config", dir + "/" + config, "-steamworkshopfolder", dir + "/steamapps/workshop", "-tmlsavedirectory", dir}) {
 		t.Fatal(l, e)
 	}
 	put(t, dir, "runtime.env", "TERRARIA_USE_TMODLOADER=\"false\"\n")

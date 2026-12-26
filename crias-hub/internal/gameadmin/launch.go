@@ -74,7 +74,19 @@ func TerrariaLaunch(dir string, proc fs.FS) (Launch, error) {
 	l.Args = []string{filepath.Join(dir, "TerrariaServer.bin.x86_64"), "-config", cfg}
 	if l.Mode == "tml" {
 		l.Directory = filepath.Join(dir, "server")
-		l.Args = []string{filepath.Join(l.Directory, "LaunchUtils/ScriptCaller.sh"), "-server", "-config", cfg, "-steamworkshopfolder", filepath.Join(dir, "steamapps/workshop"), "-tmlsavedirectory", dir}
+		dll := filepath.Join(l.Directory, "tModLoader.dll")
+		if err := safefs.SafeDir(l.Directory, false); err != nil {
+			return l, err
+		}
+		st, err := os.Lstat(dll)
+		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0022 != 0 {
+			return l, errors.New("tModLoader.dll ausente ou insegura")
+		}
+		dotnet := filepath.Join(l.Directory, "dotnet/dotnet")
+		if _, err = os.Lstat(dotnet); os.IsNotExist(err) {
+			dotnet = "/usr/share/dotnet/dotnet"
+		}
+		l.Args = []string{dotnet, dll, "-server", "-config", cfg, "-steamworkshopfolder", filepath.Join(dir, "steamapps/workshop"), "-tmlsavedirectory", dir}
 	}
 	exe := l.Args[0]
 	real, e := filepath.EvalSymlinks(exe)

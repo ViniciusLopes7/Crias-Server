@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](../hub-rc.md) e a [operação em Go](../hub-arch.md).
+
 # Mods do Minecraft — Guias
 
 Os mods desta página fazem parte da lista QoL padrão para Fabric/Quilt. A instalação depende de `MINECRAFT_INSTALL_QOL_MODS=true` e de versões compatíveis encontradas no Modrinth. A lista pode ser alterada em `config.env` (`file_name:slug,file_name:slug,...`). Para modpacks próprios, confira primeiro o conteúdo existente: instalar mods duplicados ou incompatíveis pode impedir o servidor de iniciar.

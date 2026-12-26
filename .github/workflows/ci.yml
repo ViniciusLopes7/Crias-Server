@@ -1,15 +1,3 @@
-# .github/workflows/ci.yml
-#
-# Crias-Server — CI/CD completo (lint + test + build + release)
-#
-#   lint-shell ─┐                ┌──────────────┐
-#   lint-go ────┤──→ build-agent ─┤             │
-#   lint-python ┤                │             ├──→ release
-#   test-go ─────┤──→ build-bot ──┤             │
-#   test-python ─┘                │             │
-#   test-shell ──────────────────→│  (gates)    │
-#   test-shell-arch ─────────────→└──────────────┘
-#
 # Triggers:
 #   - push to main          → core + affected Discord components (no release)
 #   - push tag v*.*.*       → lint + test + build + release (stable)
@@ -210,142 +198,31 @@ jobs:
   # TEST (3 jobs paralelos: shell, go, python)
   # ═══════════════════════════════════════════════════════
 
-  test-shell:
-    if: (github.event_name != 'workflow_dispatch' || !inputs.validate_hub_install)
-    name: Test Shell
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Run shell test suite
-        # install-contracts e arch-dry-install rodam em container Arch separado.
-        # backup-rcon-failure/envsubst/java-flags/rollback adicionados (DOC-07):
-        # antes nao rodavam nem aqui nem no run-all.sh — coberturas criticas
-        # (save-on do backup, envsubst do installer) ficavam fora da CI.
-        run: |
-          bash tests/quick-script-tests.sh
-          bash tests/crias-bootstrap-test.sh
-          bash tests/install-contracts.sh
-          bash tests/static-audit.sh
-          # Contrato: o runner local deve falhar se um teste falha e cobrir a suite shell do CI.
-          bash tests/run-all-contract-test.sh
-          # Policy + reproducible baseline smoke (no new LoC threshold).
-          python3 tests/quality-report-test.py
-          bash tests/run-hub-contracts.sh
-          python3 tools/quality-report.py --format markdown
-          bash tests/stack-installer-test.sh
-          bash tests/agent-install-hook-test.sh
-          bash tests/config-parser-eq-test.sh
-          bash tests/backup-rcon-failure-test.sh
-          bash tests/envsubst-test.sh
-          bash tests/java-flags-test.sh
-          bash tests/stack-rollback-test.sh
-          # (CR-23) backup-saveon-success antes rodava so no run-all.sh local —
-          # a CI podia ficar verde com regressao no save-on do backup.
-          bash tests/backup-saveon-success-test.sh
-          # Auditoria ampliada: contraprovas dos fixes EXP-35/49/50/57/62/05/33/34.
-          bash tests/validate-server-dir-test.sh
-          bash tests/backup-integrity-test.sh
-          bash tests/manager-safety-test.sh
-          bash tests/readiness-regression-test.sh
-          bash tests/crias-tui-deploy-test.sh
-          bash tests/hub-gum-test.sh
-          bash tests/hub-ssh-console-status-test.sh
-          bash tests/hub-service-menu-test.sh
-          bash tests/hub-backend-contract-test.sh
-          bash tests/hub-memory-menu-test.sh
-          bash tests/chunky-progress-watch-test.sh
-          bash tests/minecraft-heap-control-test.sh
-          bash tests/hub-files-test.sh
-          bash tests/hub-files-menu-test.sh
-          bash tests/crias-update-test.sh
-          bash tests/remote-access-setup-test.sh
-          bash tests/modpack-state-test.sh
-          bash tests/temp-cleanup-test.sh
-          bash tests/custom-mrpack-test.sh
-          bash tests/minecraft-logs-test.sh
-          bash tests/minecraft-console-contract-test.sh
-          bash tests/minecraft-voicechat-test.sh
-          bash tests/hub-voicechat-menu-test.sh
-          bash tests/hub-monitoring-menu-test.sh
-          bash tests/hub-updates-menu-test.sh
-          bash tests/minecraft-memory-contract-test.sh
-          bash tests/server-extras-test.sh
-          bash tests/terraria-tuning-test.sh
-          bash tests/download-modrinth-test.sh
-          python3 tests/docs-links-test.py
-
-      - name: Observe legacy numeric Hub baseline (fixture, non-gating timings)
-        run: |
-          for stack in minecraft terraria; do
-            python3 tools/hub-baseline.py --stack "$stack" --samples 30 |
-              python3 -c 'import json, sys; print("HUB_BASELINE_JSON=" + json.dumps(json.load(sys.stdin), separators=(",", ":")))'
-          done
-
-  test-release-migration:
-    needs: scope
-    if: needs.scope.outputs.legacy == 'true'
-    name: Real release migration (pinned GitHub ZIPs)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install migration test tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends curl unzip zip jq
-      - name: Migrate actual old release to published new and candidate updater
-        run: sudo bash tests/real-release-migration-test.sh
-
-  test-shell-arch:
-    needs: scope
-    if: needs.scope.outputs.legacy == 'true'
-    name: Test Shell (Arch container)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    container:
-      image: archlinux:base-devel
-      options: --privileged --security-opt seccomp=unconfined
-    steps:
-      - name: Install deps
-        run: |
-          # Se keyring falhar, melhor falhar cedo do que instalar pacotes
-          # nao-verificados.
-          pacman-key --init
-          pacman-key --populate archlinux
-          # zstd/tar: exigidos pelo backup-integrity-test (EXP-57).
-          pacman -Syu --noconfirm --needed git bash gettext jq zstd tar curl zip unzip
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Run arch-specific tests
-        run: |
-          bash tests/arch-smoke.sh
-          bash tests/arch-dry-install.sh
-          # Real, pinned GitHub release assets tested on Arch as well as Ubuntu.
-          bash tests/real-release-migration-test.sh
-
   test-minecraft-jvm:
     needs: scope
-    if: needs.scope.outputs.legacy == 'true'
+    if: needs.scope.outputs.runtime == 'true' && !inputs.validate_hub_install
     name: Minecraft launcher (Java ${{ matrix.java }})
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        java: ['21', '25']
+        java: ['17', '21', '25']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: crias-hub/go.sum
       - name: Exercise launcher with real JVM
+        working-directory: crias-hub
         env:
           TEST_JAVA_MAJOR: ${{ matrix.java }}
-        run: bash tests/minecraft-real-jvm-test.sh
+        run: go test -count=1 -v ./internal/gameadmin -run ^TestRealJVM$
 
   test-arch-vm:
     needs: scope
@@ -361,7 +238,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install && inputs.create_release
         run: exit 1
       - name: Check Hub orchestration before boot
-        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install
         run: bash tests/qemu/hub-run-test.sh
       - name: Install virtualization tools
         run: |
@@ -376,31 +252,40 @@ jobs:
       - name: Build read-only Hub systemd integration test
         working-directory: crias-hub
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -mod=readonly -c -trimpath -o "$RUNNER_TEMP/hub-systemd.test" ./internal/metrics
-      - name: Build optional Hub installer for the existing Arch VM
-        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install && !inputs.create_release
+      - name: Build native Hub installer for the existing Arch VM
         working-directory: crias-hub
         run: |
           export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
           go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -o "$RUNNER_TEMP/crias-hubctl" ./cmd/crias-hubctl
           go build -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/crias-tui-next" ./cmd/crias-tui-next
+          python3 ../tests/hub-contracts.py
           go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
           go test -mod=readonly ./cmd/crias-tui-next ./internal/instances ./internal/provision
           go test -mod=readonly -c -trimpath -o "$RUNNER_TEMP/hub-instances.test" ./internal/instances
           echo "CRIAS_HUB_INSTANCES_TEST=$RUNNER_TEMP/hub-instances.test" >> "$GITHUB_ENV"
           echo "CRIAS_HUB_TUI=$RUNNER_TEMP/crias-tui-next" >> "$GITHUB_ENV"
           echo "CRIAS_HUB_INSTALLER=$RUNNER_TEMP/crias-hubctl" >> "$GITHUB_ENV"
+      - name: Assemble verified Hub ZIP
+        run: |
+          "$RUNNER_TEMP/crias-hubctl" native-pack -dir "$RUNNER_TEMP" -output "$RUNNER_TEMP/hub-native.zip"
       - name: Boot and test Arch VM
         env:
           CRIAS_HUB_SYSTEMD_TEST: ${{ runner.temp }}/hub-systemd.test
         run: bash tests/qemu/run-vm.sh
-      - name: Verify optional installer evidence
-        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install
+      - name: Verify Hub installer evidence
         run: |
           grep -Fx 'PASS' "$RUNNER_TEMP/crias-qemu-artifacts/hub-instances.log"
           grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: timer and restored world after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
           jq -e --arg rev "$GITHUB_SHA" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$RUNNER_TEMP/crias-qemu-artifacts/arch-report.json"
+      - name: Retain native ZIP for release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.create_release || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: native-hub
+          path: ${{ runner.temp }}/hub-native.zip
+          if-no-files-found: error
       - name: Preserve QEMU diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -470,7 +355,7 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: crias-hub/go.sum
-      - name: Validate experimental C01 Hub
+      - name: Validate Go Hub
         working-directory: crias-hub
         run: |
           go mod tidy -diff
@@ -553,13 +438,6 @@ jobs:
           go version -m "$RUNNER_TEMP/crias-tui-next"
           git diff --exit-code -- go.mod go.sum
           echo 'PASS: C01 identical binaries from separate build caches'
-
-      - name: C01 presentation-only comparison on the same runner
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
-        run: |
-          GOBIN="$RUNNER_TEMP/c01-tools" go install charm.land/gum/v2@v2.0.2
-          python3 tools/hub-gum-baseline.py --mode fixture --stack minecraft --gum-dir "$RUNNER_TEMP/c01-tools" --no-color --samples 30 --idle-seconds 5 |
-            python3 -c 'import json, sys; print("HUB_C01_GUM_JSON=" + json.dumps(json.load(sys.stdin), separators=(",", ":")))'
 
   test-python:
     name: Test Python
@@ -707,12 +585,8 @@ jobs:
   # ═══════════════════════════════════════════════════════
 
   release:
-    name: Release (consolidada)
-    # CR-19: release exige TODOS os jobs de teste/lint, nao apenas os builds.
-    # Antes: needs=[build-agent, build-bot] e os builds nao dependiam de
-    # lint-shell/test-shell/test-shell-arch — uma release podia ser publicada
-    # com a pipeline geral vermelha (testes Shell falhos).
-    needs: [scope, build-agent, build-bot, test-hub, lint-shell, test-shell, test-shell-arch, test-release-migration, test-minecraft-jvm, test-arch-vm]
+    name: Release
+    needs: [scope, build-agent, build-bot, test-hub, lint-shell, test-minecraft-jvm, test-arch-vm]
     if: |
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.create_release) ||
@@ -785,6 +659,7 @@ jobs:
         run: |
           mkdir -p release-assets/agent release-assets/bot
 
+          mv artifacts/hub-native.zip release-assets/
           # Agent binaries + checksums
           mv artifacts/crias-agent-* release-assets/agent/ 2>/dev/null || true
 
@@ -800,7 +675,7 @@ jobs:
           rm -rf release-assets/_pkg/slim/.github/workflows
           # Falha se um zip distribuido estiver sem componentes basicos.
           for pkg in full slim; do
-            for mandatory in install.sh crias-bootstrap.sh crias-tui.sh crias-update.sh config.env shared/lib/common.sh; do
+            for mandatory in crias-hub/go.mod crias-hub/cmd/crias-hubctl/main.go crias-hub/cmd/crias-tui-next/main.go; do
               test -s "release-assets/_pkg/$pkg/$mandatory" || {
                 echo "ERROR: $pkg sem arquivo obrigatorio: $mandatory" >&2
                 exit 1
@@ -810,6 +685,7 @@ jobs:
           (cd release-assets/_pkg/full && zip -qr ../../crias-server-full.zip .)
           (cd release-assets/_pkg/slim && zip -qr ../../crias-server-slim.zip .)
 
+          rm -rf release-assets/_pkg
           # Global checksum (não inclui sha256sums.txt no find — é o arquivo de saída)
           cd release-assets
           find . -type f \( -name '*.zip' -o -name 'crias-agent-*' \) \
@@ -850,7 +726,7 @@ jobs:
           RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
         run: |
           # CICD-001: todos os usos da tag via env var
-          assets=()
+          assets=(release-assets/hub-native.zip)
           # Agent binaries
           for f in release-assets/agent/*; do
             [ -f "$f" ] && assets+=("$f")
@@ -885,15 +761,13 @@ jobs:
           | `crias-agent-linux-amd64.sha256` | Checksum do agente |
           | `crias-bot.zip` | Source do bot Python + Dockerfile (faça `docker build` local) |
           | `crias-server-full.zip` | Repo completo (com docs, tests, workflows) |
+          | `hub-native.zip` | Hub Go Linux AMD64 |
           | `crias-server-slim.zip` | Repo sem docs/tests/workflows (mais leve) |
           | `sha256sums.txt` | Checksums de todos os artefatos |
 
           ## Instalação
 
-          ```bash
-          # Pré-requisito: Arch Linux instalado (https://archlinux.org/download/)
-          curl -fsSL https://raw.githubusercontent.com/ViniciusLopes7/Crias-Server/main/crias-bootstrap.sh | sudo bash
-          ```
+          Confira o SHA-256 de hub-native.zip, extraia em uma pasta nova e execute bin/crias-tui-next --help sem sudo.
 
           ## Verificação
 

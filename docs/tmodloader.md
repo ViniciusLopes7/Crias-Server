@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # tModLoader (Terraria com mods)
 
 O Crias-Server oferece **tModLoader** como alternativa ao servidor vanilla do Terraria. Este guia explica a seleção de versão, o download de mods, a configuração e as limitações da operação em systemd.

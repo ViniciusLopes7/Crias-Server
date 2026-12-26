@@ -1,6 +1,6 @@
 # Paridade administrativa do Hub C03
 
-A tabela cobre as 18 entradas de manager_dispatch em shared/lib/manager-common.sh. A coluna Go considera tanto o controlador como o painel. A presença de um comando não garante integração no menu principal. Os comandos de instâncias atendem perfis Minecraft do Hub e não assumem propriedade das unidades antigas.
+A tabela compara as 18 operações do gerenciador retirado com o controlador Go. A coluna Go considera tanto o controlador como o painel. A presença de um comando não garante integração no menu principal. Os comandos de instâncias atendem perfis Minecraft do Hub e não assumem propriedade das unidades antigas.
 
 | Comando legado | Disponível em Go | Limite ou pendência |
 |---|---|---|
@@ -25,6 +25,4 @@ A tabela cobre as 18 entradas de manager_dispatch em shared/lib/manager-common.s
 
 ## Fora do gerenciador compartilhado
 
-A instalação e a atualização nativas tratam o par de executáveis. O instalador completo de host, os scripts de inicialização tradicionais, o início real dos jogos e o provisionamento de componentes opcionais ainda precisam de avaliação separada. Não remova Bash ou desligue o cron por causa desta tabela.
-
-A validação em VM deve incluir a correspondência dos perfis com o systemd carregado, o ciclo de vida dos timers após reinício e as permissões dos usuários de serviço. Antes de retirar os gerenciadores antigos, teste migração e retorno com mundos de cópia, incluindo Terraria e tModLoader.
+O controlador Go executa os jogos e gerencia o par de binários. As contas, o provisionamento de componentes opcionais e a ativação de serviços exigem ações separadas. Valide o início real de cada jogo, as permissões, os temporizadores e a restauração de cópias antes de usar dados de produção.

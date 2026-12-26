@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Segurança e Operação
 
 Referência de segurança e operação: firewall, SSH, permissões, logs, serviços systemd e políticas de limpeza. Execute comandos que modificam acesso remoto somente depois de validar como recuperar o host.

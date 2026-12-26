@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # CI seletivo — bot e agente
 
 O workflow permanece disparado em PR para main, push main, tags e execução

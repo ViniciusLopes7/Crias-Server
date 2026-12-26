@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Restore de Backups
 
 Procedimento de restauração para mundos e configurações salvos pelo `backup-cron.sh`. **A restauração pode sobrescrever dados**: verifique o arquivo, pare o serviço e preserve uma cópia do estado atual antes de prosseguir.

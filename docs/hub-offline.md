@@ -26,9 +26,9 @@ Para desfazer, execute `./crias-hubctl rollback`. A troca vale na próxima abert
 
 Para uma prévia publicada hub-test, substitua `-file ./crias-tui-next -sha256 NOVO_HASH` por `-release COMMIT_COMPLETO -sha256 HASH_DO_TAR_GZ`. Para o mesmo pacote offline, acrescente `-file ./pacote.tar.gz`. O gerenciador verifica o manifesto interno, a origem e a revisão do executável. Aceita builds Go Linux AMD64 com metadados Git de árvore limpa. O gerenciador é portátil e separado do Hub. Guarde-o para recuperação.
 
-Este fluxo não altera serviços, jogos, o menu legado nem pacotes do sistema. A preparação administrativa do host ainda usa os scripts legados. Para compilar o gerenciador na pasta crias-hub, use `CGO_ENABLED=0 go build -trimpath -mod=readonly ./cmd/crias-hubctl`.
+Para instalar o painel e o controlador juntos, use o ZIP nativo descrito no guia da candidata.
 
-## Preparar o host e conferir o pacote administrativo
+## Preparar o host
 
 Use uma conta comum. Os comandos abaixo não instalam pacotes nem iniciam serviços.
 
@@ -38,17 +38,9 @@ Use uma conta comum. Os comandos abaixo não instalam pacotes nem iniciam servi�
 ./crias-hubctl arch-check
 ```
 
-O plano em JSON lista os nomes previstos pelo instalador Arch legado. Adicione -ssh ou -tailscale se desejar. O campo Missing compara nomes exatos com pacman -Qq. Um valor null significa inventário indisponível. A lista não confirma versões, pacotes equivalentes nem disponibilidade no repositório. External indica ferramentas externas que precisam de conferência separada. A seleção de Java segue a versão estável do Minecraft e não considera exceções de um modpack.
+O plano em JSON lista os nomes previstos pelo plano de instalação Arch. Adicione -ssh ou -tailscale se desejar. O campo Missing compara nomes exatos com pacman -Qq. Um valor null significa inventário indisponível. A lista não confirma versões, pacotes equivalentes nem disponibilidade no repositório. External indica ferramentas externas que precisam de conferência separada. A seleção de Java segue a versão estável do Minecraft e não considera exceções de um modpack.
 
 A consulta arch-check usa checkupdates ou, na ausência dele, o banco local do pacman. Uma falha de consulta não autoriza uma atualização. Nenhuma atualização do sistema é aplicada.
-
-Para preparar o ZIP administrativo slim oficial, obtenha seu SHA-256 por uma fonte confiável e substitua HASH. Este ZIP é diferente da prévia Go.
-
-```bash
-./crias-hubctl admin-stage -file ./crias-server-slim.zip -sha256 HASH -output "$HOME/crias-preparo"
-```
-
-A preparação aceita um ZIP de raiz plana com até 4096 entradas e 128 MiB compactados ou expandidos. Valida os arquivos obrigatórios e usa /bin/bash -n para conferir a sintaxe dos scripts sem executá-los. O diretório final recebe o nome do hash apenas após a validação e nunca substitui outro. A cópia privada serve para inspeção. Não a execute como root. A ativação em /opt e /usr/local, a configuração dos serviços e o provisionamento completo continuam sob responsabilidade dos scripts administrativos.
 
 ## Dependências Arch em VM descartável
 
@@ -59,26 +51,9 @@ O comando experimental `host-install -apply` altera pacotes reais. Valide primei
 sudo ./crias-hubctl host-install -apply -game minecraft -version 1.20.1 -monitor
 ```
 
-O instalador consulta pacman -Qq, resolve os nomes ausentes com -Sp e consulta as unidades de sistema minecraft, terraria e suas instâncias @ antes de chamar -S --needed. Se a consulta falhar, o processo interrompe a instalação. O bloqueio verifica um instante, sem impedir partidas posteriores ou detectar processos Java avulsos. Mantenha os jogos parados até concluir. A ferramenta repete o inventário após instalar. Não sincroniza bases, não atualiza a distribuição e não habilita serviços. Pacotes alterados não são revertidos por admin-rollback.
+O instalador consulta pacman -Qq, resolve os nomes ausentes com -Sp e consulta as unidades de sistema minecraft, terraria e suas instâncias @ antes de chamar -S --needed. Se a consulta falhar, o processo interrompe a instalação. O bloqueio verifica um instante, sem impedir partidas posteriores ou detectar processos Java avulsos. Mantenha os jogos parados até concluir. A ferramenta repete o inventário após instalar. Não sincroniza bases, não atualiza a distribuição e não habilita serviços. Pacotes alterados exigem gestão pelo pacman.
 
 No CI principal, a entrada manual validate_hub_install vem desligada. Selecione-a com create_release desligada. O modo dedicado executa apenas a seleção de escopo e a VM descartável. Consulte [o roteiro](hub-arch.md) e o artefato qemu-arch-logs. O cenário exige ao menos um pacote ausente, verifica o bloqueio com uma unidade temporária, instala as dependências e compara o inventário após uma segunda execução. A aprovação automática do pacman fica restrita ao roteiro da VM.
-
-## Instalação administrativa em uma raiz privada
-
-Para ensaiar a instalação ou atualização do conjunto administrativo, use o ZIP slim e uma pasta exclusiva. Substitua HASH pelo SHA-256 confirmado por uma fonte confiável.
-
-```bash
-chmod +x crias-hubctl
-raiz="$HOME/crias-lab"
-./crias-hubctl admin-apply -root "$raiz" -game minecraft -file ./crias-server-slim.zip -sha256 HASH
-./crias-hubctl admin-status -root "$raiz"
-```
-
-A opção -game seleciona o setup-cron.sh de minecraft ou terraria. A imagem contém os dois gerenciadores, bibliotecas, menu, atualizador e fontes. Repita admin-apply com o próximo ZIP e seu hash. Se necessário, use `./crias-hubctl admin-rollback -root "$raiz"`. A reversão verifica a imagem anterior e funciona sem o ZIP original. Reaplicar a mesma imagem íntegra preserva a anterior.
-
-O link current aponta para a árvore completa com opt/crias-server e usr/local. O comando admin-status confere nomes, permissões e conteúdo. Se uma atualização for interrompida, consulte o estado e repita a operação. Imagens antigas, diretórios .txn- interrompidos e cópias danificadas ficam em .crias-admin, sem limpeza automática. Reserve espaço para o histórico.
-
-A raiz é um ensaio de implantação, sem isolamento de processos. Não execute os scripts da imagem contra o host. Eles ainda podem referenciar caminhos absolutos de produção. A troca não modifica /opt ou /usr/local do sistema, não importa configurações externas e não instala pacotes ou serviços. O processo recusa execução como root.
 
 ## Preparar várias instâncias Minecraft em Go
 
@@ -117,7 +92,7 @@ Na atualização por **u**, a tela mostra a recomendação e preserva o Java do 
 
 ## Dependências administrativas remanescentes
 
-O painel local e o planejamento de Java são escritos em Go. O fluxo de instalação de modpacks usa Go e o servidor usa Java. A preparação administrativa do ZIP slim chama /bin/bash -n para validar os scripts legados de menu, atualização, gerenciamento de jogos e cron que ainda integram a distribuição. O provisionamento integral do host continua dependente desses scripts. Os comandos do Arch e as consultas a systemctl usam executáveis do sistema diretamente.
+O gerenciamento de modpacks é nativo em Go. Minecraft requer Java. Terraria com tModLoader requer .NET compatível.
 
 ## Java por instância
 
@@ -189,7 +164,7 @@ A aplicação e a sincronização exigem diretórios privados 0700 e arquivos ge
 
 ## Escopo do CI
 
-Em pushes e PRs comuns que só alteram README.md ou Markdown em docs/, o CI mantém os contratos shell e a conferência de links e dispensa os jobs do Hub, VM Arch, contêiner Arch, migração de releases e matriz Java. Se houver também mudanças apenas em crias-hub/, mantém o Hub e a VM. Outros caminhos mantêm a cobertura de integração. Execuções manuais, tags, publicações e histórico indisponível preservam a validação completa. Os filtros do Discord são independentes.
+O CI verifica o Hub Go, a interface em terminal e o fluxo administrativo em uma VM de teste.
 
 ## Experimente sem iniciar um servidor
 
@@ -382,20 +357,6 @@ Campos ausentes precisam ser preenchidos. Chaves duplicadas ou ambíguas entre a
 
 Use **f** para consultar o diagnóstico ou, fora da sessão, execute `./crias-tui-next --instances "$area" diagnose alpha`. Cada item JSON contém Name e Issue. Issue vazio significa que a verificação passou. A consulta testa o Java escolhido pelo perfil, a abertura do JAR como ZIP, EULA, perfil e rede, opções aceitas pelo editor, disponibilidade momentânea da porta TCP em loopback e pelo menos 1 GiB livre. Uma opção ausente pode ter padrão válido no Minecraft e ainda gerar um aviso do editor. A consulta não inicializa a JVM e não valida compatibilidade entre mods e JVM.
 
-## Escopo de consolidação do C03
-
-A inspeção estática nesta rodada encontrou no código Go de execução chamadas diretas a java e ao fallback systemctl em internal/metrics/services.go. As ações locais de instâncias usam Go. A presença do executável por si só não substitui o provisionamento do host.
-
-| Área do repositório | Scripts .sh | Responsabilidades ainda presentes |
-|---|---:|---|
-| Raiz | 4 | Bootstrap, instalação, atualização e painel legado |
-| shared/lib | 14 | Configuração, downloads, backups, agendamento e ajustes |
-| minecraft | 7 | Instalação, operação, cron, voz e mcrcon |
-| terraria | 5 | Instalação, operação e cron |
-| tests | 63 | Validação e regressão |
-
-A contagem mede arquivos rastreados, não percentual de migração. A próxima auditoria deve comparar os fluxos de backup agendado e restauração externa, provisionamento do host, integração de voz e Terraria antes de retirar os scripts correspondentes.
-
 ## Exportação e recuperação em outra área
 
 Encerre a sessão local e pare a JVM antes de copiar. Use somente pastas confiáveis, privadas, sem outros escritores, links ou montagens internas. Para sobreviver à perda do disco, escolha um destino em outro dispositivo e confira se ele está montado. O Hub aceita também outra pasta no mesmo volume. O diretório pai deve existir e a pasta final precisa ser nova. Reserve espaço para uma cópia completa.
@@ -557,16 +518,13 @@ Antes da futura ativação no host, confira os perfis, a JVM, o RCON local, as p
 
 Use o SHA-256 registrado na criação da cópia. A primeira chamada valida o ZIP de mundo sem compressão, os CRCs, os caminhos e a presença de level.dat. Mostra número de arquivos e bytes. A segunda repete a verificação e publica uma pasta nova por renomeação atômica. O diretório pai deve pertencer ao usuário e não permitir escrita de terceiros. Reserve espaço temporário para o ZIP e os dados extraídos. Mesmo uma pasta vazia já existente é recusada. Nenhum servidor é parado ou substituído. Confira o mundo em uma instância isolada antes de decidir a troca.
 
-
 ### Dependências administrativas após a migração
 
 O Hub Go consulta e controla as unidades de instâncias por D-Bus. RCON, cópia e restauração de mundos usam Go. A consulta do journal ainda chama journalctl e a telemetria pode consultar systemctl. A instalação de pacotes Arch depende do pacman. O servidor precisa de Java.
 
-A imagem administrativa de compatibilidade ainda inclui crias-tui.sh, crias-update.sh, os gerenciadores de Minecraft e Terraria, utilitários de cron e bibliotecas compartilhadas. O preparo do ZIP em admin-stage e admin-apply chama /bin/bash com -n, sem executar os scripts, para recusar sintaxe inválida. Mantenha o Bash enquanto essa imagem ou os gerenciadores legados estiverem em uso. O controle de serviços Go não depende desse preparo.
-
 ### Distribuição nativa do Hub para Linux AMD64
 
-O arquivo hub-native.zip contém apenas bin/crias-hubctl e bin/crias-tui-next. O controlador compilado com a tag hub_native exclui a preparação da imagem de scripts. A variante de compatibilidade também pode instalar o ZIP nativo. Nenhuma das operações native-* precisa de Bash, Git, Go ou rede no destino. Os recursos de jogos mantêm as dependências descritas acima.
+O arquivo hub-native.zip contém apenas bin/crias-hubctl e bin/crias-tui-next. A tag de compilação hub_native identifica o controlador destinado à distribuição. As operações native-* dispensam Bash, Git, Go e rede no destino.
 
 Use uma conta sem sudo, uma pasta própria e o SHA-256 do ZIP obtido de fonte confiável. A verificação de hash não autentica o distribuidor. Só use pacotes confiáveis, pois o preparo executa os dois binários para testar a inicialização. Para iniciar com o ZIP avulso, verifique a origem antes de extrair os binários em uma pasta nova. Em extratores que perdem permissões, restaure o modo 0700 nos dois arquivos. A partir dessa pasta, com o ZIP original acessível e seu hash em HASH, use os comandos abaixo.
 

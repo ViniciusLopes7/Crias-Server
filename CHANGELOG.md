@@ -8,6 +8,13 @@ O histórico de versões antigas é mantido para rastreabilidade; não interpret
 
 ## [Unreleased]
 
+### Hub Go C03 RC2
+
+- Retirada do bootstrap, instalador, atualização e administração Bash. Os comandos admin-* da imagem de scripts foram removidos. Use native-install, native-update e native-rollback para os binários.
+- As unidades padrão usam o controlador Go. Terraria com tModLoader chama o runtime .NET diretamente. O runtime e o jogo devem estar presentes antes da partida.
+- Testes do lançador com Java real migrados para Go. Os scripts QEMU são exclusivos do ambiente de validação.
+- A instalação do sistema e o provisionamento das contas são explícitos. O assistente antigo de instalação integral deixou de existir.
+
 ### Hub Go C03 RC1 — candidato para Linux AMD64
 
 - Painel e controlador informam a mesma revisão com `--version`. O fluxo manual de empacotamento separa o ZIP nativo do pacote de compatibilidade.

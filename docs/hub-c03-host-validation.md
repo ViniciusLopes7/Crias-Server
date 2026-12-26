@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # C03 — Validação física e SSH (gate externo)
 
 Estado: roteiro preparado, não executado em host físico. Referência publicada: pré-release `b613a6953061788b1e72af2a485762b420dfaa3e` (Go 1.27.4). O próximo candidato usa Go 1.27.5 e precisa de validação própria. Para testes sem Git/Go, siga [o pacote experimental](hub-test-package.md) e seu SOURCE_COMMIT; os passos de checkout abaixo são alternativa de desenvolvimento. Não substituir o Hub Bash instalado. Sem root, sem instalar pacotes, iniciar/parar serviços, alterar configuração ou jogos. Usar conta e host de teste autorizados; se qualquer pré-requisito faltar, registrar bloqueador e interromper. Não usar o host de produção como ambiente de carga artificial.

@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Conexão via Tailscale
 
 Como conectar jogadores por uma rede privada Tailscale e, quando necessário, publicar o agente remoto por HTTPS com Funnel. **Instalar o pacote, iniciar `tailscaled` e autenticar com `tailscale up` são três etapas distintas.**

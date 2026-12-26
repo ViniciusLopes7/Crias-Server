@@ -60,15 +60,15 @@ Baixe qemu-arch-logs e confira arch-report.json, hub-install.log, reboot.log e s
 
 A execução [403](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/50864049931) validou o commit d8edf37 com processos substitutos, incluindo o backup após reiniciar a VM. O inicializador abaixo foi acrescentado depois dessa execução.
 
-Use o usuário do jogo em uma cópia isolada e parada. Confira os caminhos absolutos de worldpath e world em config/serverconfig.txt. O primeiro deve ser a pasta worlds da cópia ou Worlds em tModLoader. O segundo, se definido, deve ser um arquivo .wld nessa pasta. A prévia verifica a porta TCP, maxplayers, os diretórios e as permissões do executável. O modo explícito TERRARIA_USE_TMODLOADER no runtime.env prevalece sobre a detecção de ScriptCaller.sh.
+Use o usuário do jogo em uma cópia isolada e parada. Confira os caminhos absolutos de worldpath e world em config/serverconfig.txt. O primeiro deve ser a pasta worlds da cópia ou Worlds em tModLoader. O segundo, se definido, deve ser um arquivo .wld nessa pasta. A prévia verifica a porta TCP, maxplayers, os diretórios e as permissões do executável. O modo explícito TERRARIA_USE_TMODLOADER no runtime.env prevalece sobre a detecção de server/tModLoader.dll.
 
 ```sh
 ./bin/crias-hubctl terraria-launch -dir "$HOME/lab-terraria"
 ```
 
-Acrescente `-exec` para iniciar o jogo em primeiro plano. O processo assume o PID do controlador. Vanilla inicia diretamente o binário. O tModLoader ainda utiliza o ScriptCaller.sh distribuído com o jogo. A interface exige os nomes padrão, sem substituições SERVER_BIN e CONFIG_FILE.
+Acrescente `-exec` para iniciar o jogo em primeiro plano. O processo assume o PID do controlador. Vanilla inicia diretamente o binário. O Hub executa server/tModLoader.dll com server/dotnet/dotnet ou /usr/share/dotnet/dotnet. Instale antes um runtime compatível com o jogo. A execução não baixa o runtime. A interface exige os nomes padrão, sem substituições SERVER_BIN e CONFIG_FILE.
 
-Para testar a unidade padrão em VM, confira antes que /usr/local/bin/crias-hubctl seja o novo controlador executável pela conta terraria. Com o serviço parado, instale [o exemplo](../terraria/launcher-go.conf.example) em /etc/systemd/system/terraria.service.d/50-launcher-go.conf e execute `systemctl daemon-reload`. Valide com `crias-hubctl game-service -game terraria -native -action check -memory 2048`, substituindo 2048 pelo limite real em MiB. Use -native também nas demais operações dessa unidade. Para voltar, pare o serviço, remova somente esse arquivo, recarregue o systemd e confira a unidade sem -native.
+O modelo [terraria.service](../terraria/terraria.service) usa diretamente /usr/local/bin/crias-hubctl. Instale o binário como root com modo 0755 nesse caminho antes de usar a unidade. Confira o usuário terraria, a pasta /opt/terraria-server e o limite de memória. Após instalar a unidade e recarregar o systemd, valide com `crias-hubctl game-service -game terraria -action check -memory 4096`. Ajuste o valor se mudar MemoryMax.
 
 ## Inicializador Go do Minecraft tradicional
 
@@ -82,7 +82,7 @@ O diretório deve pertencer à conta atual e conter server.properties e os arqui
 
 Vanilla, Fabric e Quilt usam SERVER_JAR na raiz. Forge e NeoForge priorizam o único unix_args.txt correspondente em libraries/net e aceitam user_jvm_args.txt com Java 9 ou posterior. Na ausência de unix_args.txt usam o JAR local. Arquivos com parâmetros conflitantes de memória ou continuações ambíguas são recusados. Use somente packs confiáveis. A prévia não executa o JAR e não verifica a compatibilidade de mods ou a aceitação da EULA.
 
-A troca é opcional e vale para minecraft.service. Os perfis minecraft@ID mantêm seus comandos Java individuais. Na VM, confira que a conta minecraft consegue executar /usr/local/bin/crias-hubctl. Com o serviço parado, instale [o exemplo](../minecraft/launcher-go.conf.example) em /etc/systemd/system/minecraft.service.d/50-launcher-go.conf e recarregue o systemd. Verifique com `crias-hubctl game-service -game minecraft -native -action check -memory 4096`, usando o MemoryMax real em MiB. Para retornar ao inicializador anterior, pare o serviço, remova somente o arquivo adicional, recarregue o systemd e confira sem -native.
+O modelo [minecraft.service](../minecraft/minecraft.service) usa diretamente /usr/local/bin/crias-hubctl. Instale o binário como root com modo 0755 nesse caminho antes de usar a unidade. Confira o usuário minecraft, a pasta /opt/minecraft-server e o limite de memória. Após instalar a unidade e recarregar o systemd, valide com `crias-hubctl game-service -game minecraft -action check -memory 4096`. Ajuste o valor se mudar MemoryMax.
 
 ## Instalação local de servidores vanilla
 

@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+
 # Tutorial de Operação — Crias-Server
 
 Este é o guia de referência para instalar, operar e recuperar o Crias-Server em Arch Linux. Os procedimentos específicos de cada jogo estão em [Minecraft](minecraft/README.md) e [Terraria](terraria/README.md).

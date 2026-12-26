@@ -81,7 +81,7 @@ func verifyTree(store, id string) error {
 
 func imageTransaction(action, root, storeName, linkName string, apply bool, build func(string) error) error {
 	var err error
-	rollback := action == "admin-rollback" || action == "native-rollback"
+	rollback := action == "native-rollback"
 	adminLink := regexp.MustCompile("^" + regexp.QuoteMeta(storeName) + "/([a-f0-9]{64})[.]([a-f0-9]{64}|none)$")
 	base := filepath.Clean(root)
 	store := filepath.Join(base, storeName)
@@ -125,7 +125,7 @@ func imageTransaction(action, root, storeName, linkName string, apply bool, buil
 			active = "none"
 		}
 	}
-	if action == "admin-status" || action == "native-status" {
+	if action == "native-status" {
 		info, err := os.ReadFile(filepath.Join(store, active, "release"))
 		if err != nil {
 			return err

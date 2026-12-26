@@ -39,11 +39,11 @@ func terrariaRuntime(root *os.Root) (string, string, error) {
 		mode = "tml"
 	case "false":
 	case "":
-		st, e := root.Lstat("server/LaunchUtils/ScriptCaller.sh")
+		st, e := root.Lstat("server/tModLoader.dll")
 		if e != nil && !os.IsNotExist(e) {
 			return "", "", e
 		}
-		if e == nil && st.Mode().IsRegular() && st.Mode().Perm()&0111 != 0 {
+		if e == nil && st.Mode().IsRegular() {
 			mode = "tml"
 		}
 	default:

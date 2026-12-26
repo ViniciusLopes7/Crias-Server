@@ -7,17 +7,17 @@ Conflicts=minecraft.service
 
 [Service]
 Type=simple
-User=${SERVER_USER}
-Group=${SERVER_USER}
-WorkingDirectory=${SERVER_DIR}
-ExecStart=${SERVER_DIR}/start-terraria.sh
+User=terraria
+Group=terraria
+WorkingDirectory=/opt/terraria-server
+ExecStart=/usr/local/bin/crias-hubctl terraria-launch -dir /opt/terraria-server -exec
 KillSignal=SIGINT
 TimeoutStopSec=120
 Restart=on-failure
 RestartSec=15
 LimitNOFILE=65536
 LimitNPROC=4096
-MemoryMax=${MEMORY_MAX_MB}M
+MemoryMax=4096M
 MemorySwapMax=0
 Nice=-3
 IOSchedulingClass=best-effort
@@ -48,7 +48,7 @@ AmbientCapabilities=
 SystemCallFilter=@system-service
 SystemCallArchitectures=native
 UMask=0027
-ReadWritePaths=${SERVER_DIR}
+ReadWritePaths=/opt/terraria-server
 
 [Install]
 WantedBy=multi-user.target

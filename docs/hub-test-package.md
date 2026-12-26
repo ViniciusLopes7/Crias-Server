@@ -1,11 +1,7 @@
 # Pacote experimental do Hub Go — Linux AMD64
 
 Pré-release experimental, **não** release estável do Crias-Server.
-Não substitui o Hub Bash, não instala pacotes, não muda serviços.
-A tag hub-test-<SHA completo> não usa o prefixo v, a pré-release
-não é latest e não aciona a publicação estável. O bootstrap e atualizador
-legados consultam releases/latest (ou uma tag explicitamente escolhida);
-não apontar o instalador para esta pré-release.
+A distribuição nativa contém dois executáveis Go. A prévia não muda serviços durante a extração.
 
 O empacotamento é manual. O padrão gera apenas o artefato. A opção publish_preview fica restrita à branch feat/hub-go-c03-metrics. O pacote inclui bin/crias-hubctl e o guia reference/docs/hub-offline.md. O teste de instalação usa um prefixo temporário sem sudo.
 

@@ -1,3 +1,5 @@
+> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](../hub-rc.md) e a [operação em Go](../hub-arch.md).
+
 # Seleção e instalação de modpacks Minecraft
 
 O instalador Crias-Server aceita modpacks publicados no Modrinth e arquivos pessoais no formato `.mrpack`. Este guia cobre o uso interativo e automático, os critérios de compatibilidade e os problemas mais comuns.
