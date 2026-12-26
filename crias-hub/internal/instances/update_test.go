@@ -94,7 +94,7 @@ func TestPreserve(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dst, "ops.json"), []byte("unexpected"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := preserve(src, dst, "world"); err != nil {
+	if err := preserve(t.Context(), src, dst, "world"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dst, "ops.json")); !os.IsNotExist(err) {
@@ -103,7 +103,7 @@ func TestPreserve(t *testing.T) {
 	if b, e := os.ReadFile(filepath.Join(dst, "world", "data")); e != nil || string(b) != "a" {
 		t.Fatal("world")
 	}
-	if err := preserve(src, dst, "world"); err == nil {
+	if err := preserve(t.Context(), src, dst, "world"); err == nil {
 		t.Fatal("collision")
 	}
 }

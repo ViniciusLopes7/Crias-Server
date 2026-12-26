@@ -182,6 +182,8 @@ Para `config/` e `defaultconfigs/`, a atualização nativa compara cada arquivo 
 - Se o pacote traz conteúdo novo que diverge da edição ou exclusão local, o Hub interrompe a atualização e mostra até cinco caminhos em conflito. Guarde a edição à parte, restaure o padrão anterior ou adote o arquivo novo na instância parada e repita a atualização. Reaplique depois os ajustes compatíveis. Para uma colisão entre dois arquivos recém-criados, mover o arquivo local para fora da instância também resolve.
 - Na primeira atualização de uma instalação sem registro dos padrões originais, os arquivos locais existentes têm prioridade. Revise possíveis configurações antigas. O Hub registra os padrões do novo pacote para as atualizações seguintes.
 
+Antes de publicar a nova geração, o Hub relê a geração ativa e o backup de retorno e compara os dois com o registro de integridade do backup. Isso acrescenta duas leituras completas. Mantenha o servidor parado e evite edições externas até o fim. Se a verificação falhar, investigue a alteração antes de tentar de novo. Um encerramento abrupto pode deixar cópias sem referência no disco. Ao reabrir, o Hub usa a geração indicada no registro e não promove essas cópias automaticamente.
+
 A reversão restaura os arquivos e o registro dos padrões da geração anterior. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha --confirm "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
 
 

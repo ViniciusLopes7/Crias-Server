@@ -31,7 +31,7 @@ func (s *Store) Profile(id string) (Server, error) {
 	return spec, f.Validate()
 }
 
-func preserve(src, dst, world string) error {
+func preserve(ctx context.Context, src, dst, world string) error {
 	for _, name := range []string{world, "ops.json", "whitelist.json", "banned-ips.json", "banned-players.json", "server.properties"} {
 		from, to := filepath.Join(src, name), filepath.Join(dst, name)
 		info, err := os.Lstat(from)
@@ -53,14 +53,14 @@ func preserve(src, dst, world string) error {
 			if err = os.Mkdir(to, 0700); err != nil {
 				return fmt.Errorf("destino do mundo ocupado: %w", err)
 			}
-			if _, err = tree(from, to); err != nil {
+			if _, err = treeContext(ctx, from, to); err != nil {
 				return err
 			}
 		} else {
 			if err = os.Remove(to); err != nil && !os.IsNotExist(err) {
 				return err
 			}
-			if _, err = copyOne(from, to, info); err != nil {
+			if _, err = copyFile(ctx, from, to, info); err != nil {
 				return err
 			}
 		}
@@ -113,7 +113,7 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 	if err != nil {
 		return "", err
 	}
-	token, err := s.Snapshot("backup", id, "", "", nil)
+	token, err := s.snapshot(ctx, "backup", id, "", "", nil, "")
 	if err != nil {
 		return "", err
 	}
@@ -121,7 +121,7 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 	if err = mergeConfigs(ctx, backup, dst, spec.World, old.Pack, stage.Entries[id].Pack); err != nil {
 		return "", fmt.Errorf("configurações de %s (backup %s): %w", id, token, err)
 	}
-	if err = preserve(backup, dst, spec.World); err != nil {
+	if err = preserve(ctx, backup, dst, spec.World); err != nil {
 		return "", err
 	}
 	j := &Java{Ctx: ctx, Store: stage}
@@ -154,7 +154,7 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 	if err = properties(dst, spec, true); err != nil {
 		return "", err
 	}
-	return s.Snapshot("update", id, dst, token, stage.Entries[id])
+	return s.snapshot(ctx, "update", id, dst, token, stage.Entries[id], "")
 }
 
 func (s *Store) Rollback(id, expected string) (string, error) {

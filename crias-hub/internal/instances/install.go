@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -118,20 +119,26 @@ func (s *Store) Propose(profile, file string, accept bool) (*Proposal, error) {
 	}
 	return Review(p.Spec, file, "", accept)
 }
-func Review(spec Server, file, current string, accept bool) (*Proposal, error) {
-	st, err := os.Lstat(file)
-	if err != nil || !st.Mode().IsRegular() || st.Size() > 256<<20 {
-		return nil, errors.New("selecione um arquivo MRPack regular")
+
+// Do not follow replacements or block on a FIFO between review and apply.
+func openPack(file string) (*os.File, os.FileInfo, error) {
+	in, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, nil, err
 	}
-	in, err := os.Open(file)
+	info, err := in.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 256<<20 {
+		in.Close()
+		return nil, nil, errors.New("selecione um arquivo MRPack regular de até 256 MiB")
+	}
+	return in, info, nil
+}
+func Review(spec Server, file, current string, accept bool) (*Proposal, error) {
+	in, info, err := openPack(file)
 	if err != nil {
 		return nil, err
 	}
 	defer in.Close()
-	info, err := in.Stat()
-	if err != nil || !os.SameFile(st, info) {
-		return nil, errors.New("pacote mudou durante a revisão")
-	}
 	reader, err := zip.NewReader(in, info.Size())
 	if err != nil {
 		return nil, err
@@ -141,8 +148,12 @@ func Review(spec Server, file, current string, accept bool) (*Proposal, error) {
 		return nil, err
 	}
 	h := sha256.New()
-	if _, err = io.Copy(h, in); err != nil {
+	if _, err = io.CopyN(h, in, info.Size()); err != nil {
 		return nil, err
+	}
+	after, err := in.Stat()
+	if err != nil || after.Sys().(*syscall.Stat_t).Ctim != info.Sys().(*syscall.Stat_t).Ctim {
+		return nil, errors.New("pacote mudou durante a revisão")
 	}
 	p := &Proposal{Spec: spec, File: file, Current: current, Accept: accept, Name: idx.Name, Version: idx.VersionID, Minecraft: idx.Dependencies["minecraft"], Hash: fmt.Sprintf("%x", h.Sum(nil))}
 	if _, ok := idx.Dependencies["fabric-loader"]; ok {
@@ -173,7 +184,7 @@ func (s *Store) install(ctx context.Context, spec Server, file string, expected 
 	defer os.RemoveAll(tmp)
 	pack := filepath.Join(tmp, "source.mrpack")
 	dest := filepath.Join(tmp, "mc")
-	in, e := os.Open(file)
+	in, _, e := openPack(file)
 	if e != nil {
 		return "", e
 	}
@@ -183,7 +194,7 @@ func (s *Store) install(ctx context.Context, spec Server, file string, expected 
 		return "", e
 	}
 	h := sha256.New()
-	size, e := io.Copy(io.MultiWriter(out, h), io.LimitReader(in, (256<<20)+1))
+	size, e := io.Copy(io.MultiWriter(out, h), io.LimitReader(interruptible{ctx, in}, (256<<20)+1))
 	c := out.Close()
 	if e != nil || c != nil {
 		return "", errors.Join(e, c)
@@ -249,5 +260,5 @@ func (s *Store) install(ctx context.Context, spec Server, file string, expected 
 			return "", e
 		}
 	}
-	return s.Snapshot("import", spec.ID, dest, "", entry)
+	return s.snapshot(ctx, "import", spec.ID, dest, "", entry, "")
 }

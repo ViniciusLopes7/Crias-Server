@@ -371,7 +371,7 @@ func (s *Store) copySnapshot(ctx context.Context, op, id, src, token string, add
 		}
 		src = filepath.Join(base, "backups", token)
 	case "update":
-		if add == nil || add.Server != v.Server || token == "" || v.Backups[token] == "" {
+		if add == nil || add.Server != v.Server || !tokenRE.MatchString(token) || v.Backups[token] == "" {
 			return "", errors.New("atualização sem backup")
 		}
 	case "import":
@@ -411,6 +411,29 @@ func (s *Store) copySnapshot(ctx context.Context, op, id, src, token string, add
 	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()
+	}
+	// The JVM test and candidate copy may take minutes. Check the actual
+	// rollback source and active data again before switching generations.
+	if op == "update" {
+		for _, check := range []struct{ dir, key, message string }{
+			{"backups", token, "backup de retorno alterado"},
+			{"data", v.Current, "geração ativa alterada após backup"},
+		} {
+			path, err := canonical(filepath.Join(base, check.dir, check.key))
+			if err != nil {
+				return "", err
+			}
+			digest, err := treeContext(ctx, path, "")
+			if err != nil {
+				return "", err
+			}
+			if digest != v.Backups[token] {
+				return "", errors.New(check.message)
+			}
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	var b [16]byte
 	rand.Read(b[:])
