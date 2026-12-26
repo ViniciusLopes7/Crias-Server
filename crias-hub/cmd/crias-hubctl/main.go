@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/hubversion"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/journal"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/rcon"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
@@ -174,6 +175,12 @@ func run(args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 		defer cancel()
 		return journal.Read(ctx, args[1]+".service", mode, os.Stdout, os.Stderr)
+	case "--version":
+		if len(args) != 1 {
+			return errors.New("use crias-hubctl --version")
+		}
+		fmt.Println(hubversion.String(controller))
+		return nil
 	case "help", "--help", "-h":
 		fmt.Println(usage)
 		return nil

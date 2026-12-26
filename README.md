@@ -1,5 +1,7 @@
 # Crias-Server
 
+**Hub Go C03 RC1 para testes** · [Instalação isolada, verificação e retorno](docs/hub-rc.md). A versão estável permanece no canal atual.
+
 <p align="center">
   <img src="assets/images/branding/EscudoCrias.png" alt="Escudo do Crias-Server" width="150">
 </p>

@@ -1,6 +1,4 @@
-// crias-tui-next is an opt-in, read-only prototype. It does not
-// invoke managers, sudo, package tools or configuration writes. Telemetry
-// may query systemctl show for a fixed list of units.
+// crias-tui-next starts read-only. Instance management requires explicit arguments.
 package main
 
 import (
@@ -15,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/app"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/hubversion"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/metrics"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/ui"
@@ -123,7 +122,7 @@ func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 			fmt.Fprintln(stdout, help)
 			return 0
 		case "--version":
-			fmt.Fprintln(stdout, "crias-tui-next C03 experimental")
+			fmt.Fprintln(stdout, hubversion.String("crias-tui-next"))
 			return 0
 		}
 	}
@@ -140,7 +139,7 @@ func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 		return 2
 	}
 	if os.Geteuid() == 0 {
-		fmt.Fprintln(stderr, "Prototipo C03: execute sem root.")
+		fmt.Fprintln(stderr, "Hub C03: execute sem root.")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGHUP)

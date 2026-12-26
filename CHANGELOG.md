@@ -8,6 +8,13 @@ O histórico de versões antigas é mantido para rastreabilidade; não interpret
 
 ## [Unreleased]
 
+### Hub Go C03 RC1 — candidato para Linux AMD64
+
+- Painel e controlador informam a mesma revisão com `--version`. O fluxo manual de empacotamento separa o ZIP nativo do pacote de compatibilidade.
+- Instâncias Minecraft com consulta ao Modrinth, instalação nativa, comparação de configurações, backup e reversão. O Hub não depende de `mrpack-install`.
+- Verificação de integridade com buffer reutilizado e limpeza de cópias temporárias mediante confirmação.
+- [Roteiro da candidata e limitações](docs/hub-rc.md).
+
 ### Refatorado — submenu Atualizações no Hub (PR #44)
 
 - Extraído o controlador de interface do submenu de atualização para `hub_updates_menu()` no próprio `crias-tui.sh`. Preservados os comandos de consulta sem `sudo`, as confirmações e as ações administrativas via `sudo`, incluindo o tratamento de atualizador indisponível.
