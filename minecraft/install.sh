@@ -49,9 +49,6 @@ MINECRAFT_MODPACK_SOURCE="${MINECRAFT_MODPACK_SOURCE:-adrenaline}"
 MINECRAFT_MODPACK_SLUG="${MINECRAFT_MODPACK_SLUG:-adrenaline}"
 MINECRAFT_MODPACK_FILE="${MINECRAFT_MODPACK_FILE:-}"
 MINECRAFT_MODPACK_URL="${MINECRAFT_MODPACK_URL:-}"
-# mrpack-install version pin.
-MRPACK_INSTALL_VERSION="${MRPACK_INSTALL_VERSION:-v0.23.0}"
-# Deadline for mrpack-install (modpack or clean loader), in seconds (default: 60 min).
 MINECRAFT_INSTALL_TIMEOUT_SECONDS="${MINECRAFT_INSTALL_TIMEOUT_SECONDS:-3600}"
 # (CR-17) strict: pendencias de mods transformam-se em falha da instalacao.
 MINECRAFT_MODS_STRICT="${MINECRAFT_MODS_STRICT:-false}"
@@ -242,140 +239,99 @@ stack_install_dependencies() {
 
 }
 
-install_mrpack_install() {
-    if is_true "$DRY_RUN"; then
-        print_step "[DRY_RUN] Pulando instalacao do mrpack-install."
-        return 0
-    fi
-
-    print_step "Instalando mrpack-install (versao pinada: $MRPACK_INSTALL_VERSION)..."
-
-    # (EXP-41) O pin MRPACK_INSTALL_VERSION e um CONTRATO de CLI: so usa o
-    # pacote do repositorio se a versao BATER com o pin. Versao divergente no
-    # repo (atrasada/adiantada) pode ter CLI incompativel — nesse caso instala
-    # o .pkg.tar.zst da release pinada.
-    if pacman -Si mrpack-install >/dev/null 2>&1; then
-        local repo_ver
-        repo_ver="$(pacman -Si mrpack-install 2>/dev/null | awk -F': ' '/^Version/{print $2; exit}')"
-        if [ "${repo_ver%%-*}" = "${MRPACK_INSTALL_VERSION#v}" ]; then
-            print_step "Pacote mrpack-install $repo_ver (bate com o pin). Instalando via pacman..."
-            pacman -S --needed --noconfirm mrpack-install
-            _verify_mrpack_version || return 1
-            return 0
+# Build the verified checkout once, or use the matching bundled CLI.
+prepare_minecraft_hub() {
+    if [ -x "$ROOT_DIR/bin/crias-hubctl" ]; then
+        MC_HUB_CTL="$ROOT_DIR/bin/crias-hubctl"
+    else
+        if ! command -v go >/dev/null 2>&1; then
+            pacman -S --needed --noconfirm go || return 1
         fi
-        print_warning "mrpack-install do repo ($repo_ver) diverge do pin $MRPACK_INSTALL_VERSION; instalando versao pinada."
+        local build
+        build="$(mktemp_crias_dir)" || return 1
+        (cd "$ROOT_DIR/crias-hub" && CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$build/crias-hubctl" ./cmd/crias-hubctl) || return 1
+        MC_HUB_CTL="$build/crias-hubctl"
     fi
-
-    local arch_pkg_url="https://github.com/nothub/mrpack-install/releases/download/${MRPACK_INSTALL_VERSION}/mrpack-install_${MRPACK_INSTALL_VERSION#v}_linux_amd64.pkg.tar.zst"
-    local mrpack_tmp_dir
-    mrpack_tmp_dir="$(mktemp_crias_dir)"
-    local arch_pkg_local="${mrpack_tmp_dir}/mrpack-install.pkg.tar.zst"
-
-    if curl_with_progress "Baixando mrpack-install ${MRPACK_INSTALL_VERSION}..." -fsSL --connect-timeout 10 --max-time 60 -o "$arch_pkg_local" "$arch_pkg_url"; then
-        if pacman -U --noconfirm "$arch_pkg_local"; then
-            _verify_mrpack_version || return 1
-            print_success "mrpack-install instalado via pacman -U (.pkg.tar.zst)"
-            return 0
-        fi
-        print_warning "pacman -U falhou para .pkg.tar.zst."
-    fi
-
-    print_error "Falha ao instalar mrpack-install $MRPACK_INSTALL_VERSION"
-    print_error "URL tentada: $arch_pkg_url"
-    print_error "Verifique MRPACK_INSTALL_VERSION em config.env."
-    exit 1
 }
 
-# (EXP-41) Confere a versao do binario instalado contra o pin. Falhar aqui e
-# falhar a instalacao: CLI divergente do pin quebraria os comandos seguintes.
-_verify_mrpack_version() {
-    local installed_ver
-    installed_ver="$(mrpack-install version 2>/dev/null || mrpack-install --version 2>/dev/null || true)"
-    if [ -z "$installed_ver" ]; then
-        print_error "Nao foi possivel verificar a versao do mrpack-install."
-        return 1
-    fi
-    if ! printf '%s' "$installed_ver" | grep -Fq "${MRPACK_INSTALL_VERSION#v}"; then
-        print_error "mrpack-install instalado ($installed_ver) diverge do pin $MRPACK_INSTALL_VERSION."
-        print_error "Corrija MRPACK_INSTALL_VERSION em config.env ou remova o pacote divergente."
-        exit 1
-    fi
-    print_step "mrpack-install $installed_ver confere com o pin."
-}
-
-# A single timeout for all mrpack-install paths, including local packs and
-# clean loader installation. Large modpacks and slow networks may exceed 5 min.
-# GNU timeout: 124 = deadline reached; 137 may indicate forced SIGKILL.
-run_mrpack_install_with_timeout() {
+run_hub_with_timeout() {
     local seconds="${MINECRAFT_INSTALL_TIMEOUT_SECONDS:-3600}"
     if ! [[ "$seconds" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$seconds" -gt 86400 ]; then
         print_error "MINECRAFT_INSTALL_TIMEOUT_SECONDS invalido: $seconds (use 1 a 86400 segundos)."
         return 2
     fi
-    print_step "mrpack-install: prazo de ate ${seconds}s para instalacao."
+    print_step "Hub Go: prazo de ate ${seconds}s para instalacao."
     local result=0
-    timeout --signal=TERM --kill-after=30s "${seconds}s" mrpack-install "$@" || result=$?
+    timeout --signal=TERM --kill-after=30s "${seconds}s" "$@" || result=$?
     if [ "$result" -eq 124 ]; then
-        print_error "mrpack-install excedeu ${seconds}s; aumente MINECRAFT_INSTALL_TIMEOUT_SECONDS ou verifique a rede."
+        print_error "Hub Go excedeu ${seconds}s; aumente MINECRAFT_INSTALL_TIMEOUT_SECONDS ou verifique a rede."
     elif [ "$result" -ne 0 ]; then
-        print_error "mrpack-install falhou (codigo $result); veja o erro acima. Se houve desconexao, verifique a rede e tente novamente."
+        print_error "Hub Go falhou (codigo $result); veja o erro acima. Se houve desconexao, verifique a rede e tente novamente."
     fi
     return "$result"
 }
 
+# Run the network client and all third-party Java installers without root.
+_stage_minecraft() (
+    local mode="$1" arg="$2" version="${3:-}" work archive mc
+    local -a as_game=() opts=()
+    work="$(mktemp -d "$(realpath /var/tmp)/crias-stage.XXXXXXXX")" || return 1
+    trap 'rm -rf -- "$work"' EXIT
+    install -m 0755 "$MC_HUB_CTL" "$work/ctl" || return 1
+    mkdir -m 0700 "$work/data" || return 1
+    if [ "$EUID" -eq 0 ]; then
+        [ "$(id -u "$MINECRAFT_USER")" != 0 ] || return 1
+        chown "$MINECRAFT_USER" "$work/data" || return 1
+        chmod 0711 "$work" || return 1
+        as_game=(runuser -u "$MINECRAFT_USER" --)
+    fi
+    archive="$work/data/pack.mrpack"
+    case "$mode" in
+        base) opts=(-loader "$arg" -minecraft "$version") ;;
+        project)
+            opts=(-project "$arg" -output "$archive")
+            if [ -n "$version" ]; then
+                opts+=(-version "$version")
+            else
+                opts+=(-minecraft "$MINECRAFT_VERSION" -loader "$MINECRAFT_LOADER")
+            fi
+            run_hub_with_timeout "${as_game[@]}" "$work/ctl" modrinth fetch "${opts[@]}" || return 1
+            ;;
+        file)
+            archive="$work/local.mrpack"
+            install -m 0600 -- "$arg" "$archive" || return 1
+            if [ "$EUID" -eq 0 ]; then chown "$MINECRAFT_USER" "$archive" || return 1; fi
+            ;;
+        *) return 1 ;;
+    esac
+    if [ "$mode" != base ]; then
+        mc="$("${as_game[@]}" unzip -p "$archive" modrinth.index.json | jq -er '.dependencies.minecraft')" || return 1
+        [[ "$mc" =~ ^[0-9]+[.][0-9]+([.][0-9]+)?$ ]] || return 1
+        MC_EFFECTIVE_VERSION="$mc"
+        _reconcile_effective_java || return 1
+        opts=(-mrpack "$archive")
+    fi
+    run_hub_with_timeout "${as_game[@]}" "$work/ctl" minecraft-stage "${opts[@]}" -output "$work/data/new" || return 1
+    # Stack configuration and EULA are written separately after installation.
+    "${as_game[@]}" rm -f "$work/data/new/"{server.properties,runtime.env,eula.txt} || return 1
+    "${as_game[@]}" cp -a -- "$work/data/new/." "$MINECRAFT_SERVER_DIR/" || return 1
+)
+
 stack_download_and_install() {
     print_step "Instalando base do servidor Minecraft..."
-
     if is_true "$DRY_RUN"; then
         print_step "[DRY_RUN] Pulando instalacao base do Minecraft."
         return 0
     fi
-
-    install_mrpack_install
-
-    cd "$MINECRAFT_SERVER_DIR" || exit 1
-
-    # MINECRAFT_INSTALL_MODPACK=false honrado (CR-20): instala apenas o
-    # servidor base (loader + versao do jogo), equivalente a source=vanilla —
-    # antes a flag era lida na validacao mas ignorada na instalacao, e o
-    # modpack da fonte selecionada era instalado de qualquer jeito.
-    if ! is_true "$MINECRAFT_INSTALL_MODPACK"; then
-        print_step "MINECRAFT_INSTALL_MODPACK=false: instalando apenas o servidor base (sem modpack)."
-        _install_minecraft_server_base
-        echo "eula=true" > "$MINECRAFT_SERVER_DIR/eula.txt"
-        return 0
-    fi
-
-    # Modpack source selectable via config.
-    # (AUDIT-B N7) O nome do server-file deriva do loader em TODOS os ramos:
-    # Quilt usa mc.jar (o launcher interno do Quilt ocupa server.jar) —
-    # valendo tambem para packs quilt via source=modrinth.
-    local modpack_server_file="server.jar"
-    if [ "$MINECRAFT_LOADER" = "quilt" ]; then
-        modpack_server_file="mc.jar"
-    fi
-    MINECRAFT_SERVER_FILE="$modpack_server_file"
-
-    case "$MINECRAFT_MODPACK_SOURCE" in
-        adrenaline)
-            if [ -n "$MINECRAFT_ADRENALINE_VERSION" ]; then
-                run_mrpack_install_with_timeout adrenaline "$MINECRAFT_ADRENALINE_VERSION" --server-dir "$MINECRAFT_SERVER_DIR" --server-file "$modpack_server_file"
-            else
-                run_mrpack_install_with_timeout adrenaline --server-dir "$MINECRAFT_SERVER_DIR" --server-file "$modpack_server_file"
-            fi
-            ;;
-        modrinth)
-            # Generic modpack via Modrinth slug. A versao selecionada no wizard
-            # (guardada em MINECRAFT_ADRENALINE_VERSION, nome legacy) e passada
-            # como argumento posicional — sem ela o mrpack-install instalaria a
-            # mais recente, ignorando a escolha do usuario (bug: a doc promete
-            # "mrpack-install <slug> [version]").
-            local slug="${MINECRAFT_MODPACK_SLUG:-adrenaline}"
-            if [ -n "${MINECRAFT_ADRENALINE_VERSION:-}" ]; then
-                run_mrpack_install_with_timeout "$slug" "$MINECRAFT_ADRENALINE_VERSION" --server-dir "$MINECRAFT_SERVER_DIR" --server-file "$modpack_server_file"
-            else
-                run_mrpack_install_with_timeout "$slug" --server-dir "$MINECRAFT_SERVER_DIR" --server-file "$modpack_server_file"
-            fi
+    prepare_minecraft_hub || return 1
+    cd "$MINECRAFT_SERVER_DIR" || return 1
+    local source="$MINECRAFT_MODPACK_SOURCE"
+    if ! is_true "$MINECRAFT_INSTALL_MODPACK"; then source=vanilla; fi
+    case "$source" in
+        adrenaline|modrinth)
+            local slug=adrenaline
+            if [ "$source" = modrinth ]; then slug="${MINECRAFT_MODPACK_SLUG:-adrenaline}"; fi
+            _stage_minecraft project "$slug" "${MINECRAFT_ADRENALINE_VERSION:-}" || return 1
             ;;
         arquivo|link)
             local custom_pack="$MINECRAFT_MODPACK_FILE"
@@ -398,10 +354,10 @@ stack_download_and_install() {
                 rm -f "$curl_cfg"
             fi
             if ! _validate_custom_mrpack "$custom_pack"; then return 1; fi
-            run_mrpack_install_with_timeout "$custom_pack" --server-dir "$MINECRAFT_SERVER_DIR" --server-file "$modpack_server_file"
+            _stage_minecraft file "$custom_pack" || return 1
             ;;
         vanilla)
-            _install_minecraft_server_base
+            _install_minecraft_server_base || return 1
             ;;
         *)
             print_error "MINECRAFT_MODPACK_SOURCE invalido: $MINECRAFT_MODPACK_SOURCE (use: adrenaline, modrinth, arquivo, link, vanilla)"
@@ -409,34 +365,17 @@ stack_download_and_install() {
             ;;
     esac
 
-    # (EXP-42 / AUDIT-B N4) Versao efetiva do jogo/loader: SOMENTE nos ramos
-    # de MODPACK (adrenaline/modrinth) — o mrpack-install escolhe a versao do
-    # PACK, que pode divergir da MINECRAFT_VERSION configurada. No ramo
-    # vanilla/no-modpack a base instalada E a versao configurada; consultar o
-    # slug default aqui sobrescreveria a versao correta com a do adrenaline.
-    if [ "$MINECRAFT_MODPACK_SOURCE" = "adrenaline" ] || [ "$MINECRAFT_MODPACK_SOURCE" = "modrinth" ] || [ "$MINECRAFT_MODPACK_SOURCE" = "arquivo" ] || [ "$MINECRAFT_MODPACK_SOURCE" = "link" ]; then
+    if [ "$source" != vanilla ]; then
         _resolve_modpack_effective_versions || return 1
-        _reconcile_effective_java
+        _reconcile_effective_java || return 1
     fi
-
     echo "eula=true" > "$MINECRAFT_SERVER_DIR/eula.txt"
 }
 
-# (EXP-37/39) Instalacao do servidor base via subcomando `server` da CLI
-# v0.23.0: `mrpack-install server <loader> --minecraft-version <versao>`.
-# A forma antiga (`mrpack-install <loader> <versao>`) tratava o loader como
-# NOME DE MODPACK e falhava ou instalava o pack errado. Quilt usa
-# --server-file mc.jar: o launcher do Quilt ocupa server.jar internamente.
 _install_minecraft_server_base() {
-    local server_file="server.jar"
-    if [ "$MINECRAFT_LOADER" = "quilt" ]; then
-        server_file="mc.jar"
-    fi
-    run_mrpack_install_with_timeout server "$MINECRAFT_LOADER" \
-        --minecraft-version "$MINECRAFT_VERSION" \
-        --server-dir "$MINECRAFT_SERVER_DIR" \
-        --server-file "$server_file"
-    MINECRAFT_SERVER_FILE="$server_file"
+    _stage_minecraft base "$MINECRAFT_LOADER" "$MINECRAFT_VERSION" || return 1
+    MINECRAFT_SERVER_FILE=server.jar
+    if [ "$MINECRAFT_LOADER" = quilt ]; then MINECRAFT_SERVER_FILE=quilt-server-launch.jar; fi
 }
 
 _valid_custom_pack_url() {
@@ -484,7 +423,7 @@ _reconcile_effective_java() {
     MINECRAFT_VERSION="$MC_EFFECTIVE_VERSION"
 }
 
-# mrpack-install v0.23 writes packstate.json from the actual installed archive.
+# Hub Go writes packstate.json from the actual installed archive.
 # Never infer the installed loader or game version from unrelated API ordering.
 _resolve_modpack_effective_versions() {
     local state="$MINECRAFT_SERVER_DIR/packstate.json" version loader_count loader server_file
@@ -891,6 +830,29 @@ $MINECRAFT_SERVER_DIR/eula.txt
 $MINECRAFT_SERVER_DIR/server.properties
 $MINECRAFT_SERVER_DIR/server.jar
 $MINECRAFT_SERVER_DIR/mc.jar
+$MINECRAFT_SERVER_DIR/.crias-pack.json
+$MINECRAFT_SERVER_DIR/packstate.json
+$MINECRAFT_SERVER_DIR/quilt-server-launch.jar
+$MINECRAFT_SERVER_DIR/user_jvm_args.txt
+$MINECRAFT_SERVER_DIR/libraries
+$MINECRAFT_SERVER_DIR/mods
+$MINECRAFT_SERVER_DIR/config
+$MINECRAFT_SERVER_DIR/defaultconfigs
+$MINECRAFT_SERVER_DIR/kubejs
+$MINECRAFT_SERVER_DIR/scripts
+$MINECRAFT_SERVER_DIR/datapacks
+$MINECRAFT_SERVER_DIR/resourcepacks
+$MINECRAFT_SERVER_DIR/shaderpacks
+$MINECRAFT_SERVER_DIR/global_packs
+$MINECRAFT_SERVER_DIR/globalpacks
+$MINECRAFT_SERVER_DIR/openloader
+$MINECRAFT_SERVER_DIR/patchouli_books
+$MINECRAFT_SERVER_DIR/resources
+$MINECRAFT_SERVER_DIR/data
+$MINECRAFT_SERVER_DIR/paxi
+$MINECRAFT_SERVER_DIR/crafttweaker
+$MINECRAFT_SERVER_DIR/serverconfig
+$MINECRAFT_SERVER_DIR/icon.png
 EOF
 }
 

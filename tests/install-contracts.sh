@@ -328,7 +328,7 @@ EOF
 }
 
 # v1.3.x: a versao do modpack escolhida no wizard (MINECRAFT_ADRENALINE_VERSION,
-# nome legacy) precisa chegar ao mrpack-install como argumento posicional em
+# nome legacy) precisa chegar ao crias-hubctl como argumento posicional em
 # TODAS as fontes que instalam modpack — bug historico: source=modrinth
 # ignorava a versao e instalava sempre a mais recente.
 run_modpack_version_passthrough_contract() {
@@ -338,24 +338,6 @@ run_modpack_version_passthrough_contract() {
 
     mkdir -p "$bin_dir" "$server_dir"
     printf '%s\n' '{"schema":1,"dependencies":{"minecraft":"26.3","fabric-loader":"0.1"},"server-file":{"path":"server.jar"}}' > "$server_dir/packstate.json"
-
-    # Stub de mrpack-install: registra os argumentos recebidos (um por linha).
-    cat > "$bin_dir/mrpack-install" << EOF
-#!/bin/bash
-printf '%s\n' "\$@" >> "$args_log"
-exit 0
-EOF
-    chmod +x "$bin_dir/mrpack-install"
-
-    # Stub do timeout: ignora as opcoes GNU e a duracao, mas preserva
-    # TODOS os argumentos enviados ao mrpack-install.
-    cat > "$bin_dir/timeout" << 'EOF'
-#!/bin/bash
-while [[ "${1:-}" == --* ]]; do shift; done
-shift # duration (e.g. 3600s)
-exec "$@"
-EOF
-    chmod +x "$bin_dir/timeout"
 
     (
         export PATH="$bin_dir:$PATH"
@@ -371,11 +353,10 @@ EOF
         # shellcheck source=/dev/null
         source "$ROOT_DIR/minecraft/install.sh" >/dev/null 2>&1
 
-        # stack_download_and_install chama install_mrpack_install (pacman) —
-        # stubamos para isolar o teste do contrato de argumentos.
-        install_mrpack_install() { :; }
+        prepare_minecraft_hub() { :; }
+        _stage_minecraft() { printf '%s\n' "$@" > "$args_log"; }
 
-        # Caso 1: source=modrinth COM versao -> versao como 2o argumento posicional.
+        # O projeto e a versão devem chegar separados à etapa Go.
         : > "$args_log"
         MINECRAFT_MODPACK_SOURCE="modrinth"
         MINECRAFT_MODPACK_SLUG="fabulously-optimized"
@@ -383,7 +364,7 @@ EOF
         stack_download_and_install
         if ! grep -qFx 'fabulously-optimized' "$args_log" \
             || ! grep -qFx 'v6.2.0' "$args_log" \
-            || ! grep -qFx -- '--server-dir' "$args_log"; then
+            || ! grep -qFx -- 'project' "$args_log"; then
             echo "[install-contracts] source=modrinth COM versao: argumentos errados:" >&2
             cat "$args_log" >&2
             exit 1
@@ -435,7 +416,7 @@ run_mrpack_timeout_contract() {
     local bin_dir="$TMP_TEST_DIR/timeout-stub-bin"
     local log_file="$TMP_TEST_DIR/timeout-contract.log"
     mkdir -p "$bin_dir"
-    cat > "$bin_dir/mrpack-install" <<'EOF'
+    cat > "$bin_dir/crias-hubctl" <<'EOF'
 #!/bin/bash
 case "${1:-}" in
     slow) sleep 3 ;;
@@ -443,7 +424,7 @@ case "${1:-}" in
     *) exit 0 ;;
 esac
 EOF
-    chmod +x "$bin_dir/mrpack-install"
+    chmod +x "$bin_dir/crias-hubctl"
     (
         export PATH="$bin_dir:$PATH"
         export DRY_RUN=true
@@ -451,7 +432,7 @@ EOF
         source "$ROOT_DIR/minecraft/install.sh"
         MINECRAFT_INSTALL_TIMEOUT_SECONDS=1
         local rc
-        if run_mrpack_install_with_timeout slow > "$log_file" 2>&1; then
+        if run_hub_with_timeout crias-hubctl slow > "$log_file" 2>&1; then
             echo "[install-contracts] Timeout de 1s nao foi respeitado" >&2
             exit 1
         else
@@ -463,16 +444,16 @@ EOF
             exit 1
         }
         MINECRAFT_INSTALL_TIMEOUT_SECONDS=3600
-        run_mrpack_install_with_timeout ok > "$log_file" 2>&1
-        if run_mrpack_install_with_timeout fail > "$log_file" 2>&1; then
-            echo "[install-contracts] Erro de mrpack-install foi ignorado" >&2
+        run_hub_with_timeout crias-hubctl ok > "$log_file" 2>&1
+        if run_hub_with_timeout crias-hubctl fail > "$log_file" 2>&1; then
+            echo "[install-contracts] Erro de crias-hubctl foi ignorado" >&2
             exit 1
         else
             rc=$?
         fi
         [ "$rc" -eq 23 ] || { echo "[install-contracts] Erro 23 nao propagado" >&2; exit 1; }
         MINECRAFT_INSTALL_TIMEOUT_SECONDS=invalid
-        if run_mrpack_install_with_timeout ok > "$log_file" 2>&1; then
+        if run_hub_with_timeout crias-hubctl ok > "$log_file" 2>&1; then
             echo "[install-contracts] Timeout invalido foi aceito" >&2
             exit 1
         else
@@ -511,7 +492,7 @@ run_invalid_terraria_port_contract
 echo "[install-contracts] Validando rejeicao do loader paper (v1.2.0)..."
 run_paper_loader_rejected_contract
 
-echo "[install-contracts] Validando repasse da versao do modpack ao mrpack-install..."
+echo "[install-contracts] Validando repasse da versao do modpack ao crias-hubctl..."
 run_modpack_version_passthrough_contract
 
 echo "[install-contracts] Validando prazo real de instalacao e entrada direta..."

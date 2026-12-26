@@ -7,15 +7,6 @@ mkdir -p "$tmp/pack" "$tmp/USB com espaco" "$tmp/server" "$tmp/bin"
 printf '%s\n' '{"formatVersion":1,"game":"minecraft","versionId":"test","name":"Teste","files":[],"dependencies":{"minecraft":"1.21.1","fabric-loader":"0.16.0"}}' > "$tmp/pack/modrinth.index.json"
 (cd "$tmp/pack" && zip -q "$tmp/USB com espaco/meu pack.mrpack" modrinth.index.json)
 export TEST_ARCHIVE="$tmp/USB com espaco/meu pack.mrpack" TEST_LOG="$tmp/args.log"
-cat > "$tmp/bin/mrpack-install" <<'STUB'
-#!/bin/bash
-printf '%s\n' "$@" > "$TEST_LOG"
-while [ "$#" -gt 0 ]; do
-    if [ "$1" = --server-dir ]; then shift; server="$1"; fi
-    shift
-done
-printf '%s\n' '{"schema":1,"dependencies":{"minecraft":"1.21.1","fabric-loader":"0.16.0"},"server-file":{"path":"server.jar"}}' > "$server/packstate.json"
-STUB
 cat > "$tmp/bin/curl" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$@" > "$TEST_LOG.curl"
@@ -29,7 +20,12 @@ chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH"
 # shellcheck source=/dev/null
 source "$root/minecraft/install.sh"
-install_mrpack_install() { :; }
+prepare_minecraft_hub() { :; }
+_stage_minecraft() {
+    [ "$1" = file ] && [ -r "$2" ] || return 1
+    printf '%s\n' "$@" > "$TEST_LOG"
+    printf '%s\n' '{"schema":1,"dependencies":{"minecraft":"1.21.1","fabric-loader":"0.16.0"},"server-file":{"path":"server.jar"}}' > "$MINECRAFT_SERVER_DIR/packstate.json"
+}
 MINECRAFT_SERVER_DIR="$tmp/server"
 MINECRAFT_VERSION=1.21.1
 MINECRAFT_LOADER=fabric
@@ -84,3 +80,43 @@ echo 'OK: local paths, HTTPS import, secret-safe arguments and pack validation'
     [ "$MINECRAFT_MODPACK_SOURCE" = link ] && [ "$MINECRAFT_MODPACK_URL" = 'https://example.com/pack?download=1&x=2' ]
 )
 echo 'OK: wizard selection and stack handoff preserve paths and URLs'
+
+# Exercise the actual staging bridge without network access or a system account.
+if (( EUID != 0 )); then
+(
+    source "$root/minecraft/install.sh"
+    MC_HUB_CTL="$tmp/bin/ctl"
+    cat >"$MC_HUB_CTL" <<'CTL'
+#!/bin/bash
+set -eu
+printf '%s\n' "$*" >> "$TEST_LOG.bridge"
+for ((i=1; i<=$#; i++)); do
+    if [[ ${!i} == -output ]]; then
+        j=$((i+1))
+        out=${!j}
+    fi
+done
+case "$1" in
+    modrinth) cp "$TEST_ARCHIVE" "$out" ;;
+    minecraft-stage)
+        mkdir "$out"
+        for f in eula.txt runtime.env server.properties server.jar; do echo new > "$out/$f"; done ;;
+    *) exit 1 ;;
+esac
+CTL
+    chmod +x "$MC_HUB_CTL"
+    MINECRAFT_VERSION=1.21.1
+    MINECRAFT_JAVA_MAJOR=21
+    MINECRAFT_LOADER=fabric
+    MINECRAFT_SERVER_DIR="$tmp/bridge"
+    mkdir -p "$MINECRAFT_SERVER_DIR/world"
+    for f in eula.txt runtime.env server.properties world/check; do echo old > "$MINECRAFT_SERVER_DIR/$f"; done
+    _stage_minecraft project example pinned
+    _stage_minecraft project example
+    _stage_minecraft file "$TEST_ARCHIVE"
+    grep -q 'modrinth fetch .* -version pinned$' "$TEST_LOG.bridge"
+    grep -q 'modrinth fetch .* -minecraft 1.21.1 -loader fabric$' "$TEST_LOG.bridge"
+    grep -qx new "$MINECRAFT_SERVER_DIR/server.jar"
+    for f in eula.txt runtime.env server.properties world/check; do grep -qx old "$MINECRAFT_SERVER_DIR/$f"; done
+)
+fi

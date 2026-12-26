@@ -134,7 +134,7 @@ Override: FORCE_HARDWARE_TIER em config.env (vazio=auto)."
 fabric: padrão, compatível com modpacks .mrpack do Modrinth.
 quilt: compatível com a maioria dos mods Fabric.
 vanilla: server.jar oficial, sem mods.
-forge/neoforge: para mods Forge (mrpack-install suporta).
+forge/neoforge: para mods Forge (Hub Go suporta).
 paper removido em v1.2.0 (sem fluxo .mrpack)."
             ;;
         modpack)

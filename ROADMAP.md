@@ -79,7 +79,7 @@ Governança: política de engenharia vigente, commits atômicos, PRs coerentes, 
 | TUI | `gum` (Charm) | Single binary, `extra/gum` (Arch official), moderno, com `filter` (fuzzy) |
 | Fallback TUI | `read`-based (ask_value/ask_confirm) | Garante funcionamento em CI/Arch limpo sem a ISO |
 | Versão MC | manifest dinâmico por loader | Atual automaticamente; não fica preso a default hardcoded |
-| Modpacks | API Modrinth v2 + `mrpack-install` | Catálogo sempre atual; compatibilidade server-side |
+| Modpacks | API Modrinth v2 e instalação em Go | Catálogo sempre atual; compatibilidade server-side |
 | Sugestão versão | heurística semântica (minor → major → latest) | UX: nunca trava o usuário sem saída |
 | SSH live ISO (histórico) | Descontinuado | Decisão aplicável à ISO customizada antiga, não ao fluxo atual de instalação. |
 | SSH host | `INSTALL_SSH=true` → usuário `crias` + sudo + `PermitRootLogin no` | Hardening por padrão; root proibido via SSH |

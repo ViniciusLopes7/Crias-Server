@@ -1,9 +1,15 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/provision"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -146,7 +152,7 @@ func (m liveModel) packLines() []string {
 		}
 		return append(lines, "Use pacotes confiáveis. Atualizar testa a cópia do mundo.", fmt.Sprintf("e alterna EULA Minecraft | %s", map[bool]string{true: "aceita", false: "pendente"}[p.Accept]), "Enter confirma | Esc cancela", m.msg)
 	}
-	title := "Caminho do MRPack | " + w.spec.ID
+	title := "Arquivo .mrpack ou modrinth:slug@versão | " + w.spec.ID
 	if w.step == "id" {
 		title = "Nova instância | ID"
 	}
@@ -163,7 +169,14 @@ func (m liveModel) reviewPack(prepared *instances.Proposal) tea.Cmd {
 		}
 		if p == nil {
 			var err error
-			p, err = instances.Review(m.pack.spec, m.pack.input, m.pack.current, false)
+			file := m.pack.input
+			if remote, ok := strings.CutPrefix(file, "modrinth:"); ok {
+				file, err = m.fetchReview(remote)
+				if err != nil {
+					return reviewed{err: err}
+				}
+			}
+			p, err = instances.Review(m.pack.spec, file, m.pack.current, false)
 			if err != nil {
 				return reviewed{err: err}
 			}
@@ -172,4 +185,35 @@ func (m liveModel) reviewPack(prepared *instances.Proposal) tea.Cmd {
 		plan, err := previewPack(m.state.java.Ctx, p)
 		return reviewed{p: p, plan: plan, err: err}
 	}
+}
+
+// Keep at most one remote archive for this live session. Local files are never removed.
+func (m liveModel) fetchReview(remote string) (string, error) {
+	slug, v, pinned := strings.Cut(remote, "@")
+	if slug == "" || pinned && v == "" || m.state.downloads == "" {
+		return "", errors.New("use modrinth:slug ou modrinth:slug@versão")
+	}
+	q := provision.PackQuery{Project: slug, Version: v}
+	if !pinned && m.pack.current != "" {
+		var meta instances.PackIndex
+		entry := m.state.java.Store.Entries[m.pack.spec.ID]
+		if entry == nil || json.Unmarshal(entry.Pack, &meta) != nil || meta.Dependencies["minecraft"] == "" {
+			return "", errors.New("perfil sem versão, informe slug@versão")
+		}
+		q.Minecraft = meta.Dependencies["minecraft"]
+		q.Loader = "vanilla"
+		for k := range meta.Dependencies {
+			if k != "minecraft" {
+				q.Loader = strings.TrimSuffix(k, "-loader")
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(m.state.java.Ctx, 4*time.Minute)
+	defer cancel()
+	_, data, err := provision.FetchPack(ctx, q)
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(m.state.downloads, "selection.mrpack")
+	return path, os.WriteFile(path, data, 0600)
 }

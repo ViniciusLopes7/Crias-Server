@@ -69,7 +69,6 @@ MINECRAFT_MODPACK_SOURCE="${MINECRAFT_MODPACK_SOURCE:-adrenaline}"
 MINECRAFT_MODPACK_SLUG="${MINECRAFT_MODPACK_SLUG:-adrenaline}"
 MINECRAFT_MODPACK_FILE="${MINECRAFT_MODPACK_FILE:-}"
 MINECRAFT_MODPACK_URL="${MINECRAFT_MODPACK_URL:-}"
-MRPACK_INSTALL_VERSION="${MRPACK_INSTALL_VERSION:-v0.23.0}"
 MINECRAFT_INSTALL_TIMEOUT_SECONDS="${MINECRAFT_INSTALL_TIMEOUT_SECONDS:-3600}"
 ACCEPT_EULA="${ACCEPT_EULA:-false}"
 
@@ -474,7 +473,7 @@ _prompt_modpack_search() {
 # Seleciona versao do modpack compativel com o loader+MC selecionados.
 # Se nenhuma versao compativel, sugere MC mais proxima e pergunta se troca.
 # "← Voltar" nas listas retorna 2 (o caller re-exibe o menu de fonte); Esc
-# apenas deixa a versão em branco (mrpack-install usa a mais recente).
+# apenas deixa a versão em branco (Hub Go usa a mais recente).
 _prompt_modpack_select_version() {
     local slug="$1"
     print_step "Buscando versoes de '$slug' compativeis com $MINECRAFT_LOADER + MC $MINECRAFT_VERSION ..."
@@ -493,7 +492,7 @@ _prompt_modpack_select_version() {
             print_success "Versao do modpack: $MINECRAFT_ADRENALINE_VERSION"
         else
             TUI_BACK=0
-            print_warning "Sem selecao; mrpack-install usara a mais recente."
+            print_warning "Sem selecao; Hub Go usara a mais recente."
             MINECRAFT_ADRENALINE_VERSION=""
         fi
         return 0
@@ -1066,7 +1065,6 @@ write_stack_env_file() {
             printf 'MINECRAFT_MODPACK_FILE=%q\n' "${MINECRAFT_MODPACK_FILE:-}"
             printf 'MINECRAFT_MODPACK_URL=%q\n' "${MINECRAFT_MODPACK_URL:-}"
             printf 'MINECRAFT_SERVER_ICON_URL=%q\n' "${MINECRAFT_SERVER_ICON_URL:-}"
-            printf 'MRPACK_INSTALL_VERSION=%q\n' "${MRPACK_INSTALL_VERSION:-v0.23.0}"
             printf 'MINECRAFT_INSTALL_TIMEOUT_SECONDS=%q\n' "${MINECRAFT_INSTALL_TIMEOUT_SECONDS:-3600}"
             # (CR-17) Modo strict: mods pendentes falham a instalacao.
             printf 'MINECRAFT_MODS_STRICT=%q\n' "${MINECRAFT_MODS_STRICT:-false}"

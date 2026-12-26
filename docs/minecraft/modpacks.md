@@ -24,7 +24,7 @@ O instalador Crias-Server aceita modpacks publicados no Modrinth e arquivos pess
 
 ### Modpack próprio por link
 
-Use **Link direto HTTPS de .mrpack** e informe uma URL pública que devolva o arquivo, não uma página de visualização ou login. Links privados ou temporários podem expirar antes do download terminar. O instalador valida o arquivo recebido antes de executar `mrpack-install`.
+Use **Link direto HTTPS de .mrpack** e informe uma URL pública que devolva o arquivo, não uma página de visualização ou login. Links privados ou temporários podem expirar antes do download terminar. O instalador valida o arquivo recebido.
 
 Evite adicionar mods QoL ou extras ao importar um modpack fechado, salvo quando você verificar a compatibilidade das dependências.
 
@@ -33,7 +33,7 @@ Evite adicionar mods QoL ou extras ao importar um modpack fechado, salvo quando 
 1. Escolha a fonte do modpack no instalador.
 2. Para projetos do Modrinth, selecione o resultado e uma versão compatível; se não houver correspondência, o instalador sugere outra versão do Minecraft.
 3. Para `.mrpack` local ou remoto, informe o caminho absoluto ou a URL HTTPS direta. O instalador valida o arquivo e utiliza o manifesto do pacote.
-4. O `mrpack-install` baixa os arquivos e prepara o servidor. A reconciliação posterior lê `packstate.json` para identificar o Minecraft e o loader efetivos.
+4. O Hub baixa os arquivos e prepara o servidor. A reconciliação posterior lê `packstate.json` para identificar o Minecraft e o loader efetivos.
 5. Revise o resumo antes de confirmar; a compatibilidade de um pacote não garante que todos os mods funcionem na máquina.
 
 ## Compatibilidade (loader + versão MC)
@@ -75,7 +75,19 @@ minor) e pergunta se deseja trocar a versão do MC.
 
 ## Instalação e configurações não interativas
 
-Os pacotes são instalados com [`mrpack-install`](https://github.com/nothub/mrpack-install), cuja versão é fixada em `MRPACK_INSTALL_VERSION` no `config.env`. No fluxo sem modpack o comando de servidor usa `mrpack-install server <loader> --minecraft-version <versão>`.
+O instalador Arch usa o mesmo mecanismo Go para pacotes e servidores limpos. A antiga variável `MRPACK_INSTALL_VERSION` perdeu a função. O Hub não desinstala ferramentas de terceiros existentes.
+
+No menu de pacotes, informe um caminho local, `modrinth:adrenaline` ou `modrinth:adrenaline@Qh5xnWtF`. Sem versão fixa, a atualização procura a publicação mais recente para o Minecraft e loader atuais. Ela pode ser uma versão de testes. Confira a prévia antes de confirmar.
+
+Para consultar e baixar sem instalar, execute sem sudo e escolha um arquivo novo.
+
+```sh
+crias-hubctl modrinth search -query adrenaline
+crias-hubctl modrinth versions -project adrenaline -minecraft 1.21.1 -loader fabric
+crias-hubctl modrinth fetch -project adrenaline -version Qh5xnWtF -output "$HOME/adrenaline.mrpack"
+```
+
+O download verifica tamanho e SHA-512. A instalação ignora arquivos opcionais e exclusivos do cliente. Dependências fora das origens autorizadas interrompem a preparação. Use apenas pacotes confiáveis.
 
 Exemplo para um arquivo armazenado no próprio servidor:
 
@@ -131,15 +143,15 @@ Use o URL **direto** de um asset público. Confira se ele continua acessível e 
 
 ### Prazo de instalação de modpacks grandes
 
-`MINECRAFT_INSTALL_TIMEOUT_SECONDS=3600` em `config.env` define o tempo máximo padrão de **60 minutos** para `mrpack-install`, tanto ao baixar um `.mrpack` quanto ao instalar um loader/servidor limpo. Para conexão lenta, por exemplo, configure `7200` (2 horas); são aceitos valores inteiros de **1 a 86400 segundos**. A configuração é repassada pelo instalador principal ao instalador Minecraft.
+`MINECRAFT_INSTALL_TIMEOUT_SECONDS=3600` em `config.env` define o tempo máximo padrão de **60 minutos** por chamada do Hub, tanto ao baixar um `.mrpack` quanto ao instalar um loader/servidor limpo. Para conexão lenta, por exemplo, configure `7200` (2 horas); são aceitos valores inteiros de **1 a 86400 segundos**. A configuração é repassada pelo instalador principal ao instalador Minecraft.
 
 Se o prazo terminar, o comando retorna normalmente **124** e o instalador informa como ajustar a variável. Aumentar o prazo não resolve um download individual encerrado por erro de rede: nesse caso, confira a mensagem original e tente novamente.
 
-### `mrpack-install` falha ao instalar
+### Falha ao instalar o pacote
 
-- Verifique a versão do `mrpack-install` (`MRPACK_INSTALL_VERSION` no
-  `config.env`). Versões antigas podem não suportar loaders novos.
-- Veja os logs: `journalctl -u minecraft` ou rode `mrpack-install` manualmente.
+- Confira se o binário do Hub acompanha o instalador. Sem ele, o instalador precisa do código Go e das dependências para compilar.
+- Confira a versão do Java, a compatibilidade do loader e a origem dos arquivos no índice.
+- Confira o erro do instalador antes de repetir a operação. Para atualizar uma instância existente, use o fluxo de atualização do Hub com backup.
 
 ## Veja também
 

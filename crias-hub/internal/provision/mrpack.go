@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -58,6 +59,9 @@ func InstallPack(ctx context.Context, s GameSpec, h instances.Hardware, file, ex
 }
 
 func packPath(n string) bool {
+	if n == "icon.png" {
+		return true
+	}
 	if !fs.ValidPath(n) || strings.ContainsAny(n, "\\:\x00\n\r") || len(n) > 1024 {
 		return false
 	}
@@ -75,6 +79,34 @@ func packPath(n string) bool {
 func modURL(raw string) bool {
 	u, e := url.Parse(raw)
 	return e == nil && u.Scheme == "https" && u.Host == "cdn.modrinth.com" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && strings.HasPrefix(u.Path, "/data/") && path.Clean(u.Path) == u.Path && !strings.ContainsAny(u.Path, "\\\r\n\x00")
+}
+
+var forgeCDNPath = regexp.MustCompile(`^/files/[0-9]+/[0-9]+/[^/]+$`)
+
+// Use the direct ForgeCDN mirror for edge URLs. Never follow arbitrary redirects.
+func dependencyURL(raw string) (string, bool) {
+	if modURL(raw) {
+		return raw, true
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery || !forgeCDNPath.MatchString(u.Path) || path.Clean(u.Path) != u.Path || strings.ContainsAny(u.Path, "\\\r\n\x00") {
+		return "", false
+	}
+	if u.Host != "edge.forgecdn.net" && u.Host != "mediafilez.forgecdn.net" {
+		return "", false
+	}
+	if u.Host == "edge.forgecdn.net" {
+		// Edge pads the last component of the numeric file ID to three digits.
+		parts := strings.Split(u.Path, "/")
+		parts[3] = strings.TrimLeft(parts[3], "0")
+		if parts[3] == "" {
+			parts[3] = "0"
+		}
+		u.Path = strings.Join(parts, "/")
+		u.RawPath = ""
+	}
+	u.Host = "mediafilez.forgecdn.net"
+	return u.String(), true
 }
 
 func planPack(s *GameSpec, raw []byte, expected string, optional bool) (*serverPack, error) {
@@ -160,11 +192,17 @@ func planPack(s *GameSpec, raw []byte, expected string, optional bool) (*serverP
 		if err != nil || len(hash) != 64 || f.FileSize == 0 {
 			return nil, fmt.Errorf("tamanho ou SHA-512 ausente em %q", f.Path)
 		}
-		i := slices.IndexFunc(f.Downloads, modURL)
-		if i < 0 {
-			return nil, fmt.Errorf("sem URL CDN Modrinth permitida para %q", f.Path)
+		var source string
+		for _, raw := range f.Downloads {
+			if u, ok := dependencyURL(raw); ok {
+				source = u
+				break
+			}
 		}
-		f.Downloads = []string{f.Downloads[i]}
+		if source == "" {
+			return nil, fmt.Errorf("sem CDN permitida para %q", f.Path)
+		}
+		f.Downloads = []string{source}
 		p.files = append(p.files, f)
 		p.report.Selected = append(p.report.Selected, f.Path)
 	}

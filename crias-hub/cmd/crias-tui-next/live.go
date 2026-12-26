@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -18,9 +19,10 @@ import (
 )
 
 type liveState struct {
-	java   *instances.Java
-	mu     sync.Mutex
-	closed bool
+	downloads string
+	java      *instances.Java
+	mu        sync.Mutex
+	closed    bool
 }
 type liveModel struct {
 	backupPanel          backupResult
@@ -632,12 +634,17 @@ func (m liveModel) View() tea.View {
 	return v
 }
 func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly bool) error {
-	state := &liveState{java: j}
+	dir, err := os.MkdirTemp("", "hub-modrinth-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	state := &liveState{java: j, downloads: dir}
 	model := liveModel{state: state, fleet: f, proposal: proposal, services: hostOnly, hostOnly: hostOnly, busy: hostOnly}
 	if hostOnly {
 		model.msg = "Consultando systemd..."
 	}
-	_, err := tea.NewProgram(model, tea.WithContext(ctx)).Run()
+	_, err = tea.NewProgram(model, tea.WithContext(ctx)).Run()
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	state.closed = true

@@ -340,8 +340,8 @@ echo 'PASS: C00 real Gum controlling PTY benchmark (Arch VM; timings observation
 # shellcheck source=/dev/null
 source "$root/minecraft/install.sh"
 DRY_RUN=false
-MRPACK_INSTALL_VERSION=v0.23.0
-install_mrpack_install
+MINECRAFT_USER=criasvm
+prepare_minecraft_hub
 for loader in vanilla fabric quilt forge neoforge; do
     mc_ci_event "INICIO" "$loader-1.21.1" "instalacao real do loader; EULA permanece false"
     real_server="/opt/crias-real-${loader}"
@@ -350,10 +350,11 @@ for loader in vanilla fabric quilt forge neoforge; do
     MINECRAFT_SERVER_DIR="$real_server"
     MINECRAFT_LOADER="$loader"
     MINECRAFT_VERSION=1.21.1
+    chown -R criasvm:criasvm "$real_server"
     _install_minecraft_server_base
     printf 'eula=false\n' > "$real_server/eula.txt"
     printf 'server-port=0\n' > "$real_server/server.properties"
-    printf 'MINECRAFT_VERSION=1.21.1\nMINECRAFT_LOADER=%s\nMIN_RAM=128M\nMAX_RAM=512M\n' "$loader" > "$real_server/runtime.env"
+    printf 'MINECRAFT_VERSION=1.21.1\nMINECRAFT_LOADER=%s\nSERVER_JAR=%s\nMIN_RAM=128M\nMAX_RAM=512M\n' "$loader" "$MINECRAFT_SERVER_FILE" > "$real_server/runtime.env"
     chown -R criasvm:criasvm "$real_server"
     set +e
     timeout 180 runuser -u criasvm -- env SERVER_DIR="$real_server" bash "$root/minecraft/start-server.sh" > "$real_server/output.log" 2>&1
@@ -385,6 +386,7 @@ cp "$root"/shared/lib/*.sh "$forge1201_dir/.shared/"
 MINECRAFT_SERVER_DIR="$forge1201_dir"
 MINECRAFT_LOADER=forge
 MINECRAFT_VERSION=1.20.1
+chown -R criasvm:criasvm "$forge1201_dir"
 _install_minecraft_server_base
 printf "eula=false\n" > "$forge1201_dir/eula.txt"
 printf "server-port=0\n" > "$forge1201_dir/server.properties"
@@ -409,7 +411,7 @@ grep -qx "eula=false" "$forge1201_dir/eula.txt"
 mc_ci_preview "forge-1.20.1" "$forge1201_dir/output.log"
 mc_ci_event "PASS" "forge-1.20.1" "Java 17 confirmado; EULA nao aceita; codigo=$forge1201_rc"
 echo "PASS: Minecraft Forge 1.20.1 iniciou com Java 17 e chegou a EULA sem aceitar"
-# Real mrpack-install with a locally generated personal pack (no EULA accepted).
+# Real Hub Go with a locally generated personal pack (no EULA accepted).
 pack_dir="/tmp/personal-pack-fixture"
 mkdir -p "$pack_dir/server-overrides/config" /opt/crias-custom-pack
 printf '%s\n' '{"formatVersion":1,"game":"minecraft","versionId":"test","name":"Personal","files":[],"dependencies":{"minecraft":"1.21.1","fabric-loader":"0.16.0"}}' > "$pack_dir/modrinth.index.json"
@@ -417,13 +419,15 @@ printf 'fixture=ok\n' > "$pack_dir/server-overrides/config/personal.txt"
 (cd "$pack_dir" && zip -qr '/tmp/personal pack.mrpack' modrinth.index.json server-overrides)
 _validate_custom_mrpack '/tmp/personal pack.mrpack'
 mc_ci_event "INICIO" "mrpack-local" "pacote sintetico sem dependencias remotas; resposta Modrinth 404 nao invalida o teste"
-timeout 300 mrpack-install '/tmp/personal pack.mrpack' --server-dir /opt/crias-custom-pack --server-file server.jar 2>&1 | tee "$MC_QEMU_LOG_DIR/mrpack-local.log"
+MINECRAFT_SERVER_DIR=/opt/crias-custom-pack
+chown criasvm:criasvm "$MINECRAFT_SERVER_DIR"
+_stage_minecraft file '/tmp/personal pack.mrpack'  2>&1 | tee "$MC_QEMU_LOG_DIR/mrpack-local.log"
 grep -qx 'fixture=ok' /opt/crias-custom-pack/config/personal.txt
 MINECRAFT_SERVER_DIR=/opt/crias-custom-pack
 _resolve_modpack_effective_versions
 [ "$MC_EFFECTIVE_VERSION" = 1.21.1 ] && [ "$MINECRAFT_LOADER" = fabric ]
 mc_ci_event "PASS" "mrpack-local" "arquivo e overrides importados, loader/versao reconhecidos"
-echo 'PASS: real mrpack-install imported personal local archive and server overrides'
+echo 'PASS: real Hub Go imported personal local archive and server overrides'
 
 # Download real optional mods for Forge 1.20.1 and verify duplicate detection.
 MINECRAFT_SERVER_DIR=/opt/crias-extra-test

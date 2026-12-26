@@ -271,7 +271,7 @@ compatibilidade loader+MC, sugestão de versão mais próxima), veja
 | `fabric` | Padrão (default). Compatível com modpacks `.mrpack` do Modrinth. |
 | `quilt` | Compatível com a maioria dos mods Fabric. |
 | `vanilla` | Servidor vanilla sem mods (apenas server.jar oficial). |
-| `forge` | Para mods Forge (instalador do Forge é executado pelo `mrpack-install`). |
+| `forge` | O Hub executa o instalador oficial do Forge com Java. |
 | `neoforge` | Fork moderno do Forge. |
 
 > **`paper` foi removido em v1.2.0** — o fluxo de modpacks usa `.mrpack`
