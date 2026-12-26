@@ -171,7 +171,16 @@ Para atualizar, confira o campo current em `versions` e defina ATUAL com esse va
 hub update-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula -confirm "$ATUAL" alpha
 ```
 
-O Hub prepara o pacote, cria um backup e copia o mundo, server.properties, operadores, lista de acesso e banimentos para teste. Outras configurações vêm do novo pacote. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha --confirm "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
+O Hub prepara o pacote, cria um backup e copia o mundo, server.properties, operadores, lista de acesso e banimentos para teste. A nova geração recebe os mods e scripts do pacote novo. JARs antigos e mods avulsos ficam no backup.
+
+Para `config/` e `defaultconfigs/`, a atualização nativa compara cada arquivo local com o original da instalação e com a versão nova antes de iniciar a JVM de teste.
+
+- Se o arquivo local está intacto, o Hub aplica a mudança ou remoção do pacote.
+- Se apenas você editou ou excluiu o arquivo, a alteração local permanece. Arquivos locais adicionais e arquivos personalizados retirados pelo pacote também permanecem.
+- Se o pacote traz conteúdo novo que diverge da edição ou exclusão local, o Hub interrompe a atualização e mostra até cinco caminhos em conflito. Guarde a edição à parte, restaure o padrão anterior ou adote o arquivo novo na instância parada e repita a atualização. Reaplique depois os ajustes compatíveis. Para uma colisão entre dois arquivos recém-criados, mover o arquivo local para fora da instância também resolve.
+- Na primeira atualização de uma instalação sem registro dos padrões originais, os arquivos locais existentes têm prioridade. Revise possíveis configurações antigas. O Hub registra os padrões do novo pacote para as atualizações seguintes.
+
+A reversão restaura os arquivos e o registro dos padrões da geração anterior. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha --confirm "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
 
 
 #### Quilt, Forge e NeoForge locais

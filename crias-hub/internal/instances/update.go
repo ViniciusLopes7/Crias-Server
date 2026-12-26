@@ -117,7 +117,11 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 	if err != nil {
 		return "", err
 	}
-	if err = preserve(filepath.Join(s.root, id, "backups", token), dst, spec.World); err != nil {
+	backup := filepath.Join(s.root, id, "backups", token)
+	if err = mergeConfigs(ctx, backup, dst, spec.World, old.Pack, stage.Entries[id].Pack); err != nil {
+		return "", fmt.Errorf("configurações de %s (backup %s): %w", id, token, err)
+	}
+	if err = preserve(backup, dst, spec.World); err != nil {
 		return "", err
 	}
 	j := &Java{Ctx: ctx, Store: stage}

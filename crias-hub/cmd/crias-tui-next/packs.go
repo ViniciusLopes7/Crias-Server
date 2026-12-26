@@ -150,7 +150,11 @@ func (m liveModel) packLines() []string {
 		if len(plan.base) == 64 {
 			lines = append(lines, "SHA-256 da distribuição", plan.base[:32], plan.base[32:])
 		}
-		return append(lines, "Use pacotes confiáveis. Atualizar testa a cópia do mundo.", fmt.Sprintf("e alterna EULA Minecraft | %s", map[bool]string{true: "aceita", false: "pendente"}[p.Accept]), "Enter confirma | Esc cancela", m.msg)
+		notice := "Use pacotes confiáveis. Atualizar testa a cópia do mundo."
+		if w.current != "" {
+			notice = "Mods do novo pacote. Conflitos de configuração pausam a troca."
+		}
+		return append(lines, notice, fmt.Sprintf("e alterna EULA Minecraft | %s", map[bool]string{true: "aceita", false: "pendente"}[p.Accept]), "Enter confirma | Esc cancela", m.msg)
 	}
 	title := "Arquivo .mrpack ou modrinth:slug@versão | " + w.spec.ID
 	if w.step == "id" {

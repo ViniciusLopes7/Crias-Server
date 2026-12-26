@@ -25,12 +25,13 @@ type PackFile struct {
 	FileSize  int64
 }
 type PackIndex struct {
-	Native       bool              `json:"native,omitempty"`
-	Files        []PackFile        `json:"-"`
-	Name         string            `json:"name,omitempty"`
-	VersionID    string            `json:"versionId,omitempty"`
-	Dependencies map[string]string `json:"dependencies"`
-	SHA256       string            `json:"sha256"`
+	ConfigDefaults map[string]string `json:"configDefaults"`
+	Native         bool              `json:"native,omitempty"`
+	Files          []PackFile        `json:"-"`
+	Name           string            `json:"name,omitempty"`
+	VersionID      string            `json:"versionId,omitempty"`
+	Dependencies   map[string]string `json:"dependencies"`
+	SHA256         string            `json:"sha256"`
 }
 
 func checkPack(file string) (*PackIndex, error) {
@@ -207,6 +208,10 @@ func (s *Store) install(ctx context.Context, spec Server, file string, expected 
 		return "", e
 	}
 	idx.Native = true
+	idx.ConfigDefaults, e = configFiles(ctx, dest, spec.World)
+	if e != nil {
+		return "", e
+	}
 	if idx.localLoader() == "" {
 		_, e = canonical(filepath.Join(dest, "server.jar"))
 	}
