@@ -29,7 +29,7 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 	if err != nil {
 		return nil, err
 	}
-	var size int64
+	var size, runtime, carried int64
 	jar := func(n string) bool {
 		return strings.HasPrefix(n, "mods/") && strings.HasSuffix(strings.ToLower(n), ".jar")
 	}
@@ -55,11 +55,12 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 		if e != nil {
 			return e
 		}
-		if !jar(n) {
-			return nil
+		if strings.HasPrefix(n, "libraries/") || !strings.Contains(n, "/") && strings.HasSuffix(n, ".jar") {
+			runtime += info.Size()
+		} else if strings.HasPrefix(n, p.Spec.World+"/") || !strings.Contains(n, "/") || local[n] != "" && local[n] != old.ConfigDefaults[n] {
+			carried += info.Size()
 		}
-		local[n] = "removed"
-		if incoming[n] == "" {
+		if !jar(n) {
 			return nil
 		}
 		f, e := os.Open(path)
@@ -85,19 +86,44 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 			loader = strings.TrimSuffix(k, "-loader") + " " + v
 		}
 	}
-	lines := []string{fmt.Sprintf("Minecraft %s → %s", mc, p.Minecraft), fmt.Sprintf("Java recomendado %d → %d", major, p.Java.Recommended), "Anterior " + loader, fmt.Sprintf("Backup %.1f MiB | conteúdo novo %.1f MiB", float64(size)/(1<<20), float64(packBytes)/(1<<20)), "Faltam base, bibliotecas e cópias temporárias na conta."}
+	lines := []string{fmt.Sprintf("Minecraft %s → %s", mc, p.Minecraft), fmt.Sprintf("Java recomendado %d → %d", major, p.Java.Recommended), "Anterior " + loader, fmt.Sprintf("Backup %.1f MiB | conteúdo novo %.1f MiB", float64(size)/(1<<20), float64(packBytes)/(1<<20))}
+	disk, err := previewSpace(root, p.File, size, carried, packBytes+runtime)
+	if err != nil {
+		return nil, err
+	}
+	lines = append(lines, disk...)
+	lines = append(lines, "Estimativa com base e bibliotecas da versão atual.")
 	if old.ConfigDefaults == nil {
 		lines = append(lines, "Sem histórico. Configurações locais têm prioridade.")
 	}
 	paths := maps.Clone(local)
 	maps.Copy(paths, incoming)
 	var mods, configs, alerts []string
+	removed, added := map[string][]string{}, map[string][]string{}
+	for name := range paths {
+		if !jar(name) {
+			continue
+		}
+		if h := local[name]; h != "" && incoming[name] == "" {
+			removed[h] = append(removed[h], name)
+		}
+		if h := incoming[name]; h != "" && local[name] == "" {
+			added[h] = append(added[h], name)
+		}
+	}
 	for _, n := range slices.Sorted(maps.Keys(paths)) {
 		here, next, base := local[n], incoming[n], old.ConfigDefaults[n]
 		if here == next {
 			continue
 		}
 		if jar(n) {
+			if len(removed[here]) == 1 && len(added[here]) == 1 && next == "" {
+				mods = append(mods, "Renomeado "+n+" → "+added[here][0])
+				continue
+			}
+			if here == "" && len(removed[next]) == 1 && len(added[next]) == 1 {
+				continue
+			}
 			label := "Alterado"
 			if here == "" {
 				label = "Adicionado"

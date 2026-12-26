@@ -36,3 +36,40 @@ func TestPreviewUpdate(t *testing.T) {
 		t.Fatal(text)
 	}
 }
+
+func TestPreviewRenames(t *testing.T) {
+	s := fixtureStore(t)
+	root, err := s.Path("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := s.Entries["alpha"]
+	a.Pack = configMeta(t, root)
+	configPut(t, root, "mods/old.jar", "jar")
+	h := fmt.Sprintf("%x", sha512.Sum512([]byte("jar")))
+	for _, duplicate := range []bool{false, true} {
+		if duplicate {
+			configPut(t, root, "mods/duplicate.jar", "jar")
+		}
+		lines, err := s.PreviewUpdate(t.Context(), &Proposal{Spec: a.Server, Current: a.Current}, map[string]string{"mods/new.jar": h}, 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := strings.Join(lines, "\n")
+		if strings.Contains(text, "Renomeado mods/old.jar → mods/new.jar") == duplicate || strings.Contains(text, "Adicionado mods/new.jar") != duplicate {
+			t.Fatal(text)
+		}
+	}
+}
+func TestVolumePeaks(t *testing.T) {
+	const m = 1 << 20
+	a := volume{1, 29 * m}
+	lines := spaceLines(a, a, 10*m, 4*m, 6*m, 2*m)
+	if len(lines) != 1 || !strings.Contains(lines[0], "INSUF. para 30 MiB") {
+		t.Fatal(lines)
+	}
+	lines = spaceLines(a, volume{2, 13 * m}, 10*m, 4*m, 6*m, 2*m)
+	if len(lines) != 2 || !strings.Contains(lines[0], "≈ 20 MiB") || !strings.Contains(lines[1], "INSUF. para 14 MiB") {
+		t.Fatal(lines)
+	}
+}

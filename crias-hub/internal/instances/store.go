@@ -391,6 +391,9 @@ func (s *Store) copySnapshot(ctx context.Context, op, id, src, token string, add
 	if e = directory(dest); e != nil {
 		return "", e
 	}
+	if e = checkCopySpace(ctx, src, dest); e != nil {
+		return "", e
+	}
 	tmp, e := os.MkdirTemp(dest, ".copy-")
 	if e != nil {
 		return "", e

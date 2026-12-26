@@ -1,5 +1,5 @@
 #!/bin/bash
-# Host side. Only send the three binaries and the guest probes.
+# Host side. Only send the binaries and the guest probes.
 set -euo pipefail
 key=${1:?}
 logs=${2:?}
@@ -11,6 +11,7 @@ trap 'rm -rf "$stage"' EXIT
 install -m 700 "$CRIAS_HUB_INSTALLER" "$stage/crias-hubctl"
 install -m 700 "$CRIAS_HUB_TUI" "$stage/crias-tui-next"
 install -m 700 "$CRIAS_HUB_SYSTEMD_TEST" "$stage/hub-systemd.test"
+(cd "$here/../../crias-hub" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -mod=readonly -c -trimpath -o "$stage/hub-instances.test" ./internal/instances)
 cp "$here"/hub-{install,guest}.sh "$stage/"
 cd "$stage"
 sha256sum crias-* hub-* > SHA256SUMS
@@ -21,6 +22,10 @@ guest 'cd /tmp && sha256sum --quiet -c SHA256SUMS && ./crias-hubctl arch-validat
     exit 1
 }
 jq -e --arg rev "${GITHUB_SHA:?}" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$logs/arch-report.json"
+guest "cd /tmp && ./hub-instances.test -test.v -test.timeout=90s -test.run '^Test(PreviewUpdate|PreviewRenames|VolumePeaks|Recovery|ConfigRollbackRestoresBaseline|ConfigureIsolation|NativeConfigConflictBeforeJVM)$'" 2>&1 | tee "$logs/hub-instances.log"
+for probe in PreviewUpdate PreviewRenames VolumePeaks Recovery ConfigRollbackRestoresBaseline ConfigureIsolation NativeConfigConflictBeforeJVM; do
+    grep -Fq -- "--- PASS: Test$probe (" "$logs/hub-instances.log"
+done
 guest "sudo -n bash /tmp/hub-guest.sh prepare $sha" 2>&1 | tee "$logs/hub-install.log"
 boot=$(guest 'cat /proc/sys/kernel/random/boot_id')
 test -n "$boot"
