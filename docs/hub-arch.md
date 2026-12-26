@@ -171,6 +171,8 @@ Para atualizar, confira o campo current em `versions` e defina ATUAL com esse va
 hub update-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula -confirm "$ATUAL" alpha
 ```
 
+Na revisão de uma atualização na TUI, pressione `d` para comparar versões, Java recomendado, configurações e JARs. Use as setas ou PgUp/PgDown para navegar e Esc para voltar. A comparação usa caminho e SHA-512 dos JARs. Uma troca de nome aparece como remoção e adição. Para configurações externas cujo conteúdo depende de download, a confirmação de conflitos ocorre durante o preparo. Os tamanhos indicam os arquivos atuais do backup e o conteúdo descompactado do pacote. Reserve espaço adicional para a distribuição, bibliotecas, geração nova e cópias temporárias.
+
 O Hub prepara o pacote, cria um backup e copia o mundo, server.properties, operadores, lista de acesso e banimentos para teste. A nova geração recebe os mods e scripts do pacote novo. JARs antigos e mods avulsos ficam no backup.
 
 Para `config/` e `defaultconfigs/`, a atualização nativa compara cada arquivo local com o original da instalação e com a versão nova antes de iniciar a JVM de teste.

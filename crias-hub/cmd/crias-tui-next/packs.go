@@ -17,6 +17,7 @@ import (
 )
 
 type packScreen struct {
+	offset               int
 	plan                 packPlan
 	step, input, current string
 	spec                 instances.Server
@@ -30,6 +31,30 @@ type reviewed struct {
 
 func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := v.String()
+	if m.pack.step == "details" {
+		w := &m.pack
+		page := max(1, m.height-4)
+		last := max(0, len(w.plan.details)-page)
+		switch k {
+		case "d", "esc":
+			w.step = "review"
+		case "down", "j":
+			w.offset = min(last, w.offset+1)
+		case "up", "k":
+			w.offset = max(0, w.offset-1)
+		case "pgdown":
+			w.offset = min(last, w.offset+page)
+		case "pgup":
+			w.offset = max(0, w.offset-page)
+		case "home":
+			w.offset = 0
+		case "end":
+			w.offset = last
+		case "ctrl+c":
+			m.pack = packScreen{}
+		}
+		return m, nil
+	}
 	if k == "esc" || k == "ctrl+c" {
 		m.pack = packScreen{}
 		m.msg = ""
@@ -43,6 +68,11 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "versions":
 		return m, nil
 	case "review":
+		if k == "d" && len(w.plan.details) > 0 {
+			w.step = "details"
+			w.offset = 0
+			return m, nil
+		}
 		if k == "j" && w.current == "" && w.review.Java.Suggested != nil {
 			if w.review.Spec.JavaMajor == 0 {
 				w.review.SelectSuggested()
@@ -105,6 +135,11 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 func (m liveModel) packLines() []string {
 	w := m.pack
+	if w.step == "details" {
+		n := len(w.plan.details)
+		end := min(n, w.offset+max(1, m.height-4))
+		return append([]string{fmt.Sprintf("MUDANÇAS %d–%d/%d | ↑↓ PgUp PgDown | Esc volta", w.offset+1, end, n)}, w.plan.details[w.offset:end]...)
+	}
 	if m.busy {
 		return []string{"MRPack | " + w.spec.ID, "Verificando pacote e distribuição. Aguarde..."}
 	}
@@ -152,7 +187,7 @@ func (m liveModel) packLines() []string {
 		}
 		notice := "Use pacotes confiáveis. Atualizar testa a cópia do mundo."
 		if w.current != "" {
-			notice = "Mods do novo pacote. Conflitos de configuração pausam a troca."
+			notice = "d detalhes | conflitos de configuração impedem a troca"
 		}
 		return append(lines, notice, fmt.Sprintf("e alterna EULA Minecraft | %s", map[bool]string{true: "aceita", false: "pendente"}[p.Accept]), "Enter confirma | Esc cancela", m.msg)
 	}
@@ -187,6 +222,12 @@ func (m liveModel) reviewPack(prepared *instances.Proposal) tea.Cmd {
 			p.SelectSuggested()
 		}
 		plan, err := previewPack(m.state.java.Ctx, p)
+		if err == nil && p.Current != "" {
+			plan.details, err = m.state.java.Store.PreviewUpdate(m.state.java.Ctx, p, plan.report.Checksums, plan.report.Bytes)
+			if err == nil {
+				plan.details = append([]string{"Novo " + plan.loader}, plan.details...)
+			}
+		}
 		return reviewed{p: p, plan: plan, err: err}
 	}
 }

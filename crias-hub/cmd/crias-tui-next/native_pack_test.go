@@ -132,6 +132,15 @@ func TestLiveNativePack(t *testing.T) {
 		t.Fatal("cancelled review published")
 	}
 	old := s.Entries["alpha"].Current
+	if err = os.MkdirAll(dir+"/mods", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(dir+"/mods/old.jar", []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(dir+"/config/example.txt", []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	key('u', "")
 	key('/', file)
 	key(tea.KeyEnter, "")
@@ -139,6 +148,20 @@ func TestLiveNativePack(t *testing.T) {
 		t.Fatal(m.msg)
 	}
 	key('e', "")
+	key('d', "")
+	for _, label := range []string{"Removido mods/old.jar", "Preservar config/example.txt", "Backup", "Java recomendado", "Novo fabric"} {
+		if !strings.Contains(m.View().Content, label) {
+			t.Fatal(label, m.View().Content)
+		}
+	}
+	key(tea.KeyEnter, "")
+	if m.busy || m.pack.step != "details" {
+		t.Fatal("unexpected confirmation")
+	}
+	key(tea.KeyEsc, "")
+	if !m.pack.review.Accept {
+		t.Fatal("lost review")
+	}
 	changed = true
 	key(tea.KeyEnter, "")
 	if s.Entries["alpha"].Current != old || !strings.Contains(m.msg, "SHA-256 divergente") {

@@ -57,6 +57,8 @@ func nativePack(ctx context.Context, s *instances.Store, op string, args []strin
 }
 
 type packPlan struct {
+	details                 []string
+	report                  *provision.PackReport
 	base, installer, loader string
 	downloads, skipped      int
 	optional, quiet         bool
@@ -82,7 +84,7 @@ func previewPack(ctx context.Context, p *instances.Proposal) (packPlan, error) {
 	if loader == "" {
 		loader = "Vanilla"
 	}
-	return packPlan{base: r.SHA256, installer: p.InstallerVersion, loader: loader, downloads: r.Pack.Downloads, skipped: r.Pack.OptionalSkipped, quiet: true}, nil
+	return packPlan{report: r.Pack, base: r.SHA256, installer: p.InstallerVersion, loader: loader, downloads: r.Pack.Downloads, skipped: r.Pack.OptionalSkipped, quiet: true}, nil
 }
 
 func applyPack(ctx context.Context, s *instances.Store, p instances.Proposal, plan packPlan) (string, error) {

@@ -25,6 +25,7 @@ import (
 )
 
 type PackReport struct {
+	Checksums                                               map[string]string `json:"-"`
 	Selected, OverridePaths, SkippedClient, SkippedOptional []string
 	Minecraft, Loader, LoaderVersion                        string
 	Name, Version, SHA256                                   string
@@ -54,6 +55,33 @@ func InstallPack(ctx context.Context, s GameSpec, h instances.Hardware, file, ex
 	p, e := planPack(&s, raw, expected, optional)
 	if e != nil {
 		return InstallReport{}, e
+	}
+	if !apply {
+		p.report.Checksums = map[string]string{}
+		for _, f := range p.files {
+			p.report.Checksums[f.Path] = strings.ToLower(f.Hashes["sha512"])
+		}
+		for n, f := range p.overrides {
+			if !strings.HasPrefix(n, "mods/") && !strings.HasPrefix(n, "config/") && !strings.HasPrefix(n, "defaultconfigs/") {
+				continue
+			}
+			if err := ctx.Err(); err != nil {
+				return InstallReport{}, err
+			}
+			in, err := f.Open()
+			if err != nil {
+				return InstallReport{}, err
+			}
+			b, err := safefs.Bounded(in, int64(f.UncompressedSize64))
+			if err = errors.Join(err, in.Close()); err != nil {
+				return InstallReport{}, err
+			}
+			if strings.HasPrefix(n, "mods/") {
+				p.report.Checksums[n] = fmt.Sprintf("%x", sha512.Sum512(b))
+			} else {
+				p.report.Checksums[n] = fmt.Sprintf("[\"%x\", false]", sha256.Sum256(b))
+			}
+		}
 	}
 	return installDistribution(ctx, s, h, apply, p)
 }
