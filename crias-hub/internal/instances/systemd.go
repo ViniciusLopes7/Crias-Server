@@ -24,7 +24,7 @@ func ControlService(ctx context.Context, s Server, action, confirmation string) 
 	t := s.identity()
 	if action != "stop" {
 		var err error
-		t, err = s.launchTarget()
+		t, err = s.hostTarget()
 		if err != nil {
 			return systembus.UnitReport{}, err
 		}
@@ -51,15 +51,31 @@ func (s Server) launchTarget() (systembus.Target, error) {
 	if err != nil {
 		return t, err
 	}
-	t.Args = append([]string{java}, s.javaArgs()...)
+	c, err := s.unitLaunch()
+	if err != nil {
+		return t, err
+	}
+	t.Args = append([]string{java}, c.args...)
 	t.MemoryBytes = uint64(s.Limit) << 20
 	t.CPUQuotaUSec = uint64(s.CPU) * 10000
 	return t, nil
 }
 func CheckService(ctx context.Context, s Server) error {
-	target, err := s.launchTarget()
+	target, err := s.hostTarget()
 	if err != nil {
 		return err
 	}
 	return systembus.Check(ctx, target)
+}
+
+// Resolve Java on the service host only. Offline plans can target a different machine.
+func (s Server) hostTarget() (systembus.Target, error) {
+	t, err := s.launchTarget()
+	if err != nil {
+		return t, err
+	}
+	if s.UnitLoader != "" {
+		_, err = verifyJava(t.Args[0], s.UnitJavaMajor())
+	}
+	return t, err
 }

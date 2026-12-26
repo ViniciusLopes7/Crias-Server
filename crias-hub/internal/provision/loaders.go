@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -19,17 +18,15 @@ import (
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
 )
 
-var loaderNumber = regexp.MustCompile("^[0-9]{1,5}([.][0-9]{1,5}){1,3}(-beta)?$")
-
 func loaderURL(s GameSpec) (string, error) {
-	if s.Game != "minecraft" || s.Build != "" || s.File != "" || !loaderNumber.MatchString(s.LoaderVersion) {
+	if s.Game != "minecraft" || s.Build != "" || s.File != "" || !instances.ValidLoaderVersion(s.LoaderVersion) {
 		return "", errors.New("loader exige Minecraft oficial e -loader-version explícita")
 	}
 	if _, e := instances.RecommendedJava(s.Version); e != nil {
 		return "", e
 	}
 	if s.Loader == "fabric" || s.Loader == "quilt" {
-		if !loaderNumber.MatchString(s.InstallerVersion) {
+		if !instances.ValidLoaderVersion(s.InstallerVersion) {
 			return "", errors.New("informe -installer-version")
 		}
 	} else if s.InstallerVersion != "" {

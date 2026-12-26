@@ -17,10 +17,11 @@ type fleetReview struct {
 
 func (m liveModel) reviewProvision() (fleetReview, error) {
 	store := m.state.java.Store
-	if err := store.CheckUnitProfiles(); err != nil {
+	f, err := store.UnitFleet(m.fleet.Budget.Memory)
+	if err != nil {
 		return fleetReview{}, err
 	}
-	f := store.Fleet(m.fleet.Budget.Memory)
+
 	summary, err := provision.Review(store.ProvisionRoot(), f.Servers, f.Budget)
 	return fleetReview{summary, f.Servers, f.Budget, m.index}, err
 }
@@ -31,10 +32,11 @@ func (m liveModel) applyProvision() (string, error) {
 		return "", errors.New("pare as JVMs locais primeiro")
 	}
 	store := m.state.java.Store
-	if err := store.CheckUnitProfiles(); err != nil {
+	f, err := store.UnitFleet(m.fleet.Budget.Memory)
+	if err != nil {
 		return "", err
 	}
-	f := store.Fleet(m.fleet.Budget.Memory)
+
 	result, err := provision.Apply(store.ProvisionRoot(), f.Servers, f.Budget, &m.setup.summary)
 	if err != nil {
 		return "", err
@@ -68,6 +70,9 @@ func (m liveModel) provisionLines() []string {
 		lines = append(lines, fmt.Sprintf("%s %-24s %5d  %5d  %s", mark, s.ID, s.Game, s.Voice, status))
 	}
 	s := r.servers[r.offset]
+	if s.UnitLoader != "" {
+		lines = append(lines, "Loader "+s.UnitLoader)
+	}
 	lines = append(lines, fmt.Sprintf("%s | RCON %d | Query %d", s.User(), s.RCON, s.Query),
 		fmt.Sprintf("↑ ↓ revisar %d/%d", r.offset+1, len(r.servers)))
 	switch {

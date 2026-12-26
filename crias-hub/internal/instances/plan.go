@@ -16,6 +16,7 @@ const (
 )
 
 type Server struct {
+	UnitLoader               string `json:"unitLoader,omitempty"`
 	ID, Name, World          string
 	Game, RCON, Query, Voice int
 	Heap, Limit, CPU         int    // MiB, MiB and percentage of one core
@@ -50,6 +51,9 @@ func (f Fleet) Validate() error {
 			return errors.New("identidade inválida ou repetida")
 		}
 		seen[s.ID] = true
+		if _, err := s.unitLaunch(); err != nil {
+			return err
+		}
 		if _, err := s.JavaPath(); err != nil {
 			return err
 		}

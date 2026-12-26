@@ -117,19 +117,26 @@ func ForgeArgs(stage, mode, mc, version string, major int) ([]string, error) {
 	if e != nil {
 		return nil, e
 	}
-	expected := "libraries/net/neoforged/neoforge/" + version + "/unix_args.txt"
-	if mode == "forge" {
-		expected = "libraries/net/minecraftforge/forge/" + mc + "-" + version + "/unix_args.txt"
-	}
+	expected := forgeFile(mode, mc, version)
 	if len(args) < 2 || args[len(args)-2] != "@"+expected {
 		return nil, errors.New("unix_args.txt não corresponde ao loader solicitado")
 	}
-	dir := filepath.Dir(expected)
-	file := mode + "-" + filepath.Base(dir) + "-universal.jar"
-	if st, e := os.Lstat(filepath.Join(stage, dir, file)); e != nil || !st.Mode().IsRegular() || st.Size() == 0 {
-		return nil, errors.New("JAR universal do loader ausente")
+	if e = checkUniversal(stage, universalFile(mode, expected)); e != nil {
+		return nil, e
 	}
 	return args, nil
+}
+
+func universalFile(mode, file string) string {
+	dir := filepath.Dir(file)
+	return filepath.Join(dir, mode+"-"+filepath.Base(dir)+"-universal.jar")
+}
+
+func checkUniversal(stage, file string) error {
+	if st, e := os.Lstat(filepath.Join(stage, file)); e != nil || !st.Mode().IsRegular() || st.Size() == 0 {
+		return errors.New("JAR universal do loader ausente")
+	}
+	return nil
 }
 
 func (idx PackIndex) localLoader() string {
@@ -150,31 +157,6 @@ func (entry *Entry) launchIndex() (PackIndex, error) {
 		}
 	}
 	return idx, nil
-}
-
-// CheckUnitProfile protects the separate systemd flow, which still uses server.jar.
-func (s *Store) CheckUnitProfile(id string) error {
-	entry := s.Entries[id]
-	if entry == nil {
-		return errors.New("instância ausente")
-	}
-	idx, err := entry.launchIndex()
-	if err != nil {
-		return err
-	}
-	if mode := idx.localLoader(); mode != "" {
-		return fmt.Errorf("%s usa %s e exige inicialização local, sem unidade server.jar", id, mode)
-	}
-	return nil
-}
-
-func (s *Store) CheckUnitProfiles() error {
-	for id := range s.Entries {
-		if err := s.CheckUnitProfile(id); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (entry *Entry) localArgs(dir string) ([]string, error) {

@@ -12,9 +12,9 @@ type Lab struct {
 
 func Demo() *Lab {
 	return &Lab{Fleet: Fleet{Servers: []Server{
-		{"criasrealms", "CriasRealms", "mundo-crias", 25565, 25575, 25565, 24454, 4096, 5120, 200, 0, ""},
-		{"the-nest", "The Nest", "mundo-nest", 25566, 25576, 25566, 24455, 3072, 4096, 150, 0, ""},
-		{"vanilla", "Vanilla", "mundo-vanilla", 25565, 25577, 25565, 24456, 1536, 2048, 100, 0, ""},
+		{"", "criasrealms", "CriasRealms", "mundo-crias", 25565, 25575, 25565, 24454, 4096, 5120, 200, 0, ""},
+		{"", "the-nest", "The Nest", "mundo-nest", 25566, 25576, 25566, 24455, 3072, 4096, 150, 0, ""},
+		{"", "vanilla", "Vanilla", "mundo-vanilla", 25565, 25577, 25565, 24456, 1536, 2048, 100, 0, ""},
 	}, Running: map[string]bool{"criasrealms": true}, Budget: Budget{10240, 400, 8192}}}
 }
 func (l *Lab) Key(k string) bool {

@@ -58,7 +58,8 @@ func TestManagedForgeUnitIsolation(t *testing.T) {
 	s := fixtureStore(t)
 	s.Entries["alpha"].Pack = []byte(`{"native":true,"dependencies":{"forge":"47.4.28","minecraft":"1.20.1"}}`)
 	s.Entries["beta"].Pack = []byte(`{"dependencies":{"forge":"47.4.28"}}`)
-	if s.CheckUnitProfiles() == nil || s.CheckUnitProfile("alpha") == nil || s.CheckUnitProfile("beta") != nil {
+	f, err := s.UnitFleet(4096)
+	if err != nil || f.Servers[0].UnitLoader != "forge:1.20.1:47.4.28" || f.Servers[1].UnitLoader != "" {
 		t.Fatal("unit selection")
 	}
 }
@@ -127,7 +128,7 @@ func TestManagedQuiltLauncher(t *testing.T) {
 	}
 	s := fixtureStore(t)
 	s.Entries["alpha"].Pack = []byte(`{"native":true,"dependencies":{"quilt-loader":"0.27.1","minecraft":"1.21"}}`)
-	if s.CheckUnitProfile("alpha") == nil {
+	if v, err := s.UnitProfile("alpha"); err != nil || v.UnitLoader != "quilt-loader:1.21:0.27.1" {
 		t.Fatal("vanilla unit allowed")
 	}
 }

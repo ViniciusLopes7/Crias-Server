@@ -133,7 +133,7 @@ func Doctor(root string, expected int) (Diagnostics, error) {
 		if err != nil {
 			return d, err
 		}
-		want := s.JavaMajor
+		want := s.UnitJavaMajor()
 		if want == 0 {
 			want = expected
 		}
@@ -157,8 +157,8 @@ func Doctor(root string, expected int) (Diagnostics, error) {
 		if err = fleetParent(root, filepath.Join(strings.TrimPrefix(s.Root(), "/"), "server.jar")); err != nil {
 			return d, err
 		}
-		if st, e := os.Lstat(filepath.Join(dir, "server.jar")); e != nil || !st.Mode().IsRegular() || st.Size() == 0 || instances.CheckJar(dir) != nil {
-			d.Warnings = append(d.Warnings, s.ID+": server.jar ausente ou inválido na área privada")
+		if e := s.CheckUnitFiles(dir); e != nil {
+			d.Warnings = append(d.Warnings, s.ID+": launcher ausente ou inválido na área privada: "+e.Error())
 		}
 	}
 	return d, nil

@@ -112,3 +112,50 @@ func TestSyncLifecycle(t *testing.T) {
 		t.Fatal("missing file not repaired")
 	}
 }
+
+func TestLoaderSync(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "provision")
+	a := instances.Demo().Fleet.Servers[0]
+	budget := instances.Budget{Memory: 16384, CPU: 800, FreeDisk: 8192}
+	if _, err := Apply(root, []instances.Server{a}, budget, nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "etc/systemd/system", a.Unit())
+	world := filepath.Join(root, a.Root(), "world", "level.dat")
+	if err := os.MkdirAll(filepath.Dir(world), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(world, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(token string) (Report, error) { return Sync(root, []instances.Server{a}, budget, token) }
+	a.UnitLoader = "forge:1.20.1:47.4.28"
+	preview, err := run("")
+	if err != nil || preview.Token == "" || len(preview.Changes) != 1 {
+		t.Fatal(preview, err)
+	}
+	a.UnitLoader = "quilt-loader:1.21:0.27.1"
+	if _, err = run(preview.Token); err == nil {
+		t.Fatal("stale confirmation")
+	}
+	for _, v := range []string{"forge:1.20.1:47.4.28", "quilt-loader:1.21:0.27.1", ""} {
+		a.UnitLoader = v
+		r, err := run("")
+		if err != nil || len(r.Update) != 1 || r.Token == "" {
+			t.Fatal(r, err)
+		}
+		if _, err = run(r.Token); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil || string(b) != a.UnitText() {
+			t.Fatal(err, string(b))
+		}
+		if r, err = run(""); err != nil || r.Changed() {
+			t.Fatal(r, err)
+		}
+		if b, err = os.ReadFile(world); err != nil || string(b) != "keep" {
+			t.Fatal("world changed")
+		}
+	}
+}

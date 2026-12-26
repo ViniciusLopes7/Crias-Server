@@ -52,10 +52,11 @@ func (m liveModel) reviewSync(doctor bool) (syncReview, error) {
 		}
 		return v, nil
 	}
-	if err := store.CheckUnitProfiles(); err != nil {
+	f, err := store.UnitFleet(m.fleet.Budget.Memory)
+	if err != nil {
 		return syncReview{}, err
 	}
-	f := store.Fleet(m.fleet.Budget.Memory)
+
 	r, err := provision.Sync(store.ProvisionRoot(), f.Servers, f.Budget, "")
 	if os.IsNotExist(err) {
 		return syncReview{}, errors.New("Primeiro provisione as instâncias com n.")
@@ -89,11 +90,12 @@ func (m liveModel) syncProfiles() (string, error) {
 		return "", errors.New("revise com os servidores parados")
 	}
 	store := m.state.java.Store
-	if err := store.CheckUnitProfiles(); err != nil {
+	f, err := store.UnitFleet(m.fleet.Budget.Memory)
+	if err != nil {
 		return "", err
 	}
-	f := store.Fleet(m.fleet.Budget.Memory)
-	_, err := provision.Sync(store.ProvisionRoot(), f.Servers, f.Budget, m.reconcile.token)
+
+	_, err = provision.Sync(store.ProvisionRoot(), f.Servers, f.Budget, m.reconcile.token)
 	return "Perfis e arquivos sincronizados em provision/", err
 }
 

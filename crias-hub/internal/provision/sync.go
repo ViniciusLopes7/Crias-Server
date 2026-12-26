@@ -121,7 +121,7 @@ func Sync(root string, servers []instances.Server, budget instances.Budget, conf
 				name     string
 				from, to any
 			}{
-				{"Java", s.JavaLabel(), target.JavaLabel()}, {"Nome", s.Name, target.Name}, {"Jogo", s.Game, target.Game}, {"RCON", s.RCON, target.RCON}, {"Query", s.Query, target.Query}, {"Voz", s.Voice, target.Voice}, {"Heap MiB", s.Heap, target.Heap}, {"RAM MiB", s.Limit, target.Limit}, {"CPU %", s.CPU, target.CPU},
+				{"Loader", s.UnitLoader, target.UnitLoader}, {"Java", s.JavaLabel(), target.JavaLabel()}, {"Nome", s.Name, target.Name}, {"Jogo", s.Game, target.Game}, {"RCON", s.RCON, target.RCON}, {"Query", s.Query, target.Query}, {"Voz", s.Voice, target.Voice}, {"Heap MiB", s.Heap, target.Heap}, {"RAM MiB", s.Limit, target.Limit}, {"CPU %", s.CPU, target.CPU},
 			} {
 				if field.from != field.to {
 					r.Changes = append(r.Changes, fmt.Sprintf("%s %s %v -> %v", s.ID, field.name, field.from, field.to))

@@ -460,10 +460,18 @@ func (s Server) UnitText() string {
 	if err != nil {
 		return ""
 	}
+	c, err := s.unitLaunch()
+	if err != nil {
+		return ""
+	}
+	var conditions []string
+	for _, name := range c.required {
+		conditions = append(conditions, "ConditionPathExists="+s.Root()+"/"+name)
+	}
 	return fmt.Sprintf(`[Unit]
 Description=Minecraft %[1]s
 After=network.target
-ConditionPathExists=%[2]s/server.jar
+%[7]s
 
 [Service]
 Type=simple
@@ -490,5 +498,5 @@ RestrictSUIDSGID=yes
 
 [Install]
 WantedBy=multi-user.target
-`, s.ID, s.Root(), s.User(), s.Limit, s.CPU, java+" "+strings.Join(s.javaArgs(), " "))
+`, s.ID, s.Root(), s.User(), s.Limit, s.CPU, java+" "+strings.Join(c.args, " "), strings.Join(conditions, "\n"))
 }

@@ -24,7 +24,7 @@ func fixtureStore(t *testing.T) *Store {
 				t.Fatal(e)
 			}
 		}
-		v := Server{id, id, "world", 25565, 25575, 25565, 24454, 1024, 2048, 150, 0, ""}
+		v := Server{"", id, id, "world", 25565, 25575, 25565, 24454, 1024, 2048, 150, 0, ""}
 		if _, e = s.Snapshot("import", id, src, "", &Entry{Server: v}); e != nil {
 			t.Fatal(e)
 		}

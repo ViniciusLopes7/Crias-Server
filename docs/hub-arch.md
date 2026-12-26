@@ -180,4 +180,17 @@ Para Minecraft 1.20.1 com Forge 47.4.28, instale o OpenJDK 17 e confirme que o p
 
 Para Quilt, use a mesma versão do instalador nas duas etapas, por exemplo `-installer-version 0.9.2` para o pacote de teste Minecraft 1.21 com Quilt Loader 0.27.1. O gerenciador confere a biblioteca da versão declarada no índice, o servidor e o launcher. A JVM inicia `quilt-server-launch.jar`. Se o launcher estiver ausente ou corrompido, a inicialização é interrompida para evitar abrir o mundo em Vanilla.
 
-Os perfis Quilt, Forge e NeoForge criados pelo fluxo nativo usam a JVM local. O gerenciador bloqueia a geração da unidade individual, o início e o reinício pelo systemd nesses perfis. A geração e a sincronização em lote pela interface também ficam bloqueadas enquanto houver um desses perfis no cadastro, pois as unidades atuais pressupõem server.jar. A consulta e a parada continuam disponíveis. Perfis antigos criados por mrpack-install mantêm o launcher original.
+#### Unidades systemd por instância
+
+Use `hub unit alpha` para revisar a unidade da geração selecionada. O painel também prepara lotes mistos em `provision/`. O catálogo de provisionamento registra o carregador em `unitLoader`, por exemplo `forge:1.20.1:47.4.28`. Os perfis antigos sem identificação nativa continuam usando o launcher original `server.jar`.
+
+| Perfil | Inicialização pelo systemd |
+| --- | --- |
+| Vanilla e Fabric | `-jar server.jar nogui` |
+| Quilt | `-jar quilt-server-launch.jar nogui` |
+| Forge | `@libraries/net/minecraftforge/forge/<minecraft>-<forge>/unix_args.txt nogui` |
+| NeoForge | `@libraries/net/neoforged/neoforge/<neoforge>/unix_args.txt nogui` |
+
+A unidade usa a memória do perfil e ignora o arquivo opcional `user_jvm_args.txt`. Confira opções adicionais antes de migrar uma JVM local. O diagnóstico verifica os arquivos na área privada. As condições da unidade exigem os arquivos no diretório de serviço. O Hub verifica a versão do Java dos perfis com loader no host. O controle por D-Bus compara o comando esperado com o registrado no host antes de iniciar ou reiniciar.
+
+Após atualizar ou reverter, revise a sincronização das unidades e confira a versão dos arquivos do jogo no host. Provisionar gera arquivos em uma área privada. Não instala serviços nem transfere mundos, mods ou bibliotecas para `/srv/crias/minecraft/<id>`. A validação do serviço em execução requer um host com systemd.

@@ -21,3 +21,35 @@ func TestServiceProfile(t *testing.T) {
 		t.Fatal("invalid memory")
 	}
 }
+
+func TestUnitLaunchMatchesDBus(t *testing.T) {
+	s := Demo().Fleet.Servers[0]
+	for mode, want := range map[string]string{
+		"":                           "-jar server.jar",
+		"fabric-loader:1.21:0.16.14": "-jar server.jar",
+		"quilt-loader:1.21:0.27.1":   "-jar quilt-server-launch.jar",
+		"forge:1.20.1:47.4.28":       "@libraries/net/minecraftforge/forge/1.20.1-47.4.28/unix_args.txt",
+		"neoforge:1.21.1:21.1.172":   "@libraries/net/neoforged/neoforge/21.1.172/unix_args.txt",
+	} {
+		s.UnitLoader = mode
+		target, err := s.launchTarget()
+		unit := s.UnitText()
+		if err != nil || !strings.Contains(unit, "ExecStart="+strings.Join(target.Args, " ")+"\n") || !strings.Contains(unit, want+" nogui\n") {
+			t.Fatal(mode, err, unit)
+		}
+		if strings.HasPrefix(want, "@") && (strings.Contains(unit, "server.jar") || !strings.Contains(unit, "ConditionPathExists="+s.Root()+"/"+want[1:])) {
+			t.Fatal(unit)
+		}
+	}
+	for _, bad := range []string{"unknown:1.21:1.0", "forge:1.21:../1.2", "forge:1.20.1:47.4.28\nUser=root", "forge:1.21:1.2 %i", "quilt-loader::1.2", "forge:1.21:1.2:3"} {
+		s.UnitLoader = bad
+		if _, err := s.launchTarget(); err == nil || s.UnitText() != "" {
+			t.Fatal(bad)
+		}
+	}
+	s.JavaMajor = 21
+	s.UnitLoader = "forge:1.20.1:47.4.28"
+	if s.UnitText() != "" {
+		t.Fatal("wrong JVM")
+	}
+}

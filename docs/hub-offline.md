@@ -93,7 +93,7 @@ systemd-sysusers --dry-run --root="$HOME/crias-preview"
 
 O comando considera todas as instâncias simultâneas e verifica conflitos TCP e UDP entre os arquivos informados. Os orçamentos são declarados pelo operador. O limite de disco exige no mínimo 1024 MiB livres e não estima o tamanho do modpack. Não há consulta de portas ocupadas por outros processos.
 
-A prévia inclui a unidade systemd, a conta sysusers, as regras tmpfiles e as configurações de jogo e voz por instância. Os backups ficam reservados a root. Jogo e voz usam loopback. RCON e Query ficam desligados. O arquivo de voz só se aplica ao mod compatível. O modelo usa o Java do perfil e server.jar, sem instalar mods, aceitar EULA ou configurar o carregador.
+A prévia inclui a unidade systemd, a conta sysusers, as regras tmpfiles e as configurações de jogo e voz por instância. Os backups ficam reservados a root. Jogo e voz usam loopback. RCON e Query ficam desligados. O arquivo de voz só se aplica ao mod compatível. O modelo usa o Java do perfil e o [launcher da instância](hub-arch.md#unidades-systemd-por-instância). Sem metadados de loader usa server.jar. Não instala mods nem aceita a EULA.
 
 A saída é uma árvore privada para revisão. Nenhuma conta é criada e nenhuma unidade é ativada. Não copie a árvore inteira sobre o sistema. A instalação definitiva ainda exige definir proprietários dos arquivos de jogo e validar o servidor real. Use outro destino para uma nova prévia.
 
@@ -181,7 +181,7 @@ No painel live, pare as JVMs locais e pressione **w**. Navegue com ↑ e ↓ e v
 ./crias-hubctl provision-doctor -output "$area" -version 1.20.1
 ```
 
-O comando imprime JSON. Errors indica pendências e produz saída diferente de zero. Warnings identifica avisos. Runtimes mostra o caminho, a versão esperada e a detectada por instância. JavaMajor no resumo vale zero se as versões detectadas diferirem. A opção -version define a referência para perfis sem Java fixado. Um perfil explícito tem prioridade. A comparação lê o arquivo release do Java sem executar o binário. O diagnóstico verifica se server.jar abre como ZIP na pasta privada. Sua ausência é esperada em uma prévia sem jogo.
+O comando imprime JSON. Errors indica pendências e produz saída diferente de zero. Warnings identifica avisos. Runtimes mostra o caminho, a versão esperada e a detectada por instância. JavaMajor no resumo vale zero se as versões detectadas diferirem. A opção -version define a referência para perfis sem Java fixado. Um perfil explícito tem prioridade. A comparação lê o arquivo release do Java sem executar o binário. O diagnóstico verifica os arquivos do launcher na pasta privada. Sua ausência é esperada em uma prévia sem jogo.
 
 A consulta tenta abrir e fechar as portas de jogo TCP e voz UDP em 127.0.0.1. A porta TCP ocupada gera erro. A voz é opcional e gera aviso. RCON e Query constam como desativados no modelo gerado. A consulta não reserva portas, não testa conectividade externa e não inicia serviços. Os números vêm do cadastro, inclusive quando existem edições manuais divergentes.
 
