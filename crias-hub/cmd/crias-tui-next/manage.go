@@ -19,7 +19,7 @@ import (
 
 func manage(args []string) error {
 	if os.Geteuid() == 0 || len(args) < 2 {
-		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|install-native|update-native|versions|diagnose|storage|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|logs|services|service|host|session|live")
+		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|install-native|update-native|versions|diagnose|storage|clean-temp|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|logs|services|service|host|session|live")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	defer cancel()
@@ -148,6 +148,16 @@ func manage(args []string) error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(spec)
+	case op == "clean-temp" && (len(a) == 1 || len(a) == 3 && a[1] == "--confirm" && a[2] != ""):
+		confirm := ""
+		if len(a) == 3 {
+			confirm = a[2]
+		}
+		plan, err := s.Residuals(ctx, a[0], confirm)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(plan)
 	case op == "prune" && (len(a) == 3 || len(a) == 5 && a[3] == "--confirm" && a[4] != ""):
 		b, err := strconv.Atoi(a[1])
 		if err != nil {

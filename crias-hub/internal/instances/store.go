@@ -233,6 +233,10 @@ func copyOne(p, dest string, info fs.FileInfo) (string, error) {
 	return copyFile(context.Background(), p, dest, info)
 }
 func copyFile(ctx context.Context, p, dest string, info fs.FileInfo) (string, error) {
+	return copyBuffered(ctx, p, dest, info, nil)
+}
+
+func copyBuffered(ctx context.Context, p, dest string, info fs.FileInfo, buf []byte) (string, error) {
 	if !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Nlink != 1 {
 		return "", errors.New("arquivo especial ou link recusado")
 	}
@@ -247,14 +251,14 @@ func copyFile(ctx context.Context, p, dest string, info fs.FileInfo) (string, er
 	}
 	h := sha256.New()
 	if dest == "" {
-		_, e = io.Copy(h, interruptible{ctx, in})
+		_, e = io.CopyBuffer(h, interruptible{ctx, in}, buf)
 	} else {
 		out, e := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 		if e != nil {
 			return "", e
 		}
 
-		_, e = io.Copy(io.MultiWriter(out, h), interruptible{ctx, in})
+		_, e = io.CopyBuffer(io.MultiWriter(out, h), interruptible{ctx, in}, buf)
 		if e == nil {
 			e = out.Sync()
 		}
@@ -281,6 +285,7 @@ func treeContext(ctx context.Context, src, tmp string) (string, error) {
 	m := map[string]string{}
 	var names []string
 	dirs := []string{tmp}
+	buf := make([]byte, 32<<10)
 	e := filepath.WalkDir(src, func(p string, d fs.DirEntry, e error) error {
 		if e != nil {
 			return e
@@ -315,7 +320,7 @@ func treeContext(ctx context.Context, src, tmp string) (string, error) {
 		if e != nil {
 			return e
 		}
-		m[rel], e = copyFile(ctx, p, dest, info)
+		m[rel], e = copyBuffered(ctx, p, dest, info, buf)
 		return e
 	})
 	if e != nil {

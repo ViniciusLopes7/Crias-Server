@@ -383,6 +383,10 @@ jobs:
           export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
           go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -o "$RUNNER_TEMP/crias-hubctl" ./cmd/crias-hubctl
           go build -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/crias-tui-next" ./cmd/crias-tui-next
+          go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
+          go test -mod=readonly ./cmd/crias-tui-next ./internal/instances ./internal/provision
+          go test -mod=readonly -c -trimpath -o "$RUNNER_TEMP/hub-instances.test" ./internal/instances
+          echo "CRIAS_HUB_INSTANCES_TEST=$RUNNER_TEMP/hub-instances.test" >> "$GITHUB_ENV"
           echo "CRIAS_HUB_TUI=$RUNNER_TEMP/crias-tui-next" >> "$GITHUB_ENV"
           echo "CRIAS_HUB_INSTALLER=$RUNNER_TEMP/crias-hubctl" >> "$GITHUB_ENV"
       - name: Boot and test Arch VM
@@ -392,6 +396,7 @@ jobs:
       - name: Verify optional installer evidence
         if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install
         run: |
+          grep -Fx 'PASS' "$RUNNER_TEMP/crias-qemu-artifacts/hub-instances.log"
           grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: timer and restored world after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"

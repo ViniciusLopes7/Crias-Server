@@ -187,6 +187,12 @@ Antes de publicar a nova geração, o Hub relê a geração ativa e o backup de 
 A reversão restaura os arquivos e o registro dos padrões da geração anterior. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha --confirm "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
 
 
+#### Limpeza após interrupções
+
+Com a instância parada e a sessão interativa fechada, use `hub clean-temp alpha` para listar pastas temporárias. Confira `Paths` e só então execute `hub clean-temp alpha --confirm "$CODIGO"` com o valor de `Confirmation`. A segunda chamada recalcula a lista e os hashes. Mudanças exigem uma nova prévia. Se houver interrupção durante a remoção, repita a consulta.
+
+A limpeza se limita a diretórios privados `.copy-<número>` de `data` e `backups` da instância cadastrada. Reserve esse padrão de nome ao Hub. Gerações completas sem referência podem conter mundos recuperáveis e permanecem no disco. O comando não varre o diretório temporário global nem remove diretórios de JVMs de teste.
+
 #### Quilt, Forge e NeoForge locais
 
 Para Minecraft 1.20.1 com Forge 47.4.28, instale o OpenJDK 17 e confirme que o perfil seleciona essa versão. Com Java automático, confira também o Java no PATH. O instalador exige um JDK reconhecido no layout do sistema. Para Minecraft 1.21.1, use Java 21. Execute `hub diagnose alpha` antes da primeira sessão local.

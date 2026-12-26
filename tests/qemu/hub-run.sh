@@ -11,7 +11,7 @@ trap 'rm -rf "$stage"' EXIT
 install -m 700 "$CRIAS_HUB_INSTALLER" "$stage/crias-hubctl"
 install -m 700 "$CRIAS_HUB_TUI" "$stage/crias-tui-next"
 install -m 700 "$CRIAS_HUB_SYSTEMD_TEST" "$stage/hub-systemd.test"
-(cd "$here/../../crias-hub" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -mod=readonly -c -trimpath -o "$stage/hub-instances.test" ./internal/instances)
+install -m 700 "${CRIAS_HUB_INSTANCES_TEST:?}" "$stage/hub-instances.test"
 cp "$here"/hub-{install,guest}.sh "$stage/"
 cd "$stage"
 sha256sum crias-* hub-* > SHA256SUMS
@@ -22,8 +22,10 @@ guest 'cd /tmp && sha256sum --quiet -c SHA256SUMS && ./crias-hubctl arch-validat
     exit 1
 }
 jq -e --arg rev "${GITHUB_SHA:?}" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$logs/arch-report.json"
-guest "cd /tmp && ./hub-instances.test -test.v -test.timeout=90s -test.run '^Test(InterruptedUpdateReopen|UpdatePublicationGuard|PackReplacement|PreviewUpdate|PreviewRenames|VolumePeaks|Recovery|ConfigRollbackRestoresBaseline|ConfigureIsolation|NativeConfigConflictBeforeJVM)$'" 2>&1 | tee "$logs/hub-instances.log"
-for probe in InterruptedUpdateReopen UpdatePublicationGuard PackReplacement PreviewUpdate PreviewRenames VolumePeaks Recovery ConfigRollbackRestoresBaseline ConfigureIsolation NativeConfigConflictBeforeJVM; do
+probes=(InterruptedUpdateReopen UpdatePublicationGuard PackReplacement PreviewUpdate PreviewRenames VolumePeaks Recovery ConfigRollbackRestoresBaseline ConfigureIsolation NativeConfigConflictBeforeJVM ResidualCleanup)
+pattern=$(IFS='|'; echo "${probes[*]}")
+guest "cd /tmp && ./hub-instances.test -test.v -test.timeout=90s -test.run '^Test($pattern)$'" 2>&1 | tee "$logs/hub-instances.log"
+for probe in "${probes[@]}"; do
     grep -Fq -- "--- PASS: Test$probe (" "$logs/hub-instances.log"
 done
 guest "sudo -n bash /tmp/hub-guest.sh prepare $sha" 2>&1 | tee "$logs/hub-install.log"
