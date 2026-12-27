@@ -155,7 +155,11 @@ func withArchive(ctx context.Context, path, expected string, use func(string, st
 		return err
 	}
 	defer os.RemoveAll(dir)
-	if err = unpack(ctx, z, dir); err != nil {
+	return verifiedTree(ctx, z, dir, use)
+}
+
+func verifiedTree(ctx context.Context, z *zip.Reader, dir string, use func(string, string, Manifest) error) error {
+	if err := unpack(ctx, z, dir); err != nil {
 		return err
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))

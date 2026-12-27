@@ -1,0 +1,119 @@
+package instances
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Opt-in in the disposable Arch VM only. Never start a game or contact Mojang.
+func TestArchHostDeployment(t *testing.T) {
+	if os.Getenv("CRIAS_DEPLOY_GUEST") != "1" {
+		t.Skip("requires disposable Arch guest")
+	}
+	name, err := os.Hostname()
+	if err != nil || name != "crias-ci" || os.Getuid() == 0 {
+		t.Fatal("unexpected guest")
+	}
+	virt, err := exec.Command("systemd-detect-virt", "--vm").Output()
+	if err != nil || (strings.TrimSpace(string(virt)) != "kvm" && strings.TrimSpace(string(virt)) != "qemu") {
+		t.Fatal("expected QEMU")
+	}
+	const ctl = "/usr/local/bin/crias-hubctl"
+	const jdk = "/usr/lib/jvm/java-17-openjdk/bin/"
+	root := t.TempDir()
+	run := func(input []byte, args ...string) []byte {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), args[0], args[1:]...)
+		cmd.Dir = root
+		cmd.Stdin = bytes.NewReader(input)
+		cmd.Stderr = os.Stderr
+		out, e := cmd.Output()
+		if e != nil {
+			t.Fatalf("%v: %v %s", args, e, out)
+		}
+		return out
+	}
+	store, err := Open(filepath.Join(root, "catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	s, err := store.Profile("deploy-lab")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.JavaMajor = 17
+	s.Heap = 512
+	s.Limit = 1024
+	src := filepath.Join(root, "source")
+	vault := filepath.Join(root, "vault")
+	for _, d := range []string{src, vault} {
+		if err = os.Mkdir(d, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n, b := range map[string]string{
+		"Probe.java":               guestJava,
+		"source/eula.txt":          "eula=true\n",
+		"source/server.properties": "server-ip=127.0.0.1\nserver-port=25565\nenable-rcon=false\nenable-query=false\n",
+	} {
+		if err = os.WriteFile(filepath.Join(root, n), []byte(b), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(nil, jdk+"javac", "Probe.java")
+	run(nil, jdk+"jar", "--create", "--file", "source/server.jar", "--main-class", "Probe", "Probe.class")
+	if _, err = store.Snapshot("import", s.ID, src, "", &Entry{Server: s}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := store.Archive(t.Context(), s.ID, vault, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zipData, err := os.ReadFile(filepath.Join(vault, a.Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p struct{ Confirm string }
+	if json.Unmarshal(run(profile, ctl, "host-unit"), &p) != nil || len(p.Confirm) != 64 {
+		t.Fatal("invalid preview")
+	}
+	run(profile, "sudo", "-n", ctl, "host-unit", "-confirm", p.Confirm)
+	run(zipData, "sudo", "-n", ctl, "host-deploy", "-confirm", p.Confirm, "-sha256", a.SHA256)
+	if got := run(nil, "sudo", "-n", "stat", "-c", "%U:%G:%a", s.Root()+"/server.jar"); strings.TrimSpace(string(got)) != s.User()+":"+s.User()+":600" {
+		t.Fatalf("ownership: %s", got)
+	}
+	defer func() {
+		if e := exec.Command("sudo", "-n", "systemctl", "stop", s.Unit()).Run(); e != nil {
+			t.Error(e)
+		}
+	}()
+	run(profile, "sudo", "-n", ctl, "host-start", "-confirm", p.Confirm)
+	run(nil, "systemctl", "is-active", "--quiet", s.Unit())
+}
+
+const guestJava = `import java.net.*;
+import java.nio.charset.StandardCharsets;
+public class Probe {
+ public static void main(String[] args) throws Exception {
+  byte[] json="{\"version\":{\"name\":\"lab\",\"protocol\":767}}".getBytes(StandardCharsets.UTF_8);
+  try(ServerSocket listener=new ServerSocket(25565,10,InetAddress.getByName("127.0.0.1"))){
+   while(true)try(Socket s=listener.accept()){
+    s.setSoTimeout(3000);
+    if(s.getInputStream().readNBytes(22).length!=22)continue;
+    var out=s.getOutputStream();
+    out.write(new byte[]{(byte)(json.length+2),0,(byte)json.length});
+    out.write(json);
+   }
+  }
+ }
+}`

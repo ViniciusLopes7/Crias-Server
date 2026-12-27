@@ -78,12 +78,12 @@ func TestHostUnitApply(t *testing.T) {
 				}
 				return "", nil
 			}
-			err = installHostUnit(root, p, run)
+			err = applyUnit(root, p, run, false)
 			if mode == "ok" {
 				if err != nil || calls != 4 {
 					t.Fatal(err, calls)
 				}
-				if installHostUnit(root, p, run) == nil || calls != 4 {
+				if applyUnit(root, p, run, false) == nil || calls != 4 {
 					t.Fatal("overwrote host")
 				}
 			} else {

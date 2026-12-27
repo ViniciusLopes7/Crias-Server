@@ -35,6 +35,8 @@ Para uma sessão local de exemplo, reserve um diretório privado e defina o orç
 
 O [assistente de instâncias](docs/hub-arch.md#assistente-de-instâncias) da branch cria a pasta se necessário. Escolha um servidor limpo com as setas ou informe um MRPack local ou projeto como `modrinth:adrenaline`. Para abrir o painel sem entrar no assistente, substitua `setup` por `live`. Na RC2 original, use `live` e pressione `i` para instalar um pacote. Revise versão, loader, Java e hashes antes de aceitar a EULA. Em atualizações use `d` para comparar arquivos. Teste em uma cópia antes de usar um mundo existente.
 
+Para a primeira instalação no systemd do Arch, siga o [roteiro de provisionamento, cópia e partida supervisionada](docs/hub-arch.md#conta-e-serviço-no-arch). O serviço usa uma cópia independente do mundo.
+
 ## Operação
 
 - [Modpacks, servidores limpos, Terraria e serviços](docs/hub-arch.md)

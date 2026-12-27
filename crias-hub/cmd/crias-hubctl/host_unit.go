@@ -39,7 +39,11 @@ func readUnitPlan(in io.Reader) (unitPlan, error) {
 	if d.Decode(new(any)) != io.EOF {
 		return p, errors.New("perfil excedente")
 	}
-	s := p.Profile
+	return buildUnitPlan(p.Profile)
+}
+
+func buildUnitPlan(s instances.Server) (unitPlan, error) {
+	p := unitPlan{Profile: s}
 	generated, err := instances.ProvisionFiles([]instances.Server{s}, instances.Budget{Memory: s.Limit, CPU: s.CPU, FreeDisk: 1024})
 	if err != nil {
 		return p, err
@@ -63,6 +67,7 @@ func readUnitPlan(in io.Reader) (unitPlan, error) {
 
 func hostUnit(args []string) error {
 	f := flag.NewFlagSet("host-unit", flag.ContinueOnError)
+	resume := f.Bool("resume", false, "retomar provisionamento interrompido")
 	confirm := f.String("confirm", "", "código da prévia")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -73,6 +78,9 @@ func hostUnit(args []string) error {
 	p, err := readUnitPlan(os.Stdin)
 	if err != nil {
 		return err
+	}
+	if *resume && *confirm == "" {
+		return errors.New("retomada requer confirmação")
 	}
 	if *confirm == "" {
 		enc := json.NewEncoder(os.Stdout)
@@ -88,7 +96,12 @@ func hostUnit(args []string) error {
 	if _, err = os.Stat("/etc/arch-release"); err != nil {
 		return errors.New("requer Arch Linux")
 	}
-	if err = installHostUnit("/", p, runHost); err != nil {
+	lock, err := lockHost()
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err = applyUnit("/", p, runHost, *resume); err != nil {
 		return fmt.Errorf("confira arquivos e conta antes de repetir: %w", err)
 	}
 	fmt.Println(p.Profile.Unit(), "instalada sem ativação. Diretório do jogo", p.Profile.Root())
@@ -115,37 +128,95 @@ func trustedParents(root, path string) error {
 	}
 }
 
-func installHostUnit(root string, p unitPlan, run hostCommand) error {
+func applyUnit(root string, p unitPlan, run hostCommand, resume bool) error {
 	s := p.Profile
 	name := "crias-" + s.ID + ".conf"
 	files := []string{"/etc/sysusers.d/" + name, "/etc/tmpfiles.d/" + name, "/etc/systemd/system/" + s.Unit()}
+	marker := filepath.Join(root, "etc/systemd/system/.crias-"+s.ID+".pending")
+	if err := trustedParents(root, marker); err != nil {
+		return err
+	}
+	if resume {
+		if err := checkDefinition(root, marker, p.Confirm); err != nil {
+			return fmt.Errorf("retomada sem plano pendente idêntico: %w", err)
+		}
+	}
+	existing := map[string]bool{}
 	for _, path := range append(files, s.Root(), s.Backup()) {
 		target := filepath.Join(root, path)
 		if err := trustedParents(root, target); err != nil {
 			return err
 		}
-		if _, err := os.Lstat(target); !os.IsNotExist(err) {
-			return fmt.Errorf("destino ocupado ou inacessível: %s", path)
+		if _, err := os.Lstat(target); os.IsNotExist(err) {
+			continue
+		} else if err != nil {
+			return err
 		}
+		if !resume {
+			return fmt.Errorf("destino ocupado: %s", path)
+		}
+		if body, ok := p.Files[path]; ok {
+			if err := checkDefinition(root, target, body); err != nil {
+				return err
+			}
+		} else {
+			if !existing[files[1]] {
+				return errors.New("diretório anterior ao plano")
+			}
+			uid, gid := os.Getuid(), os.Getgid()
+			if path == s.Root() {
+				var err error
+				uid, gid, err = serviceIDs(s)
+				if err != nil {
+					return err
+				}
+			}
+			if err := ownedDir(target, uid, gid); err != nil {
+				return err
+			}
+			entries, err := os.ReadDir(target)
+			if err != nil || len(entries) != 0 {
+				return errors.New("retomada requer diretórios vazios")
+			}
+		}
+		existing[path] = true
 	}
-	if _, err := user.Lookup(s.User()); err == nil {
-		return errors.New("usuário existente")
-	} else if _, ok := err.(user.UnknownUserError); !ok {
-		return err
+	if existing[files[2]] && !existing[files[1]] || existing[files[1]] && !existing[files[0]] {
+		return errors.New("sequência administrativa inconsistente")
 	}
-	if _, err := user.LookupGroup(s.User()); err == nil {
-		return errors.New("grupo existente")
-	} else if _, ok := err.(user.UnknownGroupError); !ok {
-		return err
+	if !existing[files[0]] {
+		if _, err := user.Lookup(s.User()); err == nil {
+			return errors.New("usuário existente")
+		} else if _, ok := err.(user.UnknownUserError); !ok {
+			return err
+		}
+		if _, err := user.LookupGroup(s.User()); err == nil {
+			return errors.New("grupo existente")
+		} else if _, ok := err.(user.UnknownGroupError); !ok {
+			return err
+		}
+	} else if _, e := user.Lookup(s.User()); e == nil {
+		if _, _, e = serviceIDs(s); e != nil {
+			return e
+		}
+	} else if _, ok := e.(user.UnknownUserError); !ok {
+		return e
 	}
 	state, err := run(false, systemctl, "show", "-p", "LoadState", "--value", s.Unit())
-	if err != nil || strings.TrimSpace(state) != "not-found" {
+	if err != nil || strings.TrimSpace(state) != "not-found" && !(existing[files[2]] && strings.TrimSpace(state) == "loaded") {
 		return errors.New("unidade existente ou systemd indisponível")
+	}
+	if !resume {
+		if err = publishDefinition(marker, p.Confirm); err != nil {
+			return err
+		}
 	}
 	for i, path := range files {
 		target := filepath.Join(root, path)
-		if err = publishDefinition(target, p.Files[path]); err != nil {
-			return err
+		if !existing[path] {
+			if err = publishDefinition(target, p.Files[path]); err != nil {
+				return err
+			}
 		}
 		switch i {
 		case 0:
@@ -159,7 +230,10 @@ func installHostUnit(root string, p unitPlan, run hostCommand) error {
 			return fmt.Errorf("%s: %w", path, err)
 		}
 	}
-	return nil
+	if err = os.Remove(marker); err != nil {
+		return err
+	}
+	return safefs.SyncDir(filepath.Dir(marker))
 }
 
 func publishDefinition(target, body string) error {

@@ -45,6 +45,8 @@ done
 bash /tmp/hub-install.sh "${2:?}"
 install -m 700 "$0" /root/hub-guest.sh
 install -Dm755 /tmp/crias-hubctl "$ctl"
+runuser -u ci -- env CRIAS_DEPLOY_GUEST=1 /tmp/hub-instances.test -test.v -test.run '^TestArchHostDeployment$' -test.timeout=4m | tee /tmp/hub-deployment.log
+grep -Fq -- '--- PASS: TestArchHostDeployment (' /tmp/hub-deployment.log
 useradd -r -U -M terraria
 install -d -o terraria -g terraria -m 700 "$game" "$game/config" "$game/worlds"
 printf 'port=7777\n' > "$game/config/serverconfig.txt"

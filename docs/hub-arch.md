@@ -62,9 +62,44 @@ Revise o usuário, o Java, os limites, os caminhos e as três definições gerad
 sudo /usr/local/bin/crias-hubctl host-unit -confirm CODIGO < aventura.json
 ```
 
-O controlador gera as definições a partir do perfil, recusa destinos, contas e unidades existentes e usa sysusers e tmpfiles antes de instalar a unidade e recarregar o systemd. Uma falha pode deixar arquivos, conta ou diretórios. Confira o último passo informado e as definições da prévia antes de qualquer nova tentativa. A recuperação do formulário local não desfaz mudanças administrativas.
+O controlador gera as definições a partir do perfil. Ele recusa destinos, contas e unidades existentes, usa sysusers e tmpfiles, instala a unidade e recarrega o systemd. A instalação deixa o serviço parado e sem inicialização automática.
 
-O serviço permanece desabilitado e parado. A área em `/srv/crias/minecraft/aventura` começa vazia. A transferência dos dados do jogo para a conta dedicada é uma etapa separada. Confirme a propriedade dos arquivos, as portas e a versão do Java antes da partida. Não execute a cópia local e a do serviço na mesma porta. O catálogo local e a cópia do serviço não sincronizam mundos.
+Se houver uma interrupção após o registro do plano pendente, corrija a causa e repita `host-unit` com `-resume -confirm CODIGO` e o mesmo perfil. A retomada exige o marcador do administrador, o plano original, definições sem alterações e diretórios vazios. Se houver divergências, inspecione o host. Não apague mundos, contas ou definições para forçar a retomada.
+
+### Transferir a primeira cópia
+
+Com a instância local parada, execute como usuário comum. Escolha uma pasta privada fora do catálogo para o ZIP. O exemplo usa um cofre novo.
+
+```sh
+mkdir -m 700 "$HOME/crias-cofre"
+./bin/crias-tui-next --instances "$HOME/crias-lab" archive aventura "$HOME/crias-cofre"
+```
+
+Use o nome exato do campo `name` no lugar de ARQUIVO.zip e substitua HASH pelo campo `sha256`. CODIGO continua sendo o campo `Confirm` da prévia de `host-unit`. Use somente um ZIP de origem confiável, pois ele contém código que o serviço executará. Confira o manifesto antes de importar.
+
+```sh
+./bin/crias-tui-next --instances "$HOME/crias-cofre/ARQUIVO.zip" verify-zip HASH
+sudo /usr/local/bin/crias-hubctl host-deploy -sha256 HASH -confirm CODIGO < "$HOME/crias-cofre/ARQUIVO.zip"
+```
+
+O controlador lê o ZIP pela entrada padrão e confere seu hash, a integridade da árvore, o perfil, a EULA, os arquivos de partida e a configuração local com RCON e Query desligados. Reserve espaço no volume de destino para o ZIP, seu conteúdo extraído e 1 GiB de margem. A publicação troca o diretório vazio por uma cópia preparada com o proprietário do serviço. Um destino ocupado bloqueia o processo. A origem permanece intacta.
+
+Se houver falha antes da publicação, confira se a unidade está inativa e a pasta continua vazia antes de repetir. Se os dados já estiverem presentes, inspecione a cópia. A importação é para a primeira instalação. O catálogo e o serviço têm mundos independentes e não se sincronizam.
+
+### Primeira partida supervisionada
+
+Não execute a cópia local e a do serviço na mesma porta. Com o serviço inativo e a porta livre, use o mesmo perfil e código.
+
+```sh
+sudo /usr/local/bin/crias-hubctl host-start -confirm CODIGO < aventura.json
+```
+
+O Hub confere as definições e os parâmetros efetivos do systemd antes de solicitar a partida. Após o pedido, aguarda até cinco minutos pelo estado ativo e uma resposta ao protocolo de status do Minecraft em loopback. Mantenha `enable-status=true` para essa verificação. A resposta não comprova que um jogador consegue entrar. Em caso de demora, falha ou interrupção, o processo pode continuar ativo. Consulte o estado e os logs antes de repetir.
+
+```sh
+./bin/crias-tui-next --instances "$HOME/crias-lab" services
+./bin/crias-hubctl logs minecraft@aventura recent
+```
 
 ## Instalador unificado
 
@@ -120,7 +155,7 @@ gh workflow run ci.yml --ref feat/instances-lab -f validate_hub_install=true -f 
 
 O job usa KVM quando disponível e aceita emulação por software. Baixa a imagem Arch cloud e confere o SHA-256 fornecido pelo espelho. Compila o par nativo e o teste de métricas, confere os hashes transferidos e executa arch-validate como ci. Testa leitura de estados ativo e inativo, bloqueio da instalação com instância ativa, pacman, journal e divergência do perfil. Em seguida habilita o timer de um minuto, reinicia a VM, exige mudança de boot_id e compara o mundo sintético restaurado com o original. Verifica também se parar a unidade interrompe o timer.
 
-Baixe qemu-arch-logs e confira arch-report.json, hub-install.log, reboot.log e serial.log. Uma falha inicial pode impedir a criação dos logs seguintes. Os serviços usam processos substitutos. A suíte dedicada não inicializa jogos, não verifica modpacks, não executa o restante do CI e não substitui a validação da interface no terminal. Não execute os scripts internos da VM em um host instalado.
+Baixe qemu-arch-logs e confira arch-report.json, hub-install.log, reboot.log e serial.log. Uma falha inicial pode impedir a criação dos logs seguintes. O teste TestArchHostDeployment usa uma JVM de teste com resposta de status sintética para verificar a conta, a cópia, as permissões e a partida. Os serviços usam processos substitutos. A suíte dedicada não inicializa jogos, não verifica modpacks, não executa o restante do CI e não substitui a validação da interface no terminal. Não execute os scripts internos da VM em um host instalado.
 
 ## Inicializador Go do Terraria em laboratório
 
