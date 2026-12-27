@@ -103,7 +103,10 @@ func TestWizardCleanInstallRetryAndIsolation(t *testing.T) {
 				t.Fatal(err)
 			}
 			m = liveModel{width: 64, height: 17, state: &liveState{java: &instances.Java{Ctx: t.Context(), Store: store}}, fleet: store.Fleet(4096)}
-			key('i', "")
+			m.pack, err = setupScreen([]string{"-version", "1.20.1"})
+			if err != nil {
+				t.Fatal(err)
+			}
 			key('a', id)
 			key(tea.KeyEnter, "")
 			if m.pack.input != "1.21" || m.pack.source != 2 || m.pack.spec.Heap != 1280 || !strings.Contains(m.msg, "interrompida") {
@@ -146,5 +149,31 @@ func TestWizardCleanInstallRetryAndIsolation(t *testing.T) {
 	spec.Limit = 8192
 	if m.checkInstallProfile(spec) == nil {
 		t.Fatal("memory budget")
+	}
+}
+
+func TestSetupSeed(t *testing.T) {
+	store, e := instances.Open(filepath.Join(t.TempDir(), "catalog"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer store.Close()
+	for _, args := range [][]string{{"-version", "1.20.1"}, {"-mrpack", "/tmp/pacote local.mrpack"}} {
+		screen, e := setupScreen(args)
+		if e != nil {
+			t.Fatal(e)
+		}
+		screen.input = "lab"
+		m := liveModel{width: 64, height: 17, pack: screen, state: &liveState{java: &instances.Java{Store: store}}, fleet: store.Fleet(4096)}
+		next, cmd := m.packKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+		w := next.(liveModel).pack
+		if cmd != nil || w.input != args[1] || w.step != "file" || w.review != nil || (w.source == 1) != (args[0] == "-version") {
+			t.Fatal(w)
+		}
+	}
+	for _, args := range [][]string{{"-version", "x"}, {"-mrpack", "x.mrpack"}, {"-mrpack", "/tmp/\n.mrpack"}, {"--accept-eula", "1.21"}} {
+		if _, e := setupScreen(args); e == nil {
+			t.Fatal(args)
+		}
 	}
 }

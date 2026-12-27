@@ -43,6 +43,18 @@ sha256sum crias-install > crias-install.sha256
 
 O menu oferece nova instância Minecraft, painel e Terraria dedicado. No Terraria, informe a build oficial, confira o SHA-256 e confirme a instalação. Voltar à opção do Terraria abre o painel da instalação existente. As opções completas de dependências e origens ficam em `setup` do controlador.
 
+## Primeira instalação guiada
+
+Escolha **0** no menu ou abra diretamente com `./crias-install -guided`. Para voltar ao assistente sem reinstalar, use `./lab/native/bin/crias-hubctl welcome -root "$PWD/lab" -guided` no exemplo acima. Sem terminal interativo ou com `-no-open`, o instalador encerra após instalar o Hub.
+
+1. Escolha **1** para Minecraft ou **3** para Terraria. Em Minecraft, informe uma versão Vanilla ou o caminho de um arquivo `.mrpack` para prever o Java recomendado. Enter deixa a origem para o painel, inclusive para Modrinth e retomada. Nesse caso a etapa de pacotes não escolhe um JDK.
+2. Confira a reserva do sistema e o teto de partida. No Arch, digite `detalhes` para consultar a auditoria.
+3. Revise os grupos de limpeza disponíveis. Enter preserva os componentes.
+4. Confira os pacotes ausentes. Digitar `instalar` permite ao Hub pedir sudo para o pacman interativo. Se houver suporte, revise também CPU, disco e ZRAM. A configuração de ZRAM só vale no próximo boot. Os ajustes de CPU e disco são temporários.
+5. Digite `continuar` para abrir o fluxo do jogo. Em Minecraft, informe o ID. O rascunho desse ID tem prioridade sobre a sugestão inicial. Confira a origem, o Java e o perfil antes de aceitar a EULA. Em Terraria, uma instalação existente abre o painel.
+
+Fora do Arch, o assistente pula a administração do host. Para aplicar limpeza ou ajustes dentro do assistente, o administrador precisa ter instalado a mesma compilação de `crias-hubctl` em `/usr/local/bin/crias-hubctl`, com arquivo e diretórios pertencentes ao root e sem escrita de grupo ou outros. Em uma máquina limpa, essas ações ficam em prévia até essa preparação. O Hub nunca executa a cópia da pasta pessoal com sudo. Cada remoção pede `remover` e cada ajuste pede `aplicar`. O controlador recalcula o plano antes de alterar o host. Sair com `q` durante o assistente preserva ações já confirmadas.
+
 ## Java local na versão de desenvolvimento após a RC3
 
 O instalador prefere o OpenJDK compatível dos diretórios conhecidos. Na conta comum, também reconhece o Java do PATH quando o caminho é absoluto e o arquivo `release` do JDK confirma a versão recomendada. Confira `JavaPath` na prévia de `setup`. Um perfil com seleção automática depende do PATH da sessão a cada partida. O diagnóstico mostra a versão detectada. As unidades systemd continuam com caminhos fixos.

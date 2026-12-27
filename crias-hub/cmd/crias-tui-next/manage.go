@@ -115,7 +115,7 @@ func manage(args []string) error {
 		if err := f.Validate(); err != nil {
 			return err
 		}
-		return live(ctx, &instances.Java{Store: s, Ctx: ctx}, f, nil, true, false)
+		return live(ctx, &instances.Java{Store: s, Ctx: ctx}, f, nil, true, packScreen{})
 	case op == "services" && len(a) == 0:
 		reports, err := instances.Units(ctx, s.Fleet(0).Servers)
 		if err != nil {
@@ -239,7 +239,9 @@ func manage(args []string) error {
 			return err
 		}
 		val, e = s.Snapshot(op, v.ID, a[1], "", &instances.Entry{Server: v})
-	case (op == "session" || op == "live" || op == "setup") && len(a) == 1 || op == "live" && (len(a) == 3 || len(a) == 4 && a[3] == "--accept-eula"):
+	case op == "session" && len(a) == 1,
+		op == "setup" && (len(a) == 1 || len(a) == 3),
+		op == "live" && (len(a) == 1 || len(a) == 3 || len(a) == 4 && a[3] == "--accept-eula"):
 		h, err := instances.DetectHardware()
 		if err != nil {
 			return err
@@ -262,13 +264,19 @@ func manage(args []string) error {
 		j := &instances.Java{Store: s, Ctx: ctx}
 		if op != "session" {
 			var proposal *instances.Proposal
-			if len(a) > 1 {
+			var wizard packScreen
+			if op == "setup" {
+				wizard, err = setupScreen(a[1:])
+				if err != nil {
+					return err
+				}
+			} else if len(a) > 1 {
 				proposal, err = s.Propose(a[1], a[2], len(a) == 4)
 				if err != nil {
 					return err
 				}
 			}
-			return live(ctx, j, f, proposal, false, op == "setup")
+			return live(ctx, j, f, proposal, false, wizard)
 		}
 		return session(ctx, j, f)
 	default:

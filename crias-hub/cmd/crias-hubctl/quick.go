@@ -119,6 +119,7 @@ func quickInstall(args []string) error {
 	f := flag.NewFlagSet("crias-install", flag.ContinueOnError)
 	root := f.String("root", filepath.Join(home, ".local/share/crias-hub"), "pasta privada do Hub")
 	update := f.Bool("update", false, "atualizar instalação existente")
+	guided := f.Bool("guided", false, "abrir a primeira instalação guiada")
 	noOpen := f.Bool("no-open", false, "instalar sem abrir o painel")
 	if err = f.Parse(args); err != nil {
 		return err
@@ -153,7 +154,11 @@ func quickInstall(args []string) error {
 	if *noOpen || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return nil
 	}
-	return syscall.Exec(ctl, []string{ctl, "welcome", "-root", *root}, os.Environ())
+	argv := []string{ctl, "welcome", "-root", *root}
+	if *guided {
+		argv = append(argv, "-guided")
+	}
+	return syscall.Exec(ctl, argv, os.Environ())
 }
 
 func welcome(args []string) error {
@@ -162,6 +167,7 @@ func welcome(args []string) error {
 		return err
 	}
 	f := flag.NewFlagSet("welcome", flag.ContinueOnError)
+	guided := f.Bool("guided", false, "abrir a primeira instalação guiada")
 	root := f.String("root", filepath.Join(home, ".local/share/crias-hub"), "raiz do Hub")
 	if err = f.Parse(args); err != nil {
 		return err
@@ -185,14 +191,27 @@ func welcome(args []string) error {
 		}
 		return strings.TrimSpace(in.Text())
 	}
-	fmt.Println("1  Nova instância Minecraft ou modpack")
-	fmt.Println("2  Painel de instâncias Minecraft")
-	fmt.Println("3  Terraria dedicado")
-	fmt.Println("4  Recursos e otimização do host")
-	fmt.Println("5  Otimizar o servidor dedicado")
-	fmt.Println("6  Auditar serviços, timers e espaço do host")
-	fmt.Println("Enter  Sair")
-	choice := ask("Opção")
+	choice := "0"
+	var seed []string
+	if !*guided {
+		fmt.Println("0  Primeira instalação guiada")
+		fmt.Println("1  Nova instância Minecraft ou modpack")
+		fmt.Println("2  Painel de instâncias Minecraft")
+		fmt.Println("3  Terraria dedicado")
+		fmt.Println("4  Recursos e otimização do host")
+		fmt.Println("5  Otimizar o servidor dedicado")
+		fmt.Println("6  Auditar serviços, timers e espaço do host")
+		fmt.Println("Enter  Sair")
+		choice = ask("Opção")
+	}
+	if choice == "0" {
+		_, archErr := os.Stat("/etc/arch-release")
+		w := firstWizard{ask: ask, run: runHost, arch: archErr == nil, root: *root}
+		choice, seed, err = w.start(h)
+		if err != nil || in.Err() != nil {
+			return errors.Join(err, in.Err())
+		}
+	}
 	switch choice {
 	case "6":
 		return hostAudit(nil)
@@ -212,7 +231,7 @@ func welcome(args []string) error {
 		if choice == "1" {
 			mode = "setup"
 		}
-		return syscall.Exec(tui, []string{tui, "--instances", filepath.Join(*root, "instances"), mode, "auto"}, os.Environ())
+		return syscall.Exec(tui, append([]string{tui, "--instances", filepath.Join(*root, "instances"), mode, "auto"}, seed...), os.Environ())
 	case "3":
 		dir := filepath.Join(*root, "terraria")
 		if _, err = os.Lstat(dir); err == nil {

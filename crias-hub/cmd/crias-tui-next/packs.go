@@ -175,7 +175,10 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					spec.CPU = min(spec.CPU, m.fleet.Budget.CPU)
 				}
 				w.spec = spec
-				w.input = ""
+				w.input = w.packInput
+				if w.source != 0 {
+					w.input = w.baseInput
+				}
 				w.step = "file"
 				w.guided = true
 				m.restoreDraft()
@@ -350,4 +353,29 @@ func (m liveModel) fetchReview(remote string) (string, error) {
 	}
 	path := filepath.Join(m.state.downloads, "selection.mrpack")
 	return path, os.WriteFile(path, data, 0600)
+}
+
+func setupScreen(args []string) (packScreen, error) {
+	w := packScreen{step: "id"}
+	if len(args) == 0 {
+		return w, nil
+	}
+	if len(args) != 2 || args[1] == "" || len(args[1]) > 4096 || printable(args[1]) != args[1] {
+		return w, errors.New("origem inválida")
+	}
+	switch args[0] {
+	case "-version":
+		if _, err := instances.RecommendedJava(args[1]); err != nil {
+			return w, err
+		}
+		w.source, w.baseInput = 1, args[1]
+	case "-mrpack":
+		if !filepath.IsAbs(args[1]) || !strings.HasSuffix(args[1], ".mrpack") {
+			return w, errors.New("informe o caminho absoluto do .mrpack")
+		}
+		w.packInput = args[1]
+	default:
+		return w, errors.New("use -version ou -mrpack")
+	}
+	return w, nil
 }

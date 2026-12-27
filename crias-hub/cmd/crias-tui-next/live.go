@@ -696,7 +696,7 @@ func (m liveModel) View() tea.View {
 	v.AltScreen = true
 	return v
 }
-func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly, wizard bool) error {
+func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly bool, wizard packScreen) error {
 	dir, err := os.MkdirTemp("", "hub-modrinth-")
 	if err != nil {
 		return err
@@ -704,9 +704,7 @@ func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *i
 	defer os.RemoveAll(dir)
 	state := &liveState{java: j, downloads: dir}
 	model := liveModel{state: state, fleet: f, proposal: proposal, services: hostOnly, hostOnly: hostOnly, busy: hostOnly}
-	if wizard {
-		model.pack = packScreen{step: "id"}
-	}
+	model.pack = wizard
 	if hostOnly {
 		model.msg = "Consultando systemd..."
 	}
