@@ -77,7 +77,7 @@ func TestPressureAndQuota(t *testing.T) {
 	if e != nil || r.MemoryMiB != 2048 || r.AvailableMiB != 1280 || r.CPUPercent != 75 || r.GameBudgetMiB != 1536 {
 		t.Fatal(r, e)
 	}
-	if r.CheckStart(1281, 75) == nil || r.CheckStart(1024, 76) == nil || r.CheckStart(1280, 75) != nil {
+	if r.CheckStart(1025, 75) == nil || r.CheckStart(1024, 76) == nil || r.CheckStart(1024, 75) != nil {
 		t.Fatal("limits")
 	}
 	m["sys/fs/cgroup/slice/memory.current"].Data = []byte("0")
@@ -105,5 +105,14 @@ func TestSessionTuning(t *testing.T) {
 	}
 	if _, e = s.TuneSession("alpha", h, Exclusive, 4096, p.Confirm); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestStartHeadroom(t *testing.T) {
+	for _, tc := range []struct{ available, want int }{{128, 0}, {256, 0}, {1279, 1023}, {1280, 1024}, {4096, 3584}} {
+		r := ResourceReport{Hardware: Hardware{MemoryMiB: 4096, CPUPercent: 200}, AvailableMiB: tc.available, GameBudgetMiB: 3584}
+		if got := r.StartBudget(); got != tc.want || r.CheckStart(got+1, 100) == nil || got > 0 && r.CheckStart(got, 100) != nil {
+			t.Fatal(tc, got)
+		}
 	}
 }

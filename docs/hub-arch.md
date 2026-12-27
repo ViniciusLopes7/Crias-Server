@@ -53,7 +53,7 @@ Se o servidor de downloads de um mod responder HTTP 502, 503 ou 504, o instalado
 
 Na versão de desenvolvimento, execute `./bin/crias-hubctl host-tuning` como usuário comum. O relatório mostra a RAM disponível, o orçamento dos jogos, os limites visíveis de CPU e memória, a capacidade de swap ativa (incluindo ZRAM), swappiness, pressão do cache VFS, políticas de CPU e escalonadores de disco. Valores nulos ou mapas vazios indicam dados indisponíveis ou nenhum dispositivo visível. Swap não entra no orçamento de RAM.
 
-A instalação de `cpupower` e `zram-generator` não ativa uma política de CPU nem configura ZRAM. O Hub mantém os parâmetros globais do kernel e do disco. As novas unidades de Minecraft definem `LimitNOFILE=65536`, além de `MemoryMax` e `CPUQuota`. Compare a prévia com a unidade existente antes de iniciar um serviço antigo. O Hub pode recusar uma unidade divergente. A sessão local herda o limite do processo e aplica o heap da JVM, sem impor essas cotas de serviço.
+A instalação de `cpupower` e `zram-generator` não ativa uma política de CPU nem configura ZRAM. Por padrão, o Hub mantém os parâmetros globais do kernel e do disco. As novas unidades de Minecraft definem `LimitNOFILE=65536`, além de `MemoryMax` e `CPUQuota`. Compare a prévia com a unidade existente antes de iniciar um serviço antigo. O Hub pode recusar uma unidade divergente. A sessão local herda o limite do processo e aplica o heap da JVM, sem impor essas cotas de serviço.
 
 Na revisão de uma nova instalação guiada com pelo menos 100 arquivos para baixar, F5 sugere um perfil para pacotes grandes. A contagem é uma heurística. Confira a proposta antes de aceitar a EULA. O limite sugerido varia de 4096 a 6400 MiB, preserva pelo menos 1024 MiB fora do heap e respeita a RAM disponível e o orçamento da sessão. A CPU sugerida chega a 400%. No modo simultâneo, os demais perfis também entram no cálculo.
 
@@ -62,6 +62,33 @@ Na atualização, o Hub pode copiar JARs de `mods/` da geração atual após ver
 Com Simple Voice Chat reconhecido pelo nome do JAR do loader, a instalação e a atualização ajustam `port` em `config/voicechat/voicechat-server.properties`. Confira a porta UDP do perfil antes de migrar configurações personalizadas. O início pelo painel local ou por `host-start` verifica a configuração e a disponibilidade da porta. A verificação não abre o firewall.
 
 Durante o backup com a JVM ativa, o Hub espera as confirmações de salvamento e deixa de fora apenas os arquivos regulares `logs/latest.log` e `logs/debug.log` que continuam recebendo gravações. Se o mundo se chama `logs`, essa exclusão é desativada. Para incluir os logs ativos, pare a instância antes do backup.
+
+### Ajuste temporário do host após a RC3
+
+O Hub reserva o maior valor entre 512 MiB e 10% da RAM visível. Na partida, `StartBudgetMiB` também limita a nova instância à RAM disponível menos 256 MiB. Esses dois limites se combinam pelo menor valor. Para os serviços Minecraft, o Hub consulta o systemd antes de iniciar ou reiniciar e soma as cotas das outras unidades identificadas pela conta e pelo diretório do Hub. O reinício desconta a própria unidade do cálculo das cotas. A consulta é uma fotografia do momento. Evite iniciar serviços ao mesmo tempo em terminais diferentes.
+
+Comece com o diagnóstico. As outras linhas abaixo são prévias independentes. Use apenas a opção correspondente ao seu hardware.
+
+```sh
+./bin/crias-hubctl host-tuning
+./bin/crias-hubctl host-tuning -cpu schedutil
+./bin/crias-hubctl host-tuning -disk sda
+./bin/crias-hubctl host-tuning -zram
+```
+
+- CPU — selecione um governador disponível em todas as políticas. O Hub aceita `schedutil`, `ondemand`, `powersave` ou `performance`. Prefira medir temperatura, consumo e tempo por tick antes de manter uma mudança.
+- Disco — confirme o dispositivo físico que contém os mundos. O Hub propõe `bfq` para HDD, `mq-deadline` para SSD e `none` para NVMe, conforme as opções do kernel. Essas sugestões são experimentais. O ajuste afeta todo o disco escolhido. Partições, dispositivos marcados como removíveis e discos sem identificação suficiente ficam de fora.
+- ZRAM — em hosts com 1 a 8 GiB sem swap, `SuggestedZramMiB` sugere metade da RAM até 2048 MiB. O Hub não cria dispositivos nem desliga swap. A opção `-zram` eleva `vm.swappiness` para 100 somente se estiver abaixo disso e toda a swap ativa estiver em ZRAM.
+
+Para aplicar, revise `Before`, `After` e `Device`. Repita exatamente as opções da prévia com privilégios administrativos e o valor de `Confirm`. Use um binário confiável. Pode combinar opções na mesma prévia. Há um único ajuste ativo por vez.
+
+```sh
+sudo ./bin/crias-hubctl host-tuning -cpu schedutil -confirm TOKEN_DA_PREVIA
+sudo ./bin/crias-hubctl host-tuning -rollback
+sudo ./bin/crias-hubctl host-tuning -rollback -confirm TOKEN_DA_REVERSAO
+```
+
+Com `Rollback` verdadeiro, o objetivo é voltar a `Before`. O registro em `/run/crias-hub-tuning.json` permite retomar a reversão após interrupção. Em caso de erro durante a aplicação, o Hub tenta desfazer as mudanças. Se encontrar um dispositivo substituído ou valor externo, confira o estado antes de tentar novamente. O Hub não grava esses ajustes em arquivos de inicialização. Após reiniciar a máquina, valem as políticas configuradas no sistema.
 
 ## Assistente de instâncias
 

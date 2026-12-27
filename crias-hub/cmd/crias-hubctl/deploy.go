@@ -227,13 +227,6 @@ func hostDeploy(action string, args []string) error {
 		if err != nil {
 			return errors.New("pasta vazia ou inacessível, confira host-deploy")
 		}
-		r, err := instances.Resources()
-		if err != nil {
-			return err
-		}
-		if err = r.CheckStart(s.Limit, s.CPU); err != nil {
-			return err
-		}
 		if err = instances.ProbeGame(s.Game); err != nil {
 			return err
 		}

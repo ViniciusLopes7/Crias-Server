@@ -28,6 +28,18 @@ func ControlService(ctx context.Context, s Server, action, confirmation string) 
 		if err != nil {
 			return systembus.UnitReport{}, err
 		}
+		r, err := Resources()
+		if err != nil {
+			return systembus.UnitReport{}, err
+		}
+		if action == "start" {
+			if err = r.CheckStart(s.Limit, s.CPU); err != nil {
+				return systembus.UnitReport{}, err
+			}
+		}
+		if err = systembus.CheckReservations(ctx, t, r.GameBudgetMiB, r.CPUPercent); err != nil {
+			return systembus.UnitReport{}, err
+		}
 	}
 	return systembus.Control(ctx, t, action)
 }

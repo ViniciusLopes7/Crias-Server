@@ -77,3 +77,22 @@ func TestStopWithChangedProfile(t *testing.T) {
 		t.Fatal("missing launch contract")
 	}
 }
+
+func TestConcurrentLimits(t *testing.T) {
+	props := serviceProps{"User": "mc-beta", "WorkingDirectory": "/srv/crias/minecraft/beta", "MemoryMax": uint64(2048 << 20), "CPUQuotaPerSecUSec": uint64(1500000)}
+	rows := []unitRow{{Name: "minecraft@alpha.service", Active: "active"}, {Name: "minecraft@beta.service", Active: "activating"}, {Name: "minecraft@gamma.service", Active: "inactive"}}
+	check := func(m, c int) error {
+		return checkLimits(t.Context(), Target{Unit: "minecraft@alpha.service", MemoryBytes: 1024 << 20, CPUQuotaUSec: 1000000}, rows, func(dbus.ObjectPath) caller { return props }, m, c)
+	}
+	if check(3072, 250) != nil || check(3071, 250) == nil || check(3072, 249) == nil {
+		t.Fatal("aggregate limits")
+	}
+	props["MemoryMax"] = ^uint64(0)
+	if check(3072, 250) == nil {
+		t.Fatal("unbounded memory")
+	}
+	props["User"] = "other"
+	if err := check(1024, 100); err != nil {
+		t.Fatal(err)
+	}
+}

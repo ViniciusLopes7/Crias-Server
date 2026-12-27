@@ -48,9 +48,15 @@ func resources(root fs.FS, cores int) (ResourceReport, error) {
 	return r, err
 }
 func (h Hardware) GameBudget() int { return max(0, h.MemoryMiB-max(512, h.MemoryMiB/10)) }
+
+// StartBudget preserves short-term headroom even when other workloads
+// have already consumed more than the static host reservation.
+func (r ResourceReport) StartBudget() int {
+	return max(0, min(r.GameBudgetMiB, r.AvailableMiB-256))
+}
 func (r ResourceReport) CheckStart(memory, cpu int) error {
-	if memory > min(r.AvailableMiB, r.GameBudgetMiB) || cpu > r.CPUPercent {
-		return fmt.Errorf("perfil exige %d MiB e %d%% de CPU, disponíveis %d MiB e %d%%", memory, cpu, min(r.AvailableMiB, r.GameBudgetMiB), r.CPUPercent)
+	if memory < 1 || cpu < 1 || memory > r.StartBudget() || cpu > r.CPUPercent {
+		return fmt.Errorf("perfil exige %d MiB e %d%% de CPU, disponíveis %d MiB e %d%%", memory, cpu, r.StartBudget(), r.CPUPercent)
 	}
 	return nil
 }

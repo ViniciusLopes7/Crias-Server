@@ -23,3 +23,15 @@ func TestHostTuningVisibility(t *testing.T) {
 		t.Fatal(h)
 	}
 }
+
+func TestTuningReserveAndZram(t *testing.T) {
+	root := fstest.MapFS{"proc/swaps": {Data: []byte("Filename Type Size Used Priority\n")}}
+	for _, tc := range []struct{ ram, suggest int }{{1024, 512}, {2048, 1024}, {8192, 2048}, {16384, 0}} {
+		r := instances.ResourceReport{Hardware: instances.Hardware{MemoryMiB: tc.ram}, AvailableMiB: tc.ram / 2}
+		r.GameBudgetMiB = r.GameBudget()
+		h := inspectHost(root, r)
+		if h.SuggestedZramMiB != tc.suggest || h.ZramOnly || h.StartBudgetMiB != tc.ram/2-256 || h.ReserveMiB != max(512, tc.ram/10) {
+			t.Fatal(h)
+		}
+	}
+}

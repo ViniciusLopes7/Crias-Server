@@ -12,10 +12,10 @@ func (m liveModel) planTune(s instances.Server, confirm string) (instances.TuneP
 		return instances.TunePlan{}, err
 	}
 	// Round the preview down and leave headroom for short-lived allocations.
-	budget := min(m.fleet.Budget.Memory, h.GameBudgetMiB, max(1024, h.AvailableMiB-256)/256*256, h.AvailableMiB)
+	budget := min(m.fleet.Budget.Memory, h.StartBudget()/256*256)
 	if confirm != "" {
 		budget = m.tuning.SessionMiB
-		if budget > min(m.fleet.Budget.Memory, h.AvailableMiB) {
+		if budget > min(m.fleet.Budget.Memory, h.StartBudget()) {
 			return instances.TunePlan{}, fmt.Errorf("memória disponível mudou, revise o ajuste")
 		}
 	}
@@ -57,7 +57,7 @@ func heavyProfile(s instances.Server, f instances.Fleet, r instances.ResourceRep
 			}
 		}
 	}
-	limit := min(6400, mem, r.AvailableMiB-256) / 256 * 256
+	limit := min(6400, mem, r.StartBudget()) / 256 * 256
 	if limit < 4096 || cpu < 1 {
 		return s, fmt.Errorf("Pouca capacidade para o perfil grande. Revise a sessão.")
 	}

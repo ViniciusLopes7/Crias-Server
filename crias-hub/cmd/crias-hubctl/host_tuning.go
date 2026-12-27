@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"os"
 	"path"
@@ -21,7 +20,11 @@ type hostTuningReport struct {
 	Governors, Schedulers        map[string]string
 	ProcessOpenFiles             *uint64
 	NewUnitOpenFiles             int
+	ZramOnly                     bool
 	GlobalChanges                bool
+	ReserveMiB, StartBudgetMiB   int
+	DiskTypes                    map[string]string
+	SuggestedZramMiB             int
 	Notes                        []string
 }
 
@@ -66,6 +69,12 @@ func inspectHost(root fs.FS, r instances.ResourceReport) hostTuningReport {
 		return values
 	}
 	h := hostTuningReport{ResourceReport: r, Swappiness: number("proc/sys/vm/swappiness"), VFSCachePressure: number("proc/sys/vm/vfs_cache_pressure"), Governors: scan("sys/devices/system/cpu/cpufreq/policy*/scaling_governor", false), Schedulers: scan("sys/block/*/queue/scheduler", true), NewUnitOpenFiles: instances.UnitOpenFiles}
+	h.ReserveMiB = r.MemoryMiB - r.GameBudgetMiB
+	h.StartBudgetMiB = r.StartBudget()
+	h.DiskTypes = map[string]string{}
+	for disk := range h.Schedulers {
+		h.DiskTypes[disk] = diskType(root, disk)
+	}
 	if b, err := fs.ReadFile(root, "proc/swaps"); err == nil {
 		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 		valid := strings.HasPrefix(lines[0], "Filename")
@@ -82,22 +91,26 @@ func inspectHost(root fs.FS, r instances.ResourceReport) hostTuningReport {
 				break
 			}
 			total += size
-			if strings.HasPrefix(f[0], "/dev/zram") {
+			if dev, ok := strings.CutPrefix(f[0], "/dev/zram"); ok && dev != "" && strings.Trim(dev, "0123456789") == "" && f[1] == "partition" {
 				zram += size
 			}
 		}
 		if valid {
+			h.ZramOnly = total > 0 && total == zram
 			total /= 1024
 			zram /= 1024
 			h.SwapMiB = &total
 			h.ZramSwapMiB = &zram
 		}
 	}
-	h.Notes = []string{"A reserva de RAM e as cotas de CPU consideram os limites visíveis. Swap não aumenta o orçamento dos jogos.", "O Hub não altera sysctl, ZRAM, governador de CPU ou escalonador de disco."}
+	h.Notes = []string{"A reserva de RAM e as cotas de CPU consideram os limites visíveis. Swap não aumenta o orçamento dos jogos.", "Diagnóstico somente leitura. Ajustes temporários exigem prévia e confirmação."}
 	if h.SwapMiB != nil && *h.SwapMiB == 0 {
+		if r.MemoryMiB <= 8192 && r.MemoryMiB >= 1024 {
+			h.SuggestedZramMiB = min(2048, r.MemoryMiB/2)
+		}
 		h.Notes = append(h.Notes, "Sem swap ativa. Em máquinas com pouca RAM, avalie ZRAM antes de aumentar o heap.")
 	}
-	if r.AvailableMiB < r.GameBudgetMiB {
+	if h.StartBudgetMiB < r.GameBudgetMiB {
 		h.Notes = append(h.Notes, "RAM disponível abaixo do orçamento teórico. Reduza o limite da sessão ou pare outros processos.")
 	}
 	return h
@@ -105,7 +118,7 @@ func inspectHost(root fs.FS, r instances.ResourceReport) hostTuningReport {
 
 func hostTuning(args []string) error {
 	if len(args) != 0 {
-		return errors.New("use host-tuning sem argumentos")
+		return runtimeTuning(args)
 	}
 	r, err := instances.Resources()
 	if err != nil {
