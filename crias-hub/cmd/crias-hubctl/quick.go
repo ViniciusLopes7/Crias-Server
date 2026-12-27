@@ -189,7 +189,7 @@ func welcome(args []string) error {
 	fmt.Println("2  Painel de instâncias Minecraft")
 	fmt.Println("3  Terraria dedicado")
 	fmt.Println("4  Recursos e otimização do host")
-	fmt.Println("5  Revisar Bluetooth e áudio do Arch dedicado")
+	fmt.Println("5  Otimizar o servidor dedicado")
 	fmt.Println("6  Auditar serviços, timers e espaço do host")
 	fmt.Println("Enter  Sair")
 	choice := ask("Opção")
@@ -197,17 +197,7 @@ func welcome(args []string) error {
 	case "6":
 		return hostAudit(nil)
 	case "5":
-		fmt.Println("1  Bluetooth   2  Áudio   3  Ambos")
-		switch ask("Prévia ou Enter para sair") {
-		case "1":
-			return hostClean([]string{"-bluetooth"})
-		case "2":
-			return hostClean([]string{"-audio"})
-		case "3":
-			return hostClean([]string{"-bluetooth", "-audio"})
-		default:
-			return in.Err()
-		}
+		return cleanupWizard(ask)
 	case "4":
 		fmt.Println(strings.Join(instances.HostLines(), "\n"))
 		fmt.Println("ZRAM opcional para o próximo boot com crias-hubctl host-zram")

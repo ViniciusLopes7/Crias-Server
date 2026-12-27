@@ -19,14 +19,43 @@ import (
 var bluetoothTargets = strings.Fields("bluez bluez-utils bluez-obex blueman")
 var audioTargets = strings.Fields("pulseaudio pulseaudio-bluetooth pulseaudio-alsa pulseaudio-jack pulseaudio-zeroconf pulseaudio-equalizer pulseaudio-lirc pulseaudio-rtp pipewire-pulse pipewire-alsa pipewire-jack pipewire-audio pipewire-media-session wireplumber pipewire")
 
+type cleanupChoice struct{ Bluetooth, Audio, Printing bool }
+
+func (c cleanupChoice) options() []string {
+	var out []string
+	if c.Bluetooth {
+		out = append(out, "-bluetooth")
+	}
+	if c.Audio {
+		out = append(out, "-audio")
+	}
+	if c.Printing {
+		out = append(out, "-printing")
+	}
+	return out
+}
+
+func (c cleanupChoice) rules() []auditRule {
+	var out []auditRule
+	opts := c.options()
+	for _, rule := range auditRules {
+		if slices.Contains(opts, rule.option) {
+			out = append(out, rule)
+		}
+	}
+	return out
+}
+
 type cleanupPlan struct {
-	Bluetooth, Audio bool
-	Packages         []string
-	Active           []string
-	Reinstall        []string
-	Targets          []string `json:"-"`
-	Confirm          string
-	Applied          bool
+	cleanupChoice
+	Comparison *cleanupComparison `json:",omitempty"`
+	kept       []string
+	Packages   []string
+	Active     []string
+	Reinstall  []string
+	Targets    []string `json:"-"`
+	Confirm    string
+	Applied    bool
 }
 
 func cleanupInventory(run hostCommand) ([]string, error) {
@@ -54,15 +83,12 @@ func packageRows(out string) ([]string, error) {
 const bluetoothProcesses = "bluetoothd obexd blueman-applet"
 const audioProcesses = "pipewire pipewire-pulse wireplumber pulseaudio pipewire-media-"
 
-func activeComponents(proc fs.FS, bt, audio bool) ([]string, error) {
-	names := ""
-	if bt {
-		names = bluetoothProcesses
+func activeComponents(proc fs.FS, choice cleanupChoice) ([]string, error) {
+	var names []string
+	for _, rule := range choice.rules() {
+		names = append(names, strings.Fields(rule.processes)...)
 	}
-	if audio {
-		names += " " + audioProcesses
-	}
-	return activeNamed(proc, strings.Fields(names))
+	return activeNamed(proc, names)
 }
 func activeNamed(proc fs.FS, names []string) ([]string, error) {
 	dirs, err := fs.ReadDir(proc, ".")
@@ -93,18 +119,23 @@ func activeNamed(proc fs.FS, names []string) ([]string, error) {
 	return slices.Compact(active), nil
 }
 
-func reviewCleanup(run hostCommand, proc fs.FS, host string, bt, audio bool) (cleanupPlan, error) {
-	p := cleanupPlan{Bluetooth: bt, Audio: audio, Packages: []string{}}
+func reviewCleanup(run hostCommand, proc fs.FS, host string, choice cleanupChoice) (cleanupPlan, error) {
+	p := cleanupPlan{cleanupChoice: choice, Packages: []string{}}
 	inventory, err := cleanupInventory(run)
 	if err != nil {
 		return p, err
 	}
-	var names []string
+	var names, allowed []string
+	for _, rule := range choice.rules() {
+		allowed = append(allowed, strings.Fields(rule.packages)...)
+	}
 	for _, row := range inventory {
 		name, _, _ := strings.Cut(row, " ")
-		if bt && slices.Contains(bluetoothTargets, name) || audio && slices.Contains(audioTargets, name) {
+		if slices.Contains(allowed, name) {
 			p.Packages = append(p.Packages, row)
 			names = append(names, name)
+		} else {
+			p.kept = append(p.kept, row)
 		}
 	}
 	if len(names) == 0 {
@@ -115,9 +146,16 @@ func reviewCleanup(run hostCommand, proc fs.FS, host string, bt, audio bool) (cl
 	}
 	p.Targets = names
 	p.Reinstall = append([]string{pacman, "-S", "--needed"}, names...)
-	p.Active, err = activeComponents(proc, bt, audio)
+	p.Active, err = activeComponents(proc, choice)
 	if err != nil {
 		return p, fmt.Errorf("processos indisponíveis: %w", err)
+	}
+	if choice.Printing {
+		busy, e := printingUnits(run)
+		if e != nil {
+			return p, e
+		}
+		p.Active = append(p.Active, busy...)
 	}
 	if len(p.Active) > 0 {
 		return p, nil
@@ -130,8 +168,12 @@ func reviewCleanup(run hostCommand, proc fs.FS, host string, bt, audio bool) (cl
 	return p, nil
 }
 
-func cleanPackages(run hostCommand, proc fs.FS, host string, bt, audio bool, token string) (cleanupPlan, error) {
-	p, err := reviewCleanup(run, proc, host, bt, audio)
+func cleanPackages(run hostCommand, root fs.FS, host string, choice cleanupChoice, token string) (cleanupPlan, error) {
+	proc, err := fs.Sub(root, "proc")
+	if err != nil {
+		return cleanupPlan{}, err
+	}
+	p, err := reviewCleanup(run, proc, host, choice)
 	if err != nil || token == "" {
 		return p, err
 	}
@@ -141,11 +183,20 @@ func cleanPackages(run hostCommand, proc fs.FS, host string, bt, audio bool, tok
 	if err = checkIdleGames(run); err != nil {
 		return p, err
 	}
-	if p.Active, err = activeComponents(proc, bt, audio); err != nil || len(p.Active) > 0 {
+	if p.Active, err = activeComponents(proc, choice); err != nil || len(p.Active) > 0 {
 		return p, errors.New("atividade mudou antes da remoção")
+	}
+	if choice.Printing {
+		if busy, e := printingUnits(run); e != nil || len(busy) > 0 {
+			return p, errors.New("confira o estado dos serviços de impressão")
+		}
+		if e := checkPrintQueue(root); e != nil {
+			return p, e
+		}
 	}
 	names := p.Targets
 	fmt.Fprintln(os.Stderr, "Para reinstalar os pacotes, guarde o comando:", strings.Join(p.Reinstall, " "))
+	before := captureUsage()
 	if _, err = run(true, pacman, append([]string{"-R"}, names...)...); err != nil {
 		return p, fmt.Errorf("remoção cancelada ou incompleta, confira o inventário: %w", err)
 	}
@@ -159,6 +210,10 @@ func cleanPackages(run hostCommand, proc fs.FS, host string, bt, audio bool, tok
 			return p, fmt.Errorf("remoção não confirmada, %s continua instalado", name)
 		}
 	}
+	if !slices.Equal(p.kept, rows) {
+		return p, errors.New("inventário divergente após a operação, confira o histórico do pacman")
+	}
+	p.Comparison = compareUsage(before, captureUsage())
 	p.Applied = true
 	p.Confirm = ""
 	return p, nil
@@ -166,14 +221,16 @@ func cleanPackages(run hostCommand, proc fs.FS, host string, bt, audio bool, tok
 
 func hostClean(args []string) error {
 	f := flag.NewFlagSet("host-clean", flag.ContinueOnError)
-	bt := f.Bool("bluetooth", false, "Bluetooth local")
-	audio := f.Bool("audio", false, "servidores locais de áudio e PipeWire")
+	var choice cleanupChoice
+	f.BoolVar(&choice.Bluetooth, "bluetooth", false, "Bluetooth local")
+	f.BoolVar(&choice.Audio, "audio", false, "servidores locais de áudio e PipeWire")
+	f.BoolVar(&choice.Printing, "printing", false, "impressão local CUPS")
 	confirm := f.String("confirm", "", "token da prévia")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
-	if f.NArg() != 0 || (!*bt && !*audio) {
-		return errors.New("selecione -bluetooth, -audio ou ambos")
+	if f.NArg() != 0 || len(choice.options()) == 0 {
+		return errors.New("selecione -bluetooth, -audio ou -printing")
 	}
 	if _, err := os.Stat("/etc/arch-release"); err != nil {
 		return errors.New("host-clean requer Arch Linux")
@@ -188,32 +245,32 @@ func hostClean(args []string) error {
 		}
 		defer lock.Close()
 	}
-	if *bt {
+	if choice.Bluetooth {
 		fmt.Fprintln(os.Stderr, "Confira se teclado, rede e acesso remoto independem do Bluetooth.")
 	}
-	if *audio {
+	if choice.Audio {
 		fmt.Fprintln(os.Stderr, "PipeWire também pode ser usado para vídeo e compartilhamento de tela. Confira as sessões locais.")
 	}
+	if choice.Printing {
+		fmt.Fprintln(os.Stderr, "O Hub verifica serviços, sockets e a fila padrão do CUPS. Confira filas personalizadas antes de confirmar.")
+	}
 	host := readSetting(os.DirFS("/"), "etc/machine-id")
-	p, err := cleanPackages(runHost, os.DirFS("/proc"), host, *bt, *audio, *confirm)
+	p, err := cleanPackages(runHost, os.DirFS("/"), host, choice, *confirm)
 	if err != nil {
 		return err
 	}
 	if len(p.Active) > 0 {
-		fmt.Fprintln(os.Stderr, "Componentes ativos. Encerre o uso local com segurança e repita a prévia. Nenhum processo foi interrompido.")
+		fmt.Fprintln(os.Stderr, "Componentes ativos ou habilitados. Revise o uso e a ativação automática antes de repetir. Nenhum processo foi interrompido.")
 	}
 	if len(p.Packages) == 0 {
 		fmt.Fprintln(os.Stderr, "Nenhum pacote do grupo está instalado.")
 	}
 	if p.Confirm != "" {
-		options := ""
-		if p.Bluetooth {
-			options += " -bluetooth"
-		}
-		if p.Audio {
-			options += " -audio"
-		}
+		options := " " + strings.Join(choice.options(), " ")
 		fmt.Fprintf(os.Stderr, "Após revisar, use o controlador do Hub como administrador com os argumentos host-clean%s -confirm %s\n", options, p.Confirm)
+	}
+	if p.Applied {
+		fmt.Fprintln(os.Stderr, "Comparison mostra RAM disponível e espaço livre em /usr, em MiB. Delta inclui outras atividades do host.")
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")

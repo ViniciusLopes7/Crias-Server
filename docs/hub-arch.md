@@ -85,29 +85,38 @@ Use a opção 6 do menu inicial ou execute um dos comandos abaixo como usuário 
 1. Veja em `Groups` os pacotes, processos conhecidos e unidades do sistema. O estado de inicialização e o estado atual aparecem separados. Para impressão, confira também `cups.socket` e `cups.path`. Antes de alterar ModemManager, Avahi ou a interface gráfica, verifique a conexão de contingência, o acesso por nomes locais e o console. Esses grupos recebem apenas orientações.
 2. Confira em `TopServices` até cinco serviços com maior consumo visível em `system.slice`. Em `Timers`, preserve backups e manutenção. Um timer habilitado pode estar aguardando a próxima execução.
 3. Em `Storage`, confira blocos alocados pelos arquivos do journal persistente e volátil e pelos pacotes do cache padrão. A medição ignora links simbólicos, evita contar o mesmo inode duas vezes por pasta e limita cada leitura a 50 mil entradas. O total inclui arquivos em uso. Diretórios personalizados podem ficar fora da medição.
-4. Leia `Notes` e confira `PackagesRead`, `StartupRead`, `RuntimeRead` e `ProcessesRead` antes de interpretar uma lista vazia. Permissões e sessões de usuário podem limitar a visibilidade. Se o pacman aceitar a simulação e nenhum processo conhecido do grupo estiver ativo, `Preview` indica como revisar Bluetooth ou áudio. A auditoria nunca aplica a remoção.
+4. Leia `Notes` e confira `PackagesRead`, `StartupRead`, `RuntimeRead` e `ProcessesRead` antes de interpretar uma lista vazia. Permissões e sessões de usuário podem limitar a visibilidade. Se o pacman aceitar a simulação e nenhum processo conhecido do grupo estiver ativo, `Preview` indica como revisar Bluetooth, áudio ou impressão. A auditoria nunca aplica a remoção.
 
-### Remover Bluetooth e áudio de um Arch dedicado
+### Assistente de limpeza para servidor dedicado
 
-A opção 5 do menu inicial faz uma prévia sem sudo. Use somente em um servidor que dispensa periféricos Bluetooth, rede por Bluetooth, áudio local e captura de vídeo via PipeWire. Antes de remover, confira a conexão remota e o teclado. O Hub não encerra sessões, não desliga dispositivos e não modifica o mod de voz ou o cliente dos jogadores.
+Na opção 5 do menu inicial, o assistente consulta o inventário sem sudo e mostra o estado dos grupos de Bluetooth (1), áudio (2) e impressão (3). Digite um número ou combine os grupos disponíveis, por exemplo `1 3` para revisar Bluetooth e impressão. Enter em branco sai sem alterações. Nenhum grupo vem selecionado.
 
-Para revisar pelo terminal, escolha um grupo ou ambos.
+Escolha apenas componentes dispensáveis para essa máquina. Verifique o uso de periféricos e rede por Bluetooth, áudio local, captura de vídeo via PipeWire e filas de impressão. Antes de remover, confira a conexão remota e o teclado. O Hub não encerra sessões, não desliga dispositivos e não modifica o mod de voz ou o cliente dos jogadores.
+
+Para revisar pelo terminal, use uma ou mais opções.
 
 ```sh
 ./bin/crias-hubctl host-clean -bluetooth
 ./bin/crias-hubctl host-clean -audio
+./bin/crias-hubctl host-clean -printing
 ./bin/crias-hubctl host-clean -bluetooth -audio
 ```
 
-O Hub seleciona apenas pacotes instalados de uma lista fixa de componentes BlueZ, Blueman, PulseAudio, PipeWire e WirePlumber. Bibliotecas compartilhadas como `alsa-lib`, `bluez-libs` e `libpipewire` ficam de fora. O pacman precisa aceitar a remoção sem dependências adicionais. Uma dependência obrigatória bloqueia o grupo. Revise o outro separadamente. Se `Packages` estiver vazio, não há nada a fazer.
+O Hub seleciona apenas pacotes instalados de uma lista fixa de componentes BlueZ, Blueman, PulseAudio, PipeWire, WirePlumber e impressão CUPS. Bibliotecas compartilhadas como `alsa-lib`, `bluez-libs` e `libpipewire` ficam de fora. O pacman precisa aceitar a remoção sem dependências adicionais. Uma dependência obrigatória bloqueia o grupo. Revise o outro separadamente. Se `Packages` estiver vazio, não há nada a fazer.
 
-Se aparecerem processos em `Active`, confira a sessão responsável e encerre o uso local antes de repetir. Confira `Packages` e guarde `Reinstall`. Pare os jogos e repita as mesmas opções com o token da prévia, em um terminal interativo.
+Para impressão, a prévia exige acesso aos estados atuais e de inicialização do systemd. Unidades CUPS ativas ou habilitadas bloqueiam a remoção, inclusive sockets e caminhos. Na confirmação, o Hub também verifica a pasta padrão `/var/spool/cups`. Histórico, dados temporários, documentos pendentes ou uma pasta inacessível bloqueiam a operação. Confira filas personalizadas separadamente. O assistente não apaga documentos, logs nem caches.
+
+Se aparecerem processos ou unidades em `Active`, confira a sessão responsável e encerre o uso local antes de repetir. Confira `Packages` e guarde `Reinstall`. Pare os jogos e repita as mesmas opções com o token da prévia, em um terminal interativo.
 
 ```sh
 sudo ./bin/crias-hubctl host-clean -bluetooth -audio -confirm TOKEN_DA_PREVIA
 ```
 
-O Hub rejeita um inventário alterado ou serviços de jogos ativos no systemd. A confirmação final é do pacman. A remoção usa apenas `-R`, sem remover órfãos nem ignorar dependências. O Hub consulta os pacotes novamente ao final. Para reinstalar, execute como administrador o comando em `Reinstall`. Ele não restaura automaticamente versões, arquivos locais ou estados de serviços. Pacotes inativos podem liberar espaço em disco sem reduzir o consumo de RAM.
+O Hub rejeita um inventário alterado ou serviços de jogos ativos no systemd. A confirmação final é do pacman. A remoção usa apenas `-R`, sem remover órfãos nem ignorar dependências. O Hub confere se todos os pacotes escolhidos saíram e se o restante do inventário manteve as mesmas versões.
+
+Após uma remoção verificada, `Comparison` mostra a memória disponível e o espaço livre no sistema de arquivos de `/usr`, em MiB. `Delta` é a diferença entre `After` e `Before`. Um valor positivo indica mais recursos disponíveis naquele instante. Outros processos também afetam as medições. Valores nulos indicam leituras indisponíveis.
+
+Para reinstalar, execute como administrador o comando em `Reinstall`. Ele não restaura automaticamente versões, arquivos locais ou estados de serviços. Pacotes inativos podem liberar espaço em disco sem reduzir o consumo de RAM.
 
 ### ZRAM opcional para a próxima inicialização
 

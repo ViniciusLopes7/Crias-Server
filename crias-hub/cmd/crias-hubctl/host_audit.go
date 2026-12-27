@@ -21,7 +21,7 @@ type auditRule struct {
 var auditRules = []auditRule{
 	{"Bluetooth", strings.Join(bluetoothTargets, " "), "bluetooth.service", "Confira teclado, rede e periféricos antes de remover.", bluetoothProcesses, "-bluetooth"},
 	{"Áudio local", strings.Join(audioTargets, " "), "pulseaudio.service pipewire.service wireplumber.service", "Confira áudio local e captura de vídeo nas sessões de usuário.", audioProcesses, "-audio"},
-	{"Impressão", "cups cups-filters cups-browsed system-config-printer", "cups.service cups.socket cups.path cups-lpd.socket cups-browsed.service", "Revise impressoras e filas. Um socket ou caminho pode reativar o serviço.", "cupsd cups-browsed", ""},
+	{"Impressão", "cups cups-filters cups-browsed system-config-printer", "cups.service cups.socket cups.path cups-lpd.socket cups-browsed.service", "Revise impressoras e filas. Um socket ou caminho pode reativar o serviço.", "cupsd cups-browsed", "-printing"},
 	{"Modem móvel", "modemmanager", "ModemManager.service", "Preserve se houver internet móvel ou conexão de contingência.", "ModemManager", ""},
 	{"Descoberta local", "avahi nss-mdns", "avahi-daemon.service avahi-daemon.socket avahi-dnsconfd.service", "Confira se o acesso por nomes .local depende do Avahi.", "avahi-daemon avahi-dnsconfd", ""},
 	{"Interface gráfica", "gdm sddm lightdm lxdm xorg-server gnome-shell plasma-desktop xfce4-session cinnamon mate-session-manager sway hyprland", "display-manager.service gdm.service sddm.service lightdm.service lxdm.service", "Verifique o console e o acesso remoto antes de alterar a sessão gráfica.", "Xorg Xwayland gnome-shell plasmashell sway Hyprland", ""},
@@ -33,6 +33,7 @@ type auditUnit struct {
 	MiB                    *float64 `json:",omitempty"`
 }
 type auditGroup struct {
+	option              string
 	Name, Advice        string
 	Packages, Processes []string
 	Units               []auditUnit
@@ -231,7 +232,7 @@ func collectAudit(root fs.FS, run hostCommand) auditReport {
 		r.Notes = append(r.Notes, "Inventário de processos indisponível.")
 	}
 	for _, rule := range auditRules {
-		g := auditGroup{Name: rule.label, Packages: []string{}, Units: []auditUnit{}}
+		g := auditGroup{option: rule.option, Name: rule.label, Packages: []string{}, Units: []auditUnit{}}
 		for _, name := range strings.Fields(rule.packages) {
 			if row := installed[name]; row != "" {
 				g.Packages = append(g.Packages, row)
@@ -247,7 +248,8 @@ func collectAudit(root fs.FS, run hostCommand) auditReport {
 				g.Processes = append(g.Processes, name)
 			}
 		}
-		if rule.option != "" && procErr == nil && len(g.Packages) > 0 && len(g.Processes) == 0 {
+		blocked := rule.option == "-printing" && (!r.RuntimeRead || !r.StartupRead || len(printingBlockers(units)) > 0)
+		if !blocked && rule.option != "" && procErr == nil && len(g.Packages) > 0 && len(g.Processes) == 0 {
 			slices.Sort(g.Packages)
 			names := make([]string, len(g.Packages))
 			for j, row := range g.Packages {
