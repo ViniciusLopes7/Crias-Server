@@ -9,6 +9,7 @@ guest() { ssh "${opts[@]}" ci@127.0.0.1 "$@"; }
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 install -m 700 "$CRIAS_HUB_INSTALLER" "$stage/crias-hubctl"
+install -m 700 "${CRIAS_HUB_QUICK:?}" "$stage/crias-install"
 install -m 700 "$CRIAS_HUB_TUI" "$stage/crias-tui-next"
 install -m 700 "$CRIAS_HUB_SYSTEMD_TEST" "$stage/hub-systemd.test"
 install -m 700 "${CRIAS_HUB_INSTANCES_TEST:?}" "$stage/hub-instances.test"

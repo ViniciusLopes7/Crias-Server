@@ -9,6 +9,23 @@ lab="$(mktemp -d)"
 ctl="$lab/crias-hubctl"
 install -m 0700 /tmp/crias-hubctl "$ctl"
 printf '%s  %s\n' "$expected" "$ctl" | sha256sum -c -
+quick=$(runuser -u ci -- mktemp -d)
+for pass in 1 2; do
+    runuser -u ci -- env PATH=/nonexistent /tmp/crias-install -root "$quick" -no-open
+    for tool in crias-hubctl crias-tui-next; do
+        cmp "/tmp/$tool" "$quick/native/bin/$tool"
+    done
+done
+for size in 1536 2048; do
+    cpu=75
+    if [[ "$size" == 2048 ]]; then cpu=150; fi
+    systemd-run --quiet --pipe --wait --collect --uid=ci \
+        -p "MemoryMax=${size}M" -p "CPUQuota=${cpu}%" \
+        --setenv="CRIAS_GUEST_CTL=$quick/native/bin/crias-hubctl" --setenv="CRIAS_GUEST_SIZE=$size" \
+        /tmp/hub-instances.test -test.run '^TestArchTuning$' -test.v -test.timeout=60s | tee "$lab/tune-$size"
+    grep -Fq -- '--- PASS: TestArchTuning (' "$lab/tune-$size"
+done
+echo 'PASS: quick installer and cgroup tuning'
 options=(-game minecraft -version 1.20.1 -monitor)
 "$ctl" host-plan "${options[@]}" | tee "$lab/before.json"
 jq -e '.Java == 17 and .Inventory == "pacman -Qq" and (.Missing | length > 0)' "$lab/before.json"

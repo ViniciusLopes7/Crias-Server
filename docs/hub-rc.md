@@ -1,10 +1,14 @@
-# Hub Go C03 RC2 para Arch Linux x86-64
+# Hub Go C03 RC3 para Arch Linux x86-64
 
-Esta candidata é destinada a testes em uma conta comum, com dados descartáveis. O número RC2 identifica o Hub. O commit identifica a compilação exata. A candidata não altera o canal estável do Crias-Server.
+Esta candidata é destinada a testes em uma conta comum, com dados descartáveis. O número RC3 identifica o Hub. O commit identifica a compilação exata. A candidata não altera o canal estável do Crias-Server.
+
+## Instalação rápida da RC3
+
+Em uma pasta com os dois arquivos conferidos da candidata, use `sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install` como usuário comum. O menu oferece uma nova instância, o painel e Terraria. No painel, use `o` para revisar recursos e `t` para telemetria. A validação QEMU gera somente diagnósticos. O roteiro de ZIP abaixo se refere ao workflow de empacotamento separado.
 
 ## Obter e conferir
 
-Na branch `feat/instances-lab`, o workflow manual **Hub experimental test package** gera o artefato `crias-hub-c03-rc2-linux-amd64-<commit>`. Mantenha `publish_preview` desligado. A geração de artefatos depende do sucesso das verificações do pacote. O artefato nativo expira em sete dias.
+Na branch `feat/instances-lab`, o workflow manual **Hub experimental test package** gera o artefato `crias-hub-c03-rc3-linux-amd64-<commit>`. Mantenha `publish_preview` desligado. A geração de artefatos depende do sucesso das verificações do pacote. O artefato nativo expira em sete dias.
 
 Extraia o artefato do Actions em uma pasta nova. Confira o arquivo SOURCE_COMMIT com a revisão da execução no GitHub. O SHA-256 detecta danos no ZIP. Ele não prova a origem se vier junto de um pacote não confiável. Use apenas uma execução de confiança.
 
@@ -14,15 +18,15 @@ Dentro da pasta extraída, execute em um terminal, sem sudo. O roteiro cria uma 
 set -eu
 sha256sum -c SHA256SUMS
 rev=$(cat SOURCE_COMMIT)
-hash=$(cut -d ' ' -f1 SHA256SUMS)
-lab=$(mktemp -d "$HOME/crias-rc2.XXXXXXXX")
+hash=$(awk '$2 == "hub-native.zip" {print $1}' SHA256SUMS)
+lab=$(mktemp -d "$HOME/crias-rc3.XXXXXXXX")
 unzip -q hub-native.zip -d "$lab/source"
 ctl="$lab/source/bin/crias-hubctl"
 "$ctl" native-install -root "$lab" -file "$PWD/hub-native.zip" -sha256 "$hash"
 bin="$lab/native/bin"
 "$bin/crias-hubctl" native-status -root "$lab"
 for tool in crias-hubctl crias-tui-next; do
-  test "$("$bin/$tool" --version)" = "$tool C03 RC2 $rev"
+  test "$("$bin/$tool" --version)" = "$tool C03 RC3 $rev"
 done
 printf 'Instalação de teste em %s\n' "$lab"
 "$bin/crias-hubctl" arch-validate > "$lab/arch-report.json"

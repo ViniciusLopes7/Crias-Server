@@ -117,3 +117,60 @@ public class Probe {
   }
  }
 }`
+
+func TestArchTuning(t *testing.T) {
+	ctl := os.Getenv("CRIAS_GUEST_CTL")
+	if ctl == "" {
+		t.Skip("requires a systemd quota in the Arch guest")
+	}
+	raw, err := exec.CommandContext(t.Context(), ctl, "hardware-report").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r ResourceReport
+	if err = json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("installed controller: %s", raw)
+	m, c := 1536, 75
+	switch os.Getenv("CRIAS_GUEST_SIZE") {
+	case "1536":
+	case "2048":
+		m, c = 2048, 150
+	default:
+		t.Fatal("unexpected quota")
+	}
+	real, err := Resources()
+	if err != nil || real.Hardware != r.Hardware || !r.CgroupV2 || r.MemoryMiB != m || r.CPUPercent != c || r.AvailableMiB <= 0 || r.AvailableMiB > m {
+		t.Fatal(real, err)
+	}
+	checkGuestPlan(t, r, m, c)
+}
+
+func TestGuestPlans(t *testing.T) {
+	for _, v := range [][2]int{{1536, 75}, {2048, 150}} {
+		m, c := v[0], v[1]
+		checkGuestPlan(t, ResourceReport{Hardware: Hardware{MemoryMiB: m, CPUPercent: c}, AvailableMiB: m - 64, GameBudgetMiB: m - 512}, m, c)
+	}
+}
+
+func checkGuestPlan(t *testing.T, r ResourceReport, m, c int) {
+	t.Helper()
+	if r.GameBudgetMiB != m-512 || r.CheckStart(m-511, c) == nil || r.CheckStart(512, c+1) == nil || r.CheckStart(1024, c) != nil {
+		t.Fatal(r)
+	}
+	s := fixtureStore(t)
+	beta := s.Entries["beta"].Server
+	if _, err := s.TuneSession("alpha", r.Hardware, Parallel, r.GameBudgetMiB, ""); err == nil {
+		t.Fatal("parallel overcommit")
+	}
+	p, err := s.TuneSession("alpha", r.Hardware, Exclusive, r.GameBudgetMiB, "")
+	if err != nil || p.Confirm == "" || p.After.Limit != m-512 || p.After.Heap != m-1024 || p.After.CPU != c {
+		t.Fatal(p, err)
+	}
+	a, err := s.TuneSession("alpha", r.Hardware, Exclusive, r.GameBudgetMiB, p.Confirm)
+	if err != nil || !a.Applied || s.Entries["alpha"].Server != p.After || s.Entries["beta"].Server != beta {
+		t.Fatal(a, err)
+	}
+	t.Logf("applied heap=%d limit=%d cpu=%d", a.After.Heap, a.After.Limit, a.After.CPU)
+}

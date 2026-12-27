@@ -267,20 +267,23 @@ jobs:
           echo "CRIAS_HUB_INSTALLER=$RUNNER_TEMP/crias-hubctl" >> "$GITHUB_ENV"
       - name: Assemble verified Hub ZIP
         run: |
-          "$RUNNER_TEMP/crias-hubctl" native-pack -dir "$RUNNER_TEMP" -output "$RUNNER_TEMP/hub-native.zip"
-          cd "$RUNNER_TEMP"
-          ./crias-hubctl quick-pack -file hub-native.zip -output crias-install
+          mkdir -m 700 "$RUNNER_TEMP/rc"
+          cd "$RUNNER_TEMP/rc"
+          ../crias-hubctl native-pack -dir "$RUNNER_TEMP" -output hub-native.zip
+          ../crias-hubctl quick-pack -file hub-native.zip -output crias-install
           sha256sum crias-install > crias-install.sha256
           PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/test-quick" -no-open
-          cmp crias-tui-next test-quick/native/bin/crias-tui-next
-          cmp crias-hubctl test-quick/native/bin/crias-hubctl
+          cmp ../crias-tui-next ../test-quick/native/bin/crias-tui-next
+          cmp ../crias-hubctl ../test-quick/native/bin/crias-hubctl
       - name: Boot and test Arch VM
         env:
           CRIAS_HUB_SYSTEMD_TEST: ${{ runner.temp }}/hub-systemd.test
+          CRIAS_HUB_QUICK: ${{ runner.temp }}/rc/crias-install
         run: bash tests/qemu/run-vm.sh
       - name: Verify Hub installer evidence
         run: |
           grep -Fx 'PASS' "$RUNNER_TEMP/crias-qemu-artifacts/hub-instances.log"
+          grep -Fx 'PASS: quick installer and cgroup tuning' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: timer and restored world after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
@@ -291,9 +294,9 @@ jobs:
         with:
           name: native-hub
           path: |
-            ${{ runner.temp }}/hub-native.zip
-            ${{ runner.temp }}/crias-install
-            ${{ runner.temp }}/crias-install.sha256
+            ${{ runner.temp }}/rc/hub-native.zip
+            ${{ runner.temp }}/rc/crias-install
+            ${{ runner.temp }}/rc/crias-install.sha256
           if-no-files-found: error
       - name: Preserve QEMU diagnostics
         if: always()

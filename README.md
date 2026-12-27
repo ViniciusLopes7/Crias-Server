@@ -1,6 +1,6 @@
 # Crias-Server
 
-O Hub Go C03 RC2 administra servidores Minecraft e Terraria no Arch Linux x86-64. O painel e o controlador são os dois executáveis do produto. Java é necessário para Minecraft. O tModLoader requer .NET compatível.
+O Hub Go C03 RC3 administra servidores Minecraft e Terraria no Arch Linux x86-64. O painel e o controlador são os dois executáveis do produto. Java é necessário para Minecraft. O tModLoader requer .NET compatível.
 
 ## Instalação rápida
 
@@ -20,7 +20,7 @@ O instalador contém os dois executáveis e funciona sem Go, Git ou unzip. Usa `
 
 ## Começar
 
-Use o [guia da RC2](docs/hub-rc.md) para instalar em uma pasta privada ou [compile a partir de um checkout limpo](docs/hub-arch.md#pelo-repositório). Confira o commit dos dois binários antes de operar um servidor. Dentro da pasta extraída, como usuário comum, execute
+Use o [guia da RC3](docs/hub-rc.md) para instalar em uma pasta privada ou [compile a partir de um checkout limpo](docs/hub-arch.md#pelo-repositório). Confira o commit dos dois binários antes de operar um servidor. Dentro da pasta extraída, como usuário comum, execute
 
 ```sh
 ./bin/crias-hubctl --version
@@ -31,7 +31,7 @@ Use o [guia da RC2](docs/hub-rc.md) para instalar em uma pasta privada ou [compi
 
 ## Instalar um servidor
 
-Na branch de desenvolvimento após a RC2, o [instalador unificado em Go](docs/hub-arch.md#instalador-unificado) reúne a prévia, as dependências opcionais do Arch, a instalação e a verificação de partida. Compile a branch para usar o novo comando. O ZIP da RC2 continua com os comandos separados.
+Na RC3, o [instalador unificado em Go](docs/hub-arch.md#instalador-unificado) reúne a prévia, as dependências opcionais do Arch, a instalação e a verificação de partida. Compile a branch para usar o novo comando. O ZIP da RC2 continua com os comandos separados.
 
 ```sh
 ./bin/crias-hubctl setup -game minecraft -version 1.21.1 -official -output "$HOME/lab-minecraft"

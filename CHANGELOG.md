@@ -8,6 +8,12 @@ O histórico de versões antigas é mantido para rastreabilidade; não interpret
 
 ## [Unreleased]
 
+### Hub Go C03 RC3
+
+- Instalador Go autocontido com menu inicial, verificação de integridade e atualização explícita.
+- Ajuste de recursos por sessão, reserva de RAM e limites de cgroups v2. O painel separa telemetria e otimização.
+- Validação em Arch de instalação como usuário comum, dois perfis do systemd e partida com uma aplicação Java de teste.
+
 ### Hub Go C03 RC2
 
 - Retirada do bootstrap, instalador, atualização e administração Bash. Os comandos admin-* da imagem de scripts foram removidos. Use native-install, native-update e native-rollback para os binários.

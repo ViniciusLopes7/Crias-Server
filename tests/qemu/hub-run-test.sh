@@ -4,7 +4,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-export CRIAS_HUB_INSTALLER=/bin/true CRIAS_HUB_TUI=/bin/true CRIAS_HUB_SYSTEMD_TEST=/bin/true CRIAS_HUB_INSTANCES_TEST=/bin/true
+export CRIAS_HUB_QUICK=/bin/true CRIAS_HUB_INSTALLER=/bin/true CRIAS_HUB_TUI=/bin/true CRIAS_HUB_SYSTEMD_TEST=/bin/true CRIAS_HUB_INSTANCES_TEST=/bin/true
 export GITHUB_SHA=abcd
 export PATH="$tmp:$PATH"
 ln -s /bin/true "$tmp/scp"

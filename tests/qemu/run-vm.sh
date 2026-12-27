@@ -60,7 +60,7 @@ fi
 accel=tcg
 cpu=max
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm; cpu=host; fi
-qemu-system-x86_64 -machine q35,accel="$accel" -cpu "$cpu" -smp 2 -m 2048 \
+qemu-system-x86_64 -machine q35,accel="$accel" -cpu "$cpu" -smp 2 -m 3072 \
     -drive if=pflash,format=raw,readonly=on,file="$code" \
     -drive if=pflash,format=raw,file="$tmp/vars.fd" \
     -drive if=virtio,format=qcow2,file="$tmp/$image" \
