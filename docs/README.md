@@ -1,6 +1,7 @@
 # Documentação do Hub Go
 
-- [Instalação e atualização da RC2](hub-rc.md)
+- [Instalação e atualização da RC3](hub-rc.md)
+- [Homologação da RC3 com Adrenaline e QEMU](hub-rc3-validation.md)
 - [Operação no Arch Linux](hub-arch.md)
 - [Instâncias, armazenamento e restauração](hub-offline.md)
 - [Paridade administrativa](hub-paridade.md)

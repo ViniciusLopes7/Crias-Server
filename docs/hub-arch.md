@@ -45,7 +45,7 @@ O menu oferece nova instância Minecraft, painel e Terraria dedicado. No Terrari
 
 ## Assistente de instâncias
 
-Para gerenciar servidores Minecraft pelo painel, use a compilação de desenvolvimento após a RC2. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. O menu aceita `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.
+Para gerenciar servidores Minecraft pelo painel, use a RC3. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. O menu aceita `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.
 
 ```sh
 ./bin/crias-tui-next --instances "$HOME/crias-lab" setup auto
@@ -115,7 +115,7 @@ O Hub confere as definições e os parâmetros efetivos do systemd antes de soli
 
 ## Instalador unificado
 
-Disponível na compilação da branch após a RC2. Execute como usuário do jogo em uma pasta privada. Escolha uma origem confiável e um destino absoluto novo. O diretório pai precisa existir, pertencer ao usuário e impedir escrita por terceiros. Para cada servidor adicional, escolha outra pasta e outra porta com `-port`.
+Disponível na RC3. Execute como usuário do jogo em uma pasta privada. Escolha uma origem confiável e um destino absoluto novo. O diretório pai precisa existir, pertencer ao usuário e impedir escrita por terceiros. Para cada servidor adicional, escolha outra pasta e outra porta com `-port`.
 
 ### 1. Conferir o plano
 

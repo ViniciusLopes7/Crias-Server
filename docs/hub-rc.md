@@ -39,8 +39,8 @@ Guarde o ZIP e o controlador externo. Para testar uma revisão posterior, verifi
 
 ## Escopo e critérios de promoção
 
-O ZIP contém apenas o painel e o controlador em Go. A instalação nativa não requer Bash no destino. O roteiro usa ferramentas de terminal para conferência e extração. A RC2 remove os scripts do produto e os comandos admin-stage, admin-apply, admin-status e admin-rollback. O instalador interativo antigo foi retirado. Use host-plan para conferir dependências, host-install para aplicá-las e o painel de instâncias para instalar pacotes. Contas e serviços do sistema exigem configuração explícita. Java, pacman, systemd e journalctl continuam necessários conforme a operação.
+O ZIP contém apenas o painel e o controlador em Go. A instalação nativa não requer Bash no destino. O roteiro usa ferramentas de terminal para conferência e extração. O instalador rápido da RC3 oferece o menu interativo em Go. Use `host-plan` para conferir dependências, `host-install` para aplicá-las e o painel de instâncias para instalar pacotes. Contas e serviços do sistema exigem configuração explícita. Java, pacman, systemd e journalctl continuam necessários conforme a operação.
 
-A [execução 404](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/51959018543) validou a base anterior 3584676 em Arch com QEMU. A VM verificou o perfil de lançamento sem iniciar o Minecraft. Antes de promover a candidata, valide o artefato da revisão exata no Arch e faça um ciclo com duas versões de um modpack real em uma instância descartável. Confirme início, salvamento, parada, atualização, reinício, rollback e isolamento de uma segunda instância. Preserve os logs e confira o mundo após cada transição.
+O [registro de homologação da RC3](hub-rc3-validation.md) distingue o teste no Arch com systemd do ciclo de modpack real em Linux. A aprovação de uma revisão não se estende automaticamente a outras compilações. Antes de promover a candidata, confira login online e estabilidade com jogadores no hardware de destino.
 
-Consulte no repositório os roteiros em `docs/hub-arch.md`, `docs/hub-offline.md` e `docs/hub-paridade.md`.
+Consulte a [operação no Arch](hub-arch.md), o [gerenciamento de instâncias](hub-offline.md) e a [paridade administrativa](hub-paridade.md).
