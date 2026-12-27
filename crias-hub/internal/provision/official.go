@@ -131,21 +131,45 @@ func (src officialSource) download(ctx context.Context, r *InstallReport) ([]byt
 func InstallOfficial(ctx context.Context, s GameSpec, h instances.Hardware, apply bool) (InstallReport, error) {
 	return installDistribution(ctx, s, h, apply, nil)
 }
+
+type distributionSnapshot struct {
+	spec GameSpec
+	url  string
+	data []byte
+}
+
 func installDistribution(ctx context.Context, s GameSpec, h instances.Hardware, apply bool, pack *serverPack) (InstallReport, error) {
 	return stageGame(ctx, s, h, apply, pack, func(r *InstallReport) ([]byte, error) {
 		if s.File != "" {
 			return nil, errors.New("não combine -official e -file")
 		}
+		key := s
+		key.download = nil
+		key.SHA256 = ""
+		key.AcceptEULA = false
+		if snap := s.download; snap != nil {
+			if apply && snap.spec == key && snap.data != nil {
+				r.URL = snap.url
+				return snap.data, nil
+			}
+		}
 		download, cancel := context.WithTimeout(ctx, 4*time.Minute)
 		defer cancel()
+		var data []byte
+		var err error
 		if s.Loader != "" || s.LoaderVersion != "" || s.InstallerVersion != "" {
 			url, e := loaderURL(s)
 			if e != nil {
 				return nil, e
 			}
 			r.URL = url
-			return (officialSource{}).get(download, url, packageLimit)
+			data, err = (officialSource{}).get(download, url, packageLimit)
+		} else {
+			data, err = (officialSource{}).download(download, r)
 		}
-		return (officialSource{}).download(download, r)
+		if !apply && s.download != nil && err == nil {
+			*s.download = distributionSnapshot{spec: key, url: r.URL, data: data}
+		}
+		return data, err
 	})
 }

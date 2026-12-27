@@ -203,12 +203,22 @@ func serviceCheck(args []string) error {
 	return nil
 }
 
-func gameInstall(args []string) error {
+func gameInstall(action string, args []string) error {
 	if os.Geteuid() == 0 || os.Getuid() != os.Geteuid() {
 		return errors.New("instale como usuário do jogo, sem sudo")
 	}
 	var s fleetops.GameSpec
-	f := flag.NewFlagSet("game-install", flag.ContinueOnError)
+	f := flag.NewFlagSet(action, flag.ContinueOnError)
+	var opts setupOptions
+	var apply bool
+	if action == "setup" {
+		f.BoolVar(&opts.start, "start", false, "iniciar em primeiro plano após instalar")
+		f.BoolVar(&opts.deps, "install-deps", false, "instalar dependências do plano via sudo e pacman no Arch")
+		f.StringVar(&opts.confirm, "confirm", "", "código da prévia para aplicar")
+		f.BoolVar(&opts.accept, "accept-eula", false, "aceitar https://aka.ms/MinecraftEULA")
+	} else {
+		f.BoolVar(&apply, "apply", false, "publicar instalação")
+	}
 	f.StringVar(&s.Game, "game", "", "minecraft ou terraria")
 	f.StringVar(&s.Version, "version", "", "versão Minecraft")
 	pack := f.String("mrpack", "", "pacote Modrinth local para servidor")
@@ -223,7 +233,7 @@ func gameInstall(args []string) error {
 	f.StringVar(&s.SHA256, "sha256", "", "SHA-256 esperado")
 	f.StringVar(&s.Output, "output", "", "pasta nova")
 	f.IntVar(&s.Port, "port", 0, "porta TCP")
-	apply := f.Bool("apply", false, "publicar instalação")
+
 	if e := f.Parse(args); e != nil {
 		return e
 	}
@@ -231,7 +241,7 @@ func gameInstall(args []string) error {
 		if *official || s.File != "" {
 			return errors.New("-mrpack substitui -file e -official")
 		}
-		if (*apply || *packHash != "") && !shaRE.MatchString(*packHash) {
+		if (apply || *packHash != "") && !shaRE.MatchString(*packHash) {
 			return errors.New("confira -pack-sha256")
 		}
 	} else if *packHash != "" || *optional {
@@ -240,21 +250,26 @@ func gameInstall(args []string) error {
 	if f.NArg() != 0 || (*pack == "" && *official == (s.File != "")) || s.Output == "" {
 		return errors.New("use apenas uma origem entre -mrpack, -official e -file e informe -output")
 	}
-	if (*apply || (!*official && *pack == "") || s.SHA256 != "") && !shaRE.MatchString(s.SHA256) {
+	if (apply || (!*official && *pack == "") || s.SHA256 != "") && !shaRE.MatchString(s.SHA256) {
 		return errors.New("informe -sha256 com 64 dígitos hexadecimais minúsculos")
 	}
 	h, e := instances.DetectHardware()
 	if e != nil {
 		return e
 	}
-	var report fleetops.InstallReport
-	if *pack != "" {
-		report, e = fleetops.InstallPack(context.Background(), s, h, *pack, *packHash, *optional, *apply)
-	} else if *official {
-		report, e = fleetops.InstallOfficial(context.Background(), s, h, *apply)
-	} else {
-		report, e = fleetops.InstallVanilla(s, h, *apply)
+	install := func(spec fleetops.GameSpec, expected string, publish bool) (fleetops.InstallReport, error) {
+		if *pack != "" {
+			return fleetops.InstallPack(context.Background(), spec, h, *pack, expected, *optional, publish)
+		}
+		if *official {
+			return fleetops.InstallOfficial(context.Background(), spec, h, publish)
+		}
+		return fleetops.InstallVanilla(spec, h, publish)
 	}
+	if action == "setup" {
+		return setupGame(s, h, *pack, *packHash, opts, install, os.Stdout)
+	}
+	report, e := install(s, *packHash, apply)
 	if e != nil && !report.Applied {
 		return e
 	}

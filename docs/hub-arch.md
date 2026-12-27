@@ -31,6 +31,37 @@ echo $?
 cat arch-report.json
 ```
 
+## Instalador unificado
+
+Disponível na compilação da branch após a RC2. Execute como usuário do jogo em uma pasta privada. Escolha uma origem confiável e um destino absoluto novo. O diretório pai precisa existir, pertencer ao usuário e impedir escrita por terceiros. Para cada servidor adicional, escolha outra pasta e outra porta com `-port`.
+
+### 1. Conferir o plano
+
+Escolha um exemplo. A prévia consulta o host, verifica a porta e baixa a distribuição para conferir o conteúdo quando necessário. Ela não publica arquivos, executa instaladores de jogos nem instala pacotes.
+
+```sh
+./bin/crias-hubctl setup -game minecraft -version 1.21.1 -official -output "$HOME/lab-minecraft"
+./bin/crias-hubctl setup -game minecraft -mrpack "$HOME/servidor.mrpack" -output "$HOME/lab-pack" -port 25566
+./bin/crias-hubctl setup -game terraria -official -build 1449 -output "$HOME/lab-terraria"
+```
+
+- Confira `Server`, hashes, memória, rede e `Host.Missing`. Inventário indisponível significa que os pacotes não foram verificados. `JavaAvailable` indica se o Hub encontrou a versão exigida pelo Minecraft.
+- Para um JAR vanilla ou ZIP local, substitua `-official` e eventual `-build` por `-file ARQUIVO -sha256 HASH`. Mantenha a versão do Minecraft. Para Minecraft oficial com loader, acrescente `-loader fabric`, `quilt`, `forge` ou `neoforge` para resolver a versão. O MRPack define versão e loader pelo índice. Revise os opcionais antes de usar `-include-optional`.
+- No Arch, acrescente `-install-deps` já na prévia para incluir os pacotes do plano do host. A aplicação requer sudo para a transação interativa do pacman quando faltam pacotes. O Hub verifica os serviços de jogos ativos antes dessa transação. Pacotes instalados permanecem se uma etapa posterior falhar.
+- Para iniciar em primeiro plano no fim, inclua `-start` desde a prévia. Minecraft começa em loopback. Terraria pode escutar em todas as interfaces. Restrinja a rede antes da partida. A senha fica em `config/serverconfig.txt`.
+
+### 2. Confirmar e verificar
+
+Repita o mesmo comando com os argumentos de `Next`. Para Minecraft, leia a [EULA](https://aka.ms/MinecraftEULA) e use `-accept-eula` apenas se concordar. Exemplo para a primeira prévia, substituindo CODIGO pelo campo `Confirm`.
+
+```sh
+./bin/crias-hubctl setup -game minecraft -version 1.21.1 -official -output "$HOME/lab-minecraft" -confirm CODIGO -accept-eula
+```
+
+A aplicação recalcula o plano e exige nova revisão se ele mudar. A distribuição oficial é baixada novamente nessa execução e reutilizada em memória até a instalação. O Hub publica a pasta sem substituir um destino existente. `Server.Applied` indica publicação. `Ready` indica que o inicializador validou a configuração e o comando de partida. A disponibilidade para jogadores depende do processo real.
+
+Depois da publicação, `Next` contém os argumentos de partida para o controlador. Se a verificação falhar, preserve a pasta, corrija a causa e tente primeiro `minecraft-launch` ou `terraria-launch` sem `-exec`. Para outro erro antes da publicação, refaça a prévia. O comando não instala o próprio Hub, registra perfis na TUI, cria contas ou ativa unidades systemd.
+
 ## Administração de uma cópia isolada
 
 Substitua a pasta pelo caminho absoluto da cópia do jogo. Use o usuário proprietário. Comece com os itens de consulta. Para mudanças, confira a prévia e use a cópia com o servidor parado.

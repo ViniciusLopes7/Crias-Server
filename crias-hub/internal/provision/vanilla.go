@@ -21,7 +21,16 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// WithDownloadReuse keeps one official archive in memory for the two
+// sequential passes of setup. The second pass still validates the pinned hash.
+func (s GameSpec) WithDownloadReuse() GameSpec {
+	s.download = new(distributionSnapshot)
+	return s
+}
+
 type GameSpec struct {
+	download         *distributionSnapshot
+	AcceptEULA       bool   `json:"-"`
 	QuietInstaller   bool   `json:"-"`
 	Loader           string `json:",omitempty"`
 	LoaderVersion    string `json:",omitempty"`
@@ -141,7 +150,8 @@ func stageGame(ctx context.Context, spec GameSpec, h instances.Hardware, apply b
 			}
 			runtime := fmt.Sprintf("MINECRAFT_VERSION=%s\nMINECRAFT_LOADER=%s\nSERVER_JAR=%s\nMIN_RAM=512M\nMAX_RAM=%dM\nNATIVE_OVERHEAD_MB=512\n", r.Version, loader, jar, r.HeapMiB)
 			props := fmt.Sprintf("server-ip=127.0.0.1\nserver-port=%d\nonline-mode=true\nenable-rcon=false\nenable-query=false\nlevel-name=world\nmax-players=%d\nview-distance=%d\nsimulation-distance=%d\n", r.Port, r.Players, h.ViewDistance, h.SimulationDistance)
-			for name, b := range map[string][]byte{"runtime.env": []byte(runtime), "server.properties": []byte(props), "eula.txt": []byte("eula=false\n")} {
+			eula := fmt.Sprintf("eula=%t\n", spec.AcceptEULA)
+			for name, b := range map[string][]byte{"runtime.env": []byte(runtime), "server.properties": []byte(props), "eula.txt": []byte(eula)} {
 				if e = os.WriteFile(filepath.Join(stage, name), b, 0600); e != nil {
 					return r, e
 				}

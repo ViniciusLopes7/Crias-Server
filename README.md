@@ -13,6 +13,16 @@ Use o [guia da RC2](docs/hub-rc.md) para instalar em uma pasta privada ou [compi
 ./bin/crias-tui-next --telemetry
 ```
 
+## Instalar um servidor
+
+Na branch de desenvolvimento após a RC2, o [instalador unificado em Go](docs/hub-arch.md#instalador-unificado) reúne a prévia, as dependências opcionais do Arch, a instalação e a verificação de partida. Compile a branch para usar o novo comando. O ZIP da RC2 continua com os comandos separados.
+
+```sh
+./bin/crias-hubctl setup -game minecraft -version 1.21.1 -official -output "$HOME/lab-minecraft"
+```
+
+Para gerenciar várias instâncias pelo painel, use o fluxo abaixo. Os servidores independentes criados por `setup` ficam fora do cadastro da TUI.
+
 ## Configurar Minecraft
 
 Confira as dependências com `./bin/crias-hubctl host-plan -game minecraft -version 1.20.1`. Ajuste a versão para o seu pacote. Apenas a aplicação de dependências com `host-install -apply` requer administração do sistema. Confira a lista antes de autorizar o pacman.

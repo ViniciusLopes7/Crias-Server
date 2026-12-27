@@ -29,7 +29,7 @@ func runHost(interactive bool, program string, args ...string) (string, error) {
 	cmd.Stderr = os.Stderr
 	if interactive {
 		cmd.Stdin = os.Stdin
-		cmd.Stdout = os.Stdout
+		cmd.Stdout = os.Stderr
 		return "", cmd.Run()
 	}
 	out, err := cmd.Output()
@@ -52,7 +52,7 @@ func installMissing(p plan, run hostCommand) error {
 		return err
 	}
 	if len(p.Missing) == 0 {
-		fmt.Println("Pacotes do plano já instalados.")
+		fmt.Fprintln(os.Stderr, "Pacotes do plano já instalados.")
 		return nil
 	}
 	// Resolve all targets before opening an interactive pacman transaction.
@@ -66,7 +66,7 @@ func installMissing(p plan, run hostCommand) error {
 	if strings.TrimSpace(units) != "" {
 		return errors.New("há serviços de jogos ativos ou em transição; nenhum serviço foi parado")
 	}
-	fmt.Println("Pacotes ausentes:", strings.Join(p.Missing, " "))
+	fmt.Fprintln(os.Stderr, "Pacotes ausentes:", strings.Join(p.Missing, " "))
 	if _, err = run(true, pacman, append([]string{"-S", "--needed"}, p.Missing...)...); err != nil {
 		return fmt.Errorf("instalação não concluída; confira o inventário: %w", err)
 	}
@@ -76,7 +76,7 @@ func installMissing(p plan, run hostCommand) error {
 	if len(p.Missing) > 0 {
 		return fmt.Errorf("ainda ausentes: %s", strings.Join(p.Missing, " "))
 	}
-	fmt.Println("Pacotes do plano verificados.")
+	fmt.Fprintln(os.Stderr, "Pacotes do plano verificados.")
 	return nil
 }
 

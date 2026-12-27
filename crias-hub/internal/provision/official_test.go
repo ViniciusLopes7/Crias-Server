@@ -1,10 +1,12 @@
 package provision
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 )
@@ -99,5 +101,34 @@ func TestOfficialRequiresPin(t *testing.T) {
 	s := GameSpec{Game: "terraria", Build: "1458", Output: t.TempDir() + "/new"}
 	if _, e := InstallOfficial(t.Context(), s, labHost, true); e == nil || !strings.Contains(e.Error(), "SHA-256") {
 		t.Fatal(e)
+	}
+}
+
+func TestReviewedDownload(t *testing.T) {
+	file := fixtureGame(t, map[string]string{labBin: labELF(t)})
+	data, err := os.ReadFile(file.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	orig := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = orig })
+	http.DefaultTransport = gameHTTP(func(req *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data))}, nil
+	})
+	s := GameSpec{Game: "terraria", Build: "1449", Output: file.Output}.WithDownloadReuse()
+	r, err := InstallOfficial(t.Context(), s, labHost, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SHA256 = strings.Repeat("0", 64)
+	if _, err = InstallOfficial(t.Context(), s, labHost, true); err == nil {
+		t.Fatal("accepted wrong hash")
+	}
+	s.SHA256 = r.SHA256
+	result, err := InstallOfficial(t.Context(), s, labHost, true)
+	if err != nil || !result.Applied || result.URL != r.URL || calls != 1 {
+		t.Fatal(result, calls, err)
 	}
 }
