@@ -203,7 +203,7 @@ func serviceCheck(args []string) error {
 	return nil
 }
 
-func gameInstall(action string, args []string) error {
+func gameInstall(action string, args []string, out io.Writer) error {
 	if os.Geteuid() == 0 || os.Getuid() != os.Geteuid() {
 		return errors.New("instale como usuário do jogo, sem sudo")
 	}
@@ -267,11 +267,11 @@ func gameInstall(action string, args []string) error {
 		return fleetops.InstallVanilla(spec, h, publish)
 	}
 	if action == "setup" {
-		return setupGame(s, h, *pack, *packHash, opts, install, os.Stdout)
+		return setupGame(s, h, *pack, *packHash, opts, install, out)
 	}
 	report, e := install(s, *packHash, apply)
 	if e != nil && !report.Applied {
 		return e
 	}
-	return errors.Join(e, json.NewEncoder(os.Stdout).Encode(report))
+	return errors.Join(e, json.NewEncoder(out).Encode(report))
 }

@@ -26,6 +26,35 @@ func DetectHardware() (Hardware, error) {
 }
 
 func detectHardware(root fs.FS, cores int) (Hardware, error) {
+	return readHardware(root, cores, nil)
+}
+
+// Dynamic pressure is sampled separately. Never bind a confirmation to
+// continually changing free memory.
+type ResourceReport struct {
+	Hardware
+	AvailableMiB  int
+	GameBudgetMiB int
+}
+
+func Resources() (ResourceReport, error) {
+	return resources(os.DirFS("/"), runtime.NumCPU())
+}
+func resources(root fs.FS, cores int) (ResourceReport, error) {
+	var r ResourceReport
+	h, err := readHardware(root, cores, &r.AvailableMiB)
+	r.Hardware = h
+	r.GameBudgetMiB = h.GameBudget()
+	return r, err
+}
+func (h Hardware) GameBudget() int { return max(0, h.MemoryMiB-max(512, h.MemoryMiB/10)) }
+func (r ResourceReport) CheckStart(memory, cpu int) error {
+	if memory > min(r.AvailableMiB, r.GameBudgetMiB) || cpu > r.CPUPercent {
+		return fmt.Errorf("perfil exige %d MiB e %d%% de CPU, disponíveis %d MiB e %d%%", memory, cpu, min(r.AvailableMiB, r.GameBudgetMiB), r.CPUPercent)
+	}
+	return nil
+}
+func readHardware(root fs.FS, cores int, available *int) (Hardware, error) {
 	h := Hardware{CPUPercent: cores * 100}
 	raw, e := fs.ReadFile(root, "proc/meminfo")
 	if e != nil {
@@ -36,6 +65,22 @@ func detectHardware(root fs.FS, cores int) (Hardware, error) {
 		return h, errors.New("RAM indisponível")
 	}
 	h.MemoryMiB = kb / 1024
+	if available != nil {
+		*available = -1
+		for _, line := range strings.Split(string(raw), "\n") {
+			if strings.HasPrefix(line, "MemAvailable:") {
+				var v int
+				if _, err := fmt.Sscanf(line, "MemAvailable: %d kB", &v); err != nil || v < 0 {
+					return h, errors.New("MemAvailable inválida")
+				}
+				*available = min(h.MemoryMiB, v/1024)
+				break
+			}
+		}
+		if *available < 0 {
+			return h, errors.New("MemAvailable ausente")
+		}
+	}
 	const base = "sys/fs/cgroup"
 	if _, e = fs.Stat(root, base+"/cgroup.controllers"); e == nil {
 		h.CgroupV2 = true
@@ -69,6 +114,13 @@ func detectHardware(root fs.FS, cores int) (Hardware, error) {
 				if key == "memory.max" && len(parts) != 1 || key == "cpu.max" && len(parts) != 2 {
 					return h, errors.New("limite cgroup inválido")
 				}
+				var period int64
+				if key == "cpu.max" {
+					period, err = strconv.ParseInt(parts[1], 10, 64)
+					if err != nil || period <= 0 {
+						return h, errors.New("período de CPU inválido")
+					}
+				}
 				if parts[0] == "max" {
 					continue
 				}
@@ -78,9 +130,30 @@ func detectHardware(root fs.FS, cores int) (Hardware, error) {
 				}
 				if key == "memory.max" {
 					h.MemoryMiB = min(h.MemoryMiB, int(n>>20))
+					if available != nil {
+						b, e := fs.ReadFile(root, dir+"/memory.current")
+						if e != nil {
+							return h, e
+						}
+						used, e := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+						if e != nil || used < 0 {
+							return h, errors.New("memory.current inválida")
+						}
+						if stats, e := fs.ReadFile(root, dir+"/memory.stat"); e == nil {
+							for _, line := range strings.Split(string(stats), "\n") {
+								if text, ok := strings.CutPrefix(line, "inactive_file "); ok {
+									cache, e := strconv.ParseInt(text, 10, 64)
+									if e == nil && cache > 0 {
+										used -= min(cache, used) / 2
+									}
+									break
+								}
+							}
+						}
+						*available = min(*available, int(max(0, n-used)>>20))
+					}
 				} else {
-					period, err := strconv.ParseInt(parts[1], 10, 64)
-					if err != nil || period <= 0 || n > 1<<55 {
+					if n > 1<<55 {
 						return h, errors.New("período ou cota inválida")
 					}
 					h.CPUPercent = min(h.CPUPercent, int(n*100/period))
@@ -114,6 +187,8 @@ func detectHardware(root fs.FS, cores int) (Hardware, error) {
 }
 
 type TunePlan struct {
+	Mode                           Mode
+	SessionMiB                     int
 	Host                           Hardware
 	ReserveMiB, OtherMiB, OtherCPU int
 	Before, After                  Server
@@ -122,7 +197,13 @@ type TunePlan struct {
 }
 
 func (s *Store) Tune(id string, h Hardware, confirm string) (TunePlan, error) {
-	p := TunePlan{Host: h}
+	return s.TuneSession(id, h, Parallel, h.GameBudget(), confirm)
+}
+func (s *Store) TuneSession(id string, h Hardware, mode Mode, memory int, confirm string) (TunePlan, error) {
+	p := TunePlan{Host: h, Mode: mode, SessionMiB: memory}
+	if mode > Parallel || memory < 1024 {
+		return p, errors.New("orçamento ou modo inválido")
+	}
 	entry := s.Entries[id]
 	if entry == nil {
 		return p, errors.New("instância ausente")
@@ -130,18 +211,21 @@ func (s *Store) Tune(id string, h Hardware, confirm string) (TunePlan, error) {
 	p.Before = entry.Server
 	p.After = p.Before
 	for key, other := range s.Entries {
-		if key != id {
+		if key != id && mode == Parallel {
 			p.OtherMiB += other.Server.Limit
 			p.OtherCPU += other.Server.CPU
 		}
 	}
 	p.ReserveMiB = max(512, h.MemoryMiB/10)
-	budget := h.MemoryMiB - p.ReserveMiB
+	budget := min(h.GameBudget(), memory)
 	count := len(s.Entries)
+	if mode == Exclusive {
+		count = 1
+	}
 	p.After.Limit = min(16384, budget/count, budget-p.OtherMiB)
 	p.After.CPU = min(400, h.CPUPercent/count, h.CPUPercent-p.OtherCPU)
 	if p.After.Limit < 1024 || p.After.CPU < 1 {
-		return p, errors.New("sem capacidade para os perfis simultâneos")
+		return p, errors.New("sem capacidade para os perfis neste modo")
 	}
 	p.After.Heap = p.After.Limit - max(512, p.After.Limit/4)
 	if e := (Fleet{Servers: []Server{p.After}}).Validate(); e != nil {

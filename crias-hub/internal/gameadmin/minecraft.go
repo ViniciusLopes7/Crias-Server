@@ -13,11 +13,11 @@ import (
 
 // Use the same JDK selection and effective cgroup budget as the profile manager.
 func MinecraftLaunch(dir string, proc fs.FS) (Launch, error) {
-	h, e := instances.DetectHardware()
+	h, e := instances.Resources()
 	if e != nil {
 		return Launch{}, e
 	}
-	return minecraftLaunch(dir, proc, h.MemoryMiB, instances.PlanJava)
+	return minecraftLaunch(dir, proc, min(h.AvailableMiB, h.MemoryMiB), instances.PlanJava)
 }
 
 func minecraftLaunch(dir string, proc fs.FS, limit int, selectJava func(string) instances.JavaPlan) (Launch, error) {

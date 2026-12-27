@@ -25,6 +25,7 @@ type liveState struct {
 	closed    bool
 }
 type liveModel struct {
+	tuning               instances.TunePlan
 	backupPanel          backupResult
 	logs                 logView
 	reconcile            syncReview
@@ -79,6 +80,12 @@ func (m liveModel) perform() tea.Msg {
 	var err error
 	message := "Operação concluída"
 	switch m.pending {
+	case "tune":
+		if len(before) > 0 || m.tuning.Confirm == "" || s != m.tuning.Before {
+			return result{before, "Perfil alterado ou ativo. Revise o ajuste."}
+		}
+		_, err = m.planTune(s, m.tuning.Confirm)
+		message = "Ajuste salvo no catálogo local."
 	case "sync":
 		message, err = m.syncProfiles()
 	case "provision":
@@ -133,6 +140,7 @@ func (m liveModel) perform() tea.Msg {
 	case "start":
 		f := j.Store.Fleet(m.fleet.Budget.Memory)
 		f.Mode = m.fleet.Mode
+		f.Budget.CPU = min(f.Budget.CPU, m.fleet.Budget.CPU)
 		err = new(instances.Controller).Apply(f, s.ID, j)
 	case "backup":
 		var key string
@@ -240,6 +248,10 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.pack.step = "review"
 		}
 	case result:
+		if m.pending == "tune" {
+			m.fleet.Servers = m.state.java.Store.Fleet(m.fleet.Budget.Memory).Servers
+			m.tuning = instances.TunePlan{}
+		}
 		if m.pending == "update" {
 			m.pack = packScreen{}
 		}
@@ -454,6 +466,22 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.state.mu.Lock()
 			m.readings = m.state.java.History(s.ID)
 			m.state.mu.Unlock()
+		case "o":
+			if len(m.fleet.Running) > 0 {
+				m.msg = "Pare as JVMs antes do ajuste."
+				break
+			}
+			p, err := m.planTune(s, "")
+			if err != nil {
+				m.msg = err.Error()
+				break
+			}
+			if p.Confirm == "" {
+				m.msg = "Perfil já ajustado."
+				break
+			}
+			m.tuning = p
+			m.pending = "tune"
 		case "t":
 			m.telemetry = !m.telemetry
 			m.state.mu.Lock()
@@ -610,8 +638,11 @@ func (m liveModel) View() tea.View {
 		if !m.busy && m.pending != "" {
 			lines = append(lines, "Enter confirma  |  Esc cancela")
 		} else if !m.busy {
-			lines = append(lines, "↑ ↓ escolher   Enter iniciar/parar   b backup   r restaurar", "c console  l logs  s systemd  i instalar  m modo  q sair", "h versões  u atualizar  v reverter  t CPU/RAM  d disco", "e perfil  p retenção  g histórico  j jogo  f teste  a agenda", "n provisionar  y sincronizar  w diagnóstico")
+			lines = append(lines, "↑ ↓ escolher   Enter iniciar/parar   b backup   r restaurar", "c console  l logs  s systemd  i instalar  m modo  q sair", "h versões  u atualizar  v reverter  t telemetria  d disco", "e perfil  p retenção  g histórico  j jogo  f teste  a agenda", "n provisionar  y sincronizar  w diagnóstico  o ajustar")
 		}
+	}
+	if m.pending == "tune" && m.width >= 64 && m.height >= 17 {
+		lines = m.tuneLines()
 	}
 	if m.pending == "sync" && m.width >= 64 && m.height >= 17 {
 		lines = m.syncLines()

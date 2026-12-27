@@ -16,7 +16,7 @@ func configuration(action string, args []string) error {
 		if len(args) != 0 {
 			return errors.New("use hardware-report sem argumentos")
 		}
-		h, e := instances.DetectHardware()
+		h, e := instances.Resources()
 		if e != nil {
 			return e
 		}

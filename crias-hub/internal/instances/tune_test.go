@@ -60,3 +60,50 @@ func TestTune(t *testing.T) {
 		t.Fatal(applied, e)
 	}
 }
+
+func TestPressureAndQuota(t *testing.T) {
+	m := fstest.MapFS{
+		"proc/meminfo":                            {Data: []byte("MemTotal: 8388608 kB\nMemAvailable: 5242880 kB\n")},
+		"proc/self/cgroup":                        {Data: []byte("0::/slice/game\n")},
+		"sys/fs/cgroup/cgroup.controllers":        {},
+		"sys/fs/cgroup/slice/cpu.max":             {Data: []byte("75000 100000")},
+		"sys/fs/cgroup/slice/memory.max":          {Data: []byte("4294967296")},
+		"sys/fs/cgroup/slice/memory.current":      {Data: []byte("3221225472")},
+		"sys/fs/cgroup/slice/memory.stat":         {Data: []byte("inactive_file 536870912\n")},
+		"sys/fs/cgroup/slice/game/memory.max":     {Data: []byte("2147483648")},
+		"sys/fs/cgroup/slice/game/memory.current": {Data: []byte("0")},
+	}
+	r, e := resources(m, 8)
+	if e != nil || r.MemoryMiB != 2048 || r.AvailableMiB != 1280 || r.CPUPercent != 75 || r.GameBudgetMiB != 1536 {
+		t.Fatal(r, e)
+	}
+	if r.CheckStart(1281, 75) == nil || r.CheckStart(1024, 76) == nil || r.CheckStart(1280, 75) != nil {
+		t.Fatal("limits")
+	}
+	m["sys/fs/cgroup/slice/memory.current"].Data = []byte("0")
+	if current, e := detectHardware(m, 8); e != nil || current != r.Hardware {
+		t.Fatal("pressure changed the stable profile")
+	}
+	m["sys/fs/cgroup/slice/cpu.max"].Data = []byte("max 0")
+	if _, err := resources(m, 8); err == nil {
+		t.Fatal("bad period")
+	}
+}
+
+func TestSessionTuning(t *testing.T) {
+	s := fixtureStore(t)
+	h := Hardware{MemoryMiB: 8192, CPUPercent: 400}
+	p, e := s.TuneSession("alpha", h, Exclusive, 4096, "")
+	if e != nil || p.After.Limit != 4096 || p.After.CPU != 400 || p.After.Heap != 3072 || p.OtherMiB != 0 {
+		t.Fatal(p, e)
+	}
+	if _, e = s.TuneSession("alpha", h, Parallel, 4096, p.Confirm); e == nil {
+		t.Fatal("changed mode")
+	}
+	if _, e = s.TuneSession("alpha", h, Exclusive, 4095, p.Confirm); e == nil {
+		t.Fatal("changed budget")
+	}
+	if _, e = s.TuneSession("alpha", h, Exclusive, 4096, p.Confirm); e != nil {
+		t.Fatal(e)
+	}
+}

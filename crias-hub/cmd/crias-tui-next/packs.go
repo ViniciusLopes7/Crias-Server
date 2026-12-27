@@ -154,6 +154,9 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					spec.Limit = m.fleet.Budget.Memory
 					spec.Heap = max(512, spec.Limit-1024)
 				}
+				if m.fleet.Budget.CPU > 0 {
+					spec.CPU = min(spec.CPU, m.fleet.Budget.CPU)
+				}
 				w.spec = spec
 				w.input = ""
 				w.step = "file"

@@ -31,12 +31,24 @@ echo $?
 cat arch-report.json
 ```
 
-## Assistente de instâncias
-
-Para gerenciar servidores Minecraft pelo painel, use a compilação de desenvolvimento após a RC2. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). O último argumento é o orçamento da sessão em MiB. Use um valor compatível com a memória disponível depois de reservar recursos para o sistema.
+Para gerar e testar o instalador autônomo na pasta de saída, já com o par de binários compilado, use
 
 ```sh
-./bin/crias-tui-next --instances "$HOME/crias-lab" setup 4096
+./bin/crias-hubctl native-pack -dir "$PWD/bin" -output "$PWD/hub-native.zip"
+./bin/crias-hubctl quick-pack -file "$PWD/hub-native.zip" -output "$PWD/crias-install"
+sha256sum crias-install > crias-install.sha256
+./crias-install -root "$PWD/lab" -no-open
+./lab/native/bin/crias-hubctl welcome -root "$PWD/lab"
+```
+
+O menu oferece nova instância Minecraft, painel e Terraria dedicado. No Terraria, informe a build oficial, confira o SHA-256 e confirme a instalação. Voltar à opção do Terraria abre o painel da instalação existente. As opções completas de dependências e origens ficam em `setup` do controlador.
+
+## Assistente de instâncias
+
+Para gerenciar servidores Minecraft pelo painel, use a compilação de desenvolvimento após a RC2. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. O menu aceita `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.
+
+```sh
+./bin/crias-tui-next --instances "$HOME/crias-lab" setup auto
 ```
 
 1. Dê um ID único ao servidor, como `aventura`. Use de 1 a 24 letras minúsculas, dígitos ou hífens, começando por uma letra.
@@ -84,7 +96,7 @@ sudo /usr/local/bin/crias-hubctl host-deploy -sha256 HASH -confirm CODIGO < "$HO
 
 O controlador lê o ZIP pela entrada padrão e confere seu hash, a integridade da árvore, o perfil, a EULA, os arquivos de partida e a configuração local com RCON e Query desligados. Reserve espaço no volume de destino para o ZIP, seu conteúdo extraído e 1 GiB de margem. A publicação troca o diretório vazio por uma cópia preparada com o proprietário do serviço. Um destino ocupado bloqueia o processo. A origem permanece intacta.
 
-Se houver falha antes da publicação, confira se a unidade está inativa e a pasta continua vazia antes de repetir. Se os dados já estiverem presentes, inspecione a cópia. A importação é para a primeira instalação. O catálogo e o serviço têm mundos independentes e não se sincronizam.
+Se houver falha antes da publicação, confira se a unidade está inativa e a pasta continua vazia antes de repetir. Se os dados já estiverem presentes, inspecione a cópia. A importação é para a primeira instalação. O catálogo e o serviço têm mundos independentes e não se sincronizam. Quando o systemd informa a unidade carregada, a partida local desse ID fica bloqueada mesmo com a unidade parada. Use o painel de serviços para operar a cópia do host.
 
 ### Primeira partida supervisionada
 

@@ -233,11 +233,22 @@ func manage(args []string) error {
 		}
 		val, e = s.Snapshot(op, v.ID, a[1], "", &instances.Entry{Server: v})
 	case (op == "session" || op == "live" || op == "setup") && len(a) == 1 || op == "live" && (len(a) == 3 || len(a) == 4 && a[3] == "--accept-eula"):
+		h, err := instances.DetectHardware()
+		if err != nil {
+			return err
+		}
 		mem, err := strconv.Atoi(a[0])
+		if a[0] == "auto" {
+			mem, err = h.GameBudget(), nil
+		}
+		if mem > h.GameBudget() {
+			return fmt.Errorf("orçamento máximo %d MiB, use auto", h.GameBudget())
+		}
 		if err != nil || mem < 1024 {
 			return errors.New("informe orçamento MiB")
 		}
 		f := s.Fleet(mem)
+		f.Budget.CPU = h.CPUPercent
 		if err = f.Validate(); err != nil && (op == "session" || len(f.Servers) > 0) {
 			return err
 		}
@@ -304,7 +315,9 @@ func session(ctx context.Context, j *instances.Java, f instances.Fleet) (err err
 			var e error
 			switch {
 			case len(a) == 2 && (a[0] == "start" || a[0] == "parallel"):
+				cpu := f.Budget.CPU
 				f = j.Store.Fleet(f.Budget.Memory)
+				f.Budget.CPU = min(f.Budget.CPU, cpu)
 				if a[0] == "parallel" {
 					f.Mode = instances.Parallel
 				}

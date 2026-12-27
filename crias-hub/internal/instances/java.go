@@ -119,6 +119,9 @@ func (j *Java) Preflight(s Server) error {
 			return err
 		}
 		u := rows[0]
+		if u.Load == "loaded" {
+			return fmt.Errorf("%s já existe no host. Use s para evitar duas versões do mundo", s.Unit())
+		}
 		if u.Load != "not-found" && u.Active != "inactive" && u.Active != "failed" {
 			return fmt.Errorf("confira %s no painel systemd antes de iniciar localmente", s.Unit())
 		}
@@ -203,6 +206,26 @@ func (j *Java) Logs(id string) (string, error) {
 	return string(buf), e
 }
 func (j *Java) StartReady(s Server) error {
+	resources, err := Resources()
+	if err != nil {
+		return err
+	}
+	cpu, memory := s.CPU, s.Limit
+	active, err := j.Active()
+	if err != nil {
+		return err
+	}
+	for id := range active {
+		other := j.Store.Entries[id].Server
+		cpu += other.CPU
+		memory += other.Limit
+	}
+	if memory > resources.GameBudgetMiB {
+		return errors.New("orçamento de RAM do host excedido")
+	}
+	if err = resources.CheckStart(s.Limit, cpu); err != nil {
+		return err
+	}
 	if e := j.Preflight(s); e != nil {
 		return e
 	}

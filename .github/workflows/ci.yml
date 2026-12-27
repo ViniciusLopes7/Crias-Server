@@ -268,6 +268,12 @@ jobs:
       - name: Assemble verified Hub ZIP
         run: |
           "$RUNNER_TEMP/crias-hubctl" native-pack -dir "$RUNNER_TEMP" -output "$RUNNER_TEMP/hub-native.zip"
+          cd "$RUNNER_TEMP"
+          ./crias-hubctl quick-pack -file hub-native.zip -output crias-install
+          sha256sum crias-install > crias-install.sha256
+          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/test-quick" -no-open
+          cmp crias-tui-next test-quick/native/bin/crias-tui-next
+          cmp crias-hubctl test-quick/native/bin/crias-hubctl
       - name: Boot and test Arch VM
         env:
           CRIAS_HUB_SYSTEMD_TEST: ${{ runner.temp }}/hub-systemd.test
@@ -284,7 +290,10 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: native-hub
-          path: ${{ runner.temp }}/hub-native.zip
+          path: |
+            ${{ runner.temp }}/hub-native.zip
+            ${{ runner.temp }}/crias-install
+            ${{ runner.temp }}/crias-install.sha256
           if-no-files-found: error
       - name: Preserve QEMU diagnostics
         if: always()
@@ -637,6 +646,10 @@ jobs:
             missing=1
           fi
 
+          for name in hub-native.zip crias-install crias-install.sha256; do
+            test -s "artifacts/$name" || missing=1
+          done
+
           # Checksum re-verification dos artifacts que tem .sha256
           echo "=== Verificando checksums por-artifact ==="
           for sha_file in artifacts/*.sha256; do
@@ -659,7 +672,7 @@ jobs:
         run: |
           mkdir -p release-assets/agent release-assets/bot
 
-          mv artifacts/hub-native.zip release-assets/
+          mv artifacts/hub-native.zip artifacts/crias-install artifacts/crias-install.sha256 release-assets/
           # Agent binaries + checksums
           mv artifacts/crias-agent-* release-assets/agent/ 2>/dev/null || true
 
@@ -688,7 +701,7 @@ jobs:
           rm -rf release-assets/_pkg
           # Global checksum (não inclui sha256sums.txt no find — é o arquivo de saída)
           cd release-assets
-          find . -type f \( -name '*.zip' -o -name 'crias-agent-*' \) \
+          find . -type f \( -name '*.zip' -o -name 'crias-install*' -o -name 'crias-agent-*' \) \
             -exec sha256sum {} \; | sed 's|  \./|  |' > sha256sums.txt
           cat sha256sums.txt
 
@@ -726,7 +739,7 @@ jobs:
           RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
         run: |
           # CICD-001: todos os usos da tag via env var
-          assets=(release-assets/hub-native.zip)
+          assets=(release-assets/hub-native.zip release-assets/crias-install release-assets/crias-install.sha256)
           # Agent binaries
           for f in release-assets/agent/*; do
             [ -f "$f" ] && assets+=("$f")
@@ -761,13 +774,14 @@ jobs:
           | `crias-agent-linux-amd64.sha256` | Checksum do agente |
           | `crias-bot.zip` | Source do bot Python + Dockerfile (faça `docker build` local) |
           | `crias-server-full.zip` | Repo completo (com docs, tests, workflows) |
+          | `crias-install` e `crias-install.sha256` | Instalador autônomo do Hub Linux AMD64 e checksum |
           | `hub-native.zip` | Hub Go Linux AMD64 |
           | `crias-server-slim.zip` | Repo sem docs/tests/workflows (mais leve) |
           | `sha256sums.txt` | Checksums de todos os artefatos |
 
           ## Instalação
 
-          Confira o SHA-256 de hub-native.zip, extraia em uma pasta nova e execute bin/crias-tui-next --help sem sudo.
+          Baixe crias-install e crias-install.sha256 na mesma pasta e execute `sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install` sem sudo.
 
           ## Verificação
 
@@ -792,4 +806,5 @@ jobs:
         with:
           subject-path: |
             release-assets/*.zip
+            release-assets/crias-install
             release-assets/agent/crias-agent-*

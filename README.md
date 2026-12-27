@@ -2,6 +2,22 @@
 
 O Hub Go C03 RC2 administra servidores Minecraft e Terraria no Arch Linux x86-64. O painel e o controlador são os dois executáveis do produto. Java é necessário para Minecraft. O tModLoader requer .NET compatível.
 
+## Instalação rápida
+
+Linux x86-64, conta comum. Na primeira release estável que incluir `crias-install` e `crias-install.sha256`, use o comando abaixo. O ZIP antigo da RC2 não inclui esse instalador. Se a [release estável](https://github.com/ViniciusLopes7/Crias-Server/releases/latest) ainda não tiver os dois arquivos, use o instalador de teste fornecido separadamente ou [compile a branch](docs/hub-arch.md#pelo-repositório).
+
+```sh
+(cd "$(mktemp -d "$HOME/crias-XXXXXXXX")" && curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/latest/download/crias-install{,.sha256}' && sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install)
+```
+
+O comando baixa os arquivos em uma pasta nova na sua conta, confere o checksum e abre o menu. Guarde o nome `crias-install`. Se já tiver os dois arquivos, execute `sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install` na pasta deles. Um checksum da mesma origem detecta corrupção. Use uma versão de confiança.
+
+O instalador contém os dois executáveis e funciona sem Go, Git ou unzip. Usa `~/.local/share/crias-hub` e mantém o catálogo em `instances`. A instalação do Hub não instala Java, não cria contas e não inicia jogos. Para atualizar com outro instalador conferido, use `./crias-install -update`. A opção `-no-open` encerra após a instalação. Reabra o menu com
+
+```sh
+"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome
+```
+
 ## Começar
 
 Use o [guia da RC2](docs/hub-rc.md) para instalar em uma pasta privada ou [compile a partir de um checkout limpo](docs/hub-arch.md#pelo-repositório). Confira o commit dos dois binários antes de operar um servidor. Dentro da pasta extraída, como usuário comum, execute
@@ -27,10 +43,10 @@ Para gerenciar várias instâncias pelo painel, use o fluxo abaixo. Os servidore
 
 Confira as dependências com `./bin/crias-hubctl host-plan -game minecraft -version 1.20.1`. Ajuste a versão para o seu pacote. A instalação de pacotes e o provisionamento no host exigem privilégios administrativos. Use a conta comum para o painel e os jogos. Confira a lista antes de autorizar o pacman.
 
-Para uma sessão local de exemplo, reserve um diretório privado e defina o orçamento de memória em MiB conforme o host.
+Para uma sessão local de exemplo, reserve um diretório privado e use o orçamento automático ou especifique o limite em MiB.
 
 ```sh
-./bin/crias-tui-next --instances "$HOME/crias-lab" setup 4096
+./bin/crias-tui-next --instances "$HOME/crias-lab" setup auto
 ```
 
 O [assistente de instâncias](docs/hub-arch.md#assistente-de-instâncias) da branch cria a pasta se necessário. Escolha um servidor limpo com as setas ou informe um MRPack local ou projeto como `modrinth:adrenaline`. Para abrir o painel sem entrar no assistente, substitua `setup` por `live`. Na RC2 original, use `live` e pressione `i` para instalar um pacote. Revise versão, loader, Java e hashes antes de aceitar a EULA. Em atualizações use `d` para comparar arquivos. Teste em uma cópia antes de usar um mundo existente.

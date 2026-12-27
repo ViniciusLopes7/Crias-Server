@@ -221,7 +221,11 @@ jobs:
           mkdir "$rc"
           cd "$rc"
           cp "$RUNNER_TEMP/hub-package-extract/hub-native.zip" .
-          sha256sum hub-native.zip > SHA256SUMS
+          "$RUNNER_TEMP/hub-native/crias-hubctl" quick-pack -file hub-native.zip -output crias-install
+          sha256sum crias-install > crias-install.sha256
+          sha256sum hub-native.zip crias-install > SHA256SUMS
+          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/quick-preview" -no-open
+          cmp "$RUNNER_TEMP/quick-preview/native/bin/crias-tui-next" "$RUNNER_TEMP/hub-native/crias-tui-next"
           sha256sum -c SHA256SUMS
           unzip -q hub-native.zip -d extracted
           for tool in crias-hubctl crias-tui-next; do

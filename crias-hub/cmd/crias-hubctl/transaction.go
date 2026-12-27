@@ -125,6 +125,9 @@ func imageTransaction(action, root, storeName, linkName string, apply bool, buil
 			active = "none"
 		}
 	}
+	if action == "native-verify" {
+		return nil
+	}
 	if action == "native-status" {
 		info, err := os.ReadFile(filepath.Join(store, active, "release"))
 		if err != nil {
