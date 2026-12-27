@@ -59,18 +59,14 @@ func installMissing(p plan, run hostCommand) error {
 	if _, err := run(false, pacman, append([]string{"-Sp", "--needed"}, p.Missing...)...); err != nil {
 		return fmt.Errorf("resolução de dependências: %w", err)
 	}
-	units, err := run(false, systemctl, "list-units", "--no-legend", "--no-pager", "--plain", "--state=active,activating,reloading,deactivating", "minecraft.service", "minecraft@*.service", "terraria.service", "terraria@*.service")
-	if err != nil {
-		return fmt.Errorf("consulta dos serviços: %w", err)
-	}
-	if strings.TrimSpace(units) != "" {
-		return errors.New("há serviços de jogos ativos ou em transição; nenhum serviço foi parado")
+	if err := checkIdleGames(run); err != nil {
+		return err
 	}
 	fmt.Fprintln(os.Stderr, "Pacotes ausentes:", strings.Join(p.Missing, " "))
-	if _, err = run(true, pacman, append([]string{"-S", "--needed"}, p.Missing...)...); err != nil {
+	if _, err := run(true, pacman, append([]string{"-S", "--needed"}, p.Missing...)...); err != nil {
 		return fmt.Errorf("instalação não concluída; confira o inventário: %w", err)
 	}
-	if err = inventory(); err != nil {
+	if err := inventory(); err != nil {
 		return err
 	}
 	if len(p.Missing) > 0 {
@@ -98,4 +94,15 @@ func hostInstall(args []string) error {
 		fmt.Fprintln(os.Stderr, "Ferramentas externas fora desta instalação:", strings.Join(p.External, ", "))
 	}
 	return installMissing(p, runHost)
+}
+
+func checkIdleGames(run hostCommand) error {
+	units, err := run(false, systemctl, "list-units", "--no-legend", "--no-pager", "--plain", "--state=active,activating,reloading,deactivating", "minecraft.service", "minecraft@*.service", "terraria.service", "terraria@*.service")
+	if err != nil {
+		return fmt.Errorf("consulta dos serviços: %w", err)
+	}
+	if strings.TrimSpace(units) != "" {
+		return errors.New("há serviços de jogos ativos ou em transição; nenhum serviço foi parado")
+	}
+	return nil
 }

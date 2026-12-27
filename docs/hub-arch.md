@@ -73,6 +73,28 @@ Abra a opção 4 do menu inicial ou pressione F6 no painel de instâncias. Confi
 
 O relatório `host-tuning` inclui `ServiceMemoryMiB` com a memória cobrada de serviços diretamente visíveis em `system.slice` no cgroup v2. Ela pode incluir cache. Serviços em outras fatias e processos de usuário podem ficar fora da lista. O Hub já considera o uso do sistema na memória disponível e evita descontar esses números duas vezes.
 
+### Remover Bluetooth e áudio de um Arch dedicado
+
+A opção 5 do menu inicial faz uma prévia sem sudo. Use somente em um servidor que dispensa periféricos Bluetooth, rede por Bluetooth, áudio local e captura de vídeo via PipeWire. Antes de remover, confira a conexão remota e o teclado. O Hub não encerra sessões, não desliga dispositivos e não modifica o mod de voz ou o cliente dos jogadores.
+
+Para revisar pelo terminal, escolha um grupo ou ambos.
+
+```sh
+./bin/crias-hubctl host-clean -bluetooth
+./bin/crias-hubctl host-clean -audio
+./bin/crias-hubctl host-clean -bluetooth -audio
+```
+
+O Hub seleciona apenas pacotes instalados de uma lista fixa de componentes BlueZ, Blueman, PulseAudio, PipeWire e WirePlumber. Bibliotecas compartilhadas como `alsa-lib`, `bluez-libs` e `libpipewire` ficam de fora. O pacman precisa aceitar a remoção sem dependências adicionais. Uma dependência obrigatória bloqueia o grupo. Revise o outro separadamente. Se `Packages` estiver vazio, não há nada a fazer.
+
+Se aparecerem processos em `Active`, confira a sessão responsável e encerre o uso local antes de repetir. Confira `Packages` e guarde `Reinstall`. Pare os jogos e repita as mesmas opções com o token da prévia, em um terminal interativo.
+
+```sh
+sudo ./bin/crias-hubctl host-clean -bluetooth -audio -confirm TOKEN_DA_PREVIA
+```
+
+O Hub rejeita um inventário alterado ou serviços de jogos ativos no systemd. A confirmação final é do pacman. A remoção usa apenas `-R`, sem remover órfãos nem ignorar dependências. O Hub consulta os pacotes novamente ao final. Para reinstalar, execute como administrador o comando em `Reinstall`. Ele não restaura automaticamente versões, arquivos locais ou estados de serviços. Pacotes inativos podem liberar espaço em disco sem reduzir o consumo de RAM.
+
 ### ZRAM opcional para a próxima inicialização
 
 Em Arch sem swap ativa e sem configuração prévia do gerador, confira o plano de pacotes e o arquivo antes de confirmar.
@@ -88,7 +110,7 @@ O arquivo `/etc/systemd/zram-generator.conf.d/80-crias-hub.conf` define metade d
 
 ### Ajuste temporário do host após a RC3
 
-O Hub reserva o maior valor entre 512 MiB e 10% da RAM visível. Na partida, `StartBudgetMiB` também limita a nova instância à RAM disponível menos 256 MiB. Esses dois limites se combinam pelo menor valor. Para os serviços Minecraft, o Hub consulta o systemd antes de iniciar ou reiniciar e soma as cotas das outras unidades identificadas pela conta e pelo diretório do Hub. O reinício desconta a própria unidade do cálculo das cotas. A consulta é uma fotografia do momento. Evite iniciar serviços ao mesmo tempo em terminais diferentes.
+O Hub calcula uma reserva base de 10% da RAM visível, com piso de 512 MiB e teto de 1024 MiB. A folga na partida (`StartMarginMiB`) é 1/32 da RAM visível, entre 256 e 512 MiB. O teto de partida (`StartBudgetMiB`) é o menor valor entre o orçamento dos jogos e a RAM disponível menos essa folga, nunca abaixo de zero. Em 16 GiB, o orçamento é 15 GiB. Com 5600 MiB disponíveis no momento da partida, sobram até 5088 MiB para a nova instância. O perfil salvo não aumenta sozinho. Para os serviços Minecraft, o Hub consulta o systemd antes de iniciar ou reiniciar e soma as cotas das outras unidades identificadas pela conta e pelo diretório do Hub. O reinício desconta a própria unidade do cálculo das cotas. A consulta é uma fotografia do momento. Evite iniciar serviços ao mesmo tempo em terminais diferentes.
 
 Comece com o diagnóstico. As outras linhas abaixo são prévias independentes. Use apenas a opção correspondente ao seu hardware.
 

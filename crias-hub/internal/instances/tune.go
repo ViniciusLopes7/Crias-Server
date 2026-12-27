@@ -47,12 +47,17 @@ func resources(root fs.FS, cores int) (ResourceReport, error) {
 	r.GameBudgetMiB = h.GameBudget()
 	return r, err
 }
-func (h Hardware) GameBudget() int { return max(0, h.MemoryMiB-max(512, h.MemoryMiB/10)) }
+
+// Keep stored profile limits independent of short-lived boot and JVM load.
+// On larger dedicated hosts cap the baseline, not the measured usage.
+func (h Hardware) HostReserve() int { return min(h.MemoryMiB, 1024, max(512, h.MemoryMiB/10)) }
+func (h Hardware) GameBudget() int  { return max(0, h.MemoryMiB-h.HostReserve()) }
+func (h Hardware) StartMargin() int { return min(512, max(256, h.MemoryMiB/32)) }
 
 // StartBudget preserves short-term headroom even when other workloads
 // have already consumed more than the static host reservation.
 func (r ResourceReport) StartBudget() int {
-	return max(0, min(r.GameBudgetMiB, r.AvailableMiB-256))
+	return max(0, min(r.GameBudgetMiB, r.AvailableMiB-r.StartMargin()))
 }
 func (r ResourceReport) CheckStart(memory, cpu int) error {
 	if memory < 1 || cpu < 1 || memory > r.StartBudget() || cpu > r.CPUPercent {
@@ -222,7 +227,7 @@ func (s *Store) TuneSession(id string, h Hardware, mode Mode, memory int, confir
 			p.OtherCPU += other.Server.CPU
 		}
 	}
-	p.ReserveMiB = max(512, h.MemoryMiB/10)
+	p.ReserveMiB = h.HostReserve()
 	budget := min(h.GameBudget(), memory)
 	count := len(s.Entries)
 	if mode == Exclusive {

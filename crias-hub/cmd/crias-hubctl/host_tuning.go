@@ -16,18 +16,18 @@ import (
 type hostTuningReport struct {
 	instances.ResourceReport
 	instances.HostStatus
-	Swappiness, VFSCachePressure *int
-	SwapMiB, ZramSwapMiB         *int
-	Governors, Schedulers        map[string]string
-	ProcessOpenFiles             *uint64
-	NewUnitOpenFiles             int
-	ZramOnly                     bool
-	ServiceMemoryMiB             map[string]float64
-	GlobalChanges                bool
-	ReserveMiB, StartBudgetMiB   int
-	DiskTypes                    map[string]string
-	SuggestedZramMiB             int
-	Notes                        []string
+	Swappiness, VFSCachePressure               *int
+	SwapMiB, ZramSwapMiB                       *int
+	Governors, Schedulers                      map[string]string
+	ProcessOpenFiles                           *uint64
+	NewUnitOpenFiles                           int
+	ZramOnly                                   bool
+	ServiceMemoryMiB                           map[string]float64
+	GlobalChanges                              bool
+	StartMarginMiB, ReserveMiB, StartBudgetMiB int
+	DiskTypes                                  map[string]string
+	SuggestedZramMiB                           int
+	Notes                                      []string
 }
 
 func inspectHost(root fs.FS, r instances.ResourceReport) hostTuningReport {
@@ -72,7 +72,8 @@ func inspectHost(root fs.FS, r instances.ResourceReport) hostTuningReport {
 	}
 	h := hostTuningReport{ResourceReport: r, Swappiness: number("proc/sys/vm/swappiness"), VFSCachePressure: number("proc/sys/vm/vfs_cache_pressure"), Governors: scan("sys/devices/system/cpu/cpufreq/policy*/scaling_governor", false), Schedulers: scan("sys/block/*/queue/scheduler", true), NewUnitOpenFiles: instances.UnitOpenFiles}
 	h.HostStatus = instances.HostSignals(root)
-	h.ReserveMiB = r.MemoryMiB - r.GameBudgetMiB
+	h.ReserveMiB = r.HostReserve()
+	h.StartMarginMiB = r.StartMargin()
 	h.StartBudgetMiB = r.StartBudget()
 	h.DiskTypes = map[string]string{}
 	for disk := range h.Schedulers {

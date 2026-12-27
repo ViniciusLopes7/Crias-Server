@@ -86,7 +86,7 @@ func HostLines() []string {
 		return fmt.Sprintf("%.2f%s", *n, unit)
 	}
 	return []string{"HOST  /  ARCH MINIMAL", fmt.Sprintf("RAM %d MiB  |  disponível %d MiB", r.MemoryMiB, r.AvailableMiB),
-		fmt.Sprintf("Reserva compartilhada %d MiB", r.MemoryMiB-r.GameBudgetMiB),
+		fmt.Sprintf("Reserva base %d MiB | folga na partida %d MiB", r.HostReserve(), r.StartMargin()),
 		"Inclui sistema, Hub, SSH e serviços auxiliares.",
 		fmt.Sprintf("Jogos %d MiB  |  teto de partida %d MiB", r.GameBudgetMiB, r.StartBudget()),
 		"Outras instâncias também consomem o orçamento.",

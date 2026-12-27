@@ -116,3 +116,18 @@ func TestStartHeadroom(t *testing.T) {
 		}
 	}
 }
+
+func TestDedicatedHostBudget(t *testing.T) {
+	for _, tc := range []struct{ ram, avail, reserve, margin, start int }{
+		{1536, 1472, 512, 256, 1024}, {2048, 1200, 512, 256, 944},
+		{4096, 4000, 512, 256, 3584}, {8192, 8000, 819, 256, 7373},
+		{16384, 16000, 1024, 512, 15360}, {32768, 32512, 1024, 512, 31744},
+		{32768, 5600, 1024, 512, 5088}, {32768, 300, 1024, 512, 0},
+	} {
+		h := Hardware{MemoryMiB: tc.ram, CPUPercent: 400}
+		r := ResourceReport{Hardware: h, AvailableMiB: tc.avail, GameBudgetMiB: h.GameBudget()}
+		if h.HostReserve() != tc.reserve || h.StartMargin() != tc.margin || r.StartBudget() != tc.start || r.CheckStart(tc.start+1, 100) == nil {
+			t.Fatal(tc, r)
+		}
+	}
+}

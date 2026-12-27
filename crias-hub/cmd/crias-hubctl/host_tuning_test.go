@@ -30,7 +30,7 @@ func TestTuningReserveAndZram(t *testing.T) {
 		r := instances.ResourceReport{Hardware: instances.Hardware{MemoryMiB: tc.ram}, AvailableMiB: tc.ram / 2}
 		r.GameBudgetMiB = r.GameBudget()
 		h := inspectHost(root, r)
-		if h.SuggestedZramMiB != tc.suggest || h.ZramOnly || h.StartBudgetMiB != tc.ram/2-256 || h.ReserveMiB != max(512, tc.ram/10) {
+		if h.SuggestedZramMiB != tc.suggest || h.ZramOnly || h.StartBudgetMiB != tc.ram/2-r.StartMargin() || h.ReserveMiB != r.HostReserve() {
 			t.Fatal(h)
 		}
 	}
