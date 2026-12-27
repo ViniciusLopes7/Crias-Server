@@ -21,20 +21,19 @@ Na branch de desenvolvimento após a RC2, o [instalador unificado em Go](docs/hu
 ./bin/crias-hubctl setup -game minecraft -version 1.21.1 -official -output "$HOME/lab-minecraft"
 ```
 
-Para gerenciar várias instâncias pelo painel, use o fluxo abaixo. Os servidores independentes criados por `setup` ficam fora do cadastro da TUI.
+Para gerenciar várias instâncias pelo painel, use o fluxo abaixo. Os servidores independentes criados por `crias-hubctl setup` ficam fora do cadastro da TUI.
 
 ## Configurar Minecraft
 
-Confira as dependências com `./bin/crias-hubctl host-plan -game minecraft -version 1.20.1`. Ajuste a versão para o seu pacote. Apenas a aplicação de dependências com `host-install -apply` requer administração do sistema. Confira a lista antes de autorizar o pacman.
+Confira as dependências com `./bin/crias-hubctl host-plan -game minecraft -version 1.20.1`. Ajuste a versão para o seu pacote. A instalação de pacotes e o provisionamento no host exigem privilégios administrativos. Use a conta comum para o painel e os jogos. Confira a lista antes de autorizar o pacman.
 
 Para uma sessão local de exemplo, reserve um diretório privado e defina o orçamento de memória em MiB conforme o host.
 
 ```sh
-mkdir -m 700 "$HOME/crias-lab"
-./bin/crias-tui-next --instances "$HOME/crias-lab" live 4096
+./bin/crias-tui-next --instances "$HOME/crias-lab" setup 4096
 ```
 
-No painel de instâncias, use `i` para instalar um arquivo local ou um projeto como `modrinth:adrenaline`. Revise versão, loader, Java e hashes antes de aceitar a EULA. Em atualizações use `d` para comparar arquivos. Teste em uma cópia antes de usar um mundo existente.
+O [assistente de instâncias](docs/hub-arch.md#assistente-de-instâncias) da branch cria a pasta se necessário. Escolha um servidor limpo com as setas ou informe um MRPack local ou projeto como `modrinth:adrenaline`. Para abrir o painel sem entrar no assistente, substitua `setup` por `live`. Na RC2 original, use `live` e pressione `i` para instalar um pacote. Revise versão, loader, Java e hashes antes de aceitar a EULA. Em atualizações use `d` para comparar arquivos. Teste em uma cópia antes de usar um mundo existente.
 
 ## Operação
 

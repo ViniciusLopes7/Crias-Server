@@ -57,6 +57,7 @@ func nativePack(ctx context.Context, s *instances.Store, op string, args []strin
 }
 
 type packPlan struct {
+	clean                   *provision.GameSpec
 	details                 []string
 	report                  *provision.PackReport
 	base, installer, loader string
@@ -64,7 +65,7 @@ type packPlan struct {
 	optional, quiet         bool
 }
 
-func previewPack(ctx context.Context, p *instances.Proposal) (packPlan, error) {
+func previewPack(ctx context.Context, p *instances.Proposal, optional bool) (packPlan, error) {
 	var plan packPlan
 	root, err := os.MkdirTemp("", "hub-review-")
 	if err != nil {
@@ -76,7 +77,7 @@ func previewPack(ctx context.Context, p *instances.Proposal) (packPlan, error) {
 		return plan, err
 	}
 	spec := provision.GameSpec{Game: "minecraft", Output: filepath.Join(root, "server"), Port: p.Spec.Game, InstallerVersion: p.InstallerVersion}
-	r, err := provision.InstallPack(ctx, spec, h, p.File, p.Hash, false, false)
+	r, err := provision.InstallPack(ctx, spec, h, p.File, p.Hash, optional, false)
 	if err != nil {
 		return plan, err
 	}
@@ -84,12 +85,27 @@ func previewPack(ctx context.Context, p *instances.Proposal) (packPlan, error) {
 	if loader == "" {
 		loader = "Vanilla"
 	}
-	return packPlan{report: r.Pack, base: r.SHA256, installer: p.InstallerVersion, loader: loader, downloads: r.Pack.Downloads, skipped: r.Pack.OptionalSkipped, quiet: true}, nil
+	return packPlan{optional: optional, report: r.Pack, base: r.SHA256, installer: p.InstallerVersion, loader: loader, downloads: r.Pack.Downloads, skipped: r.Pack.OptionalSkipped, quiet: true}, nil
 }
 
 func applyPack(ctx context.Context, s *instances.Store, p instances.Proposal, plan packPlan) (string, error) {
 	if len(plan.base) != 64 {
 		return "", errors.New("revise a distribuição antes de instalar")
+	}
+	if plan.clean != nil {
+		spec := *plan.clean
+		if p.Hash != plan.base || spec.SHA256 != plan.base || p.Minecraft != spec.Version || p.Spec.Game != spec.Port {
+			return "", errors.New("plano de instalação alterado")
+		}
+		return s.ApplyBase(ctx, p, spec.Loader, spec.LoaderVersion, func(ctx context.Context, dest string) error {
+			h, err := instances.DetectHardware()
+			if err != nil {
+				return err
+			}
+			spec.Output = dest
+			_, err = provision.InstallOfficial(ctx, spec, h, true)
+			return err
+		})
 	}
 	return s.ApplyNative(ctx, p, func(ctx context.Context, file, dest string, _ *instances.PackIndex) error {
 		h, err := instances.DetectHardware()

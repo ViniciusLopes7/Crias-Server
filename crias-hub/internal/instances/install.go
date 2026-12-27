@@ -212,6 +212,57 @@ func (s *Store) install(ctx context.Context, spec Server, file string, expected 
 	if err := build(ctx, pack, dest, idx); err != nil {
 		return "", err
 	}
+	idx.SHA256 = expected
+	return s.publishGame(ctx, spec, dest, idx)
+}
+
+// ApplyBase registers a clean official distribution using the same publication
+// and rollback boundaries as a modpack. No existing generation is replaced.
+func (s *Store) ApplyBase(ctx context.Context, p Proposal, loader, version string, build func(context.Context, string) error) (string, error) {
+	if !p.Accept || p.Current != "" || p.File != "" || build == nil || len(p.Hash) != 64 || strings.Trim(p.Hash, "0123456789abcdef") != "" {
+		return "", errors.New("revise a distribuição e aceite a EULA")
+	}
+	if _, err := RecommendedJava(p.Minecraft); err != nil {
+		return "", err
+	}
+	f := s.Fleet(0)
+	f.Servers = append(f.Servers, p.Spec)
+	if err := f.Validate(); err != nil {
+		return "", err
+	}
+	deps := map[string]string{"minecraft": p.Minecraft}
+	switch loader {
+	case "":
+		if version != "" {
+			return "", errors.New("versão sem loader")
+		}
+	case "fabric", "quilt", "forge", "neoforge":
+		if !ValidLoaderVersion(version) {
+			return "", errors.New("versão de loader inválida")
+		}
+		if loader == "fabric" || loader == "quilt" {
+			loader += "-loader"
+		}
+		deps[loader] = version
+	default:
+		return "", errors.New("loader inválido")
+	}
+	tmp, err := os.MkdirTemp("", "hub-base-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	dest := filepath.Join(tmp, "mc")
+	ctx, cancel := context.WithTimeout(ctx, time.Hour)
+	defer cancel()
+	if err = build(ctx, dest); err != nil {
+		return "", err
+	}
+	return s.publishGame(ctx, p.Spec, dest, &PackIndex{Name: p.Name, VersionID: p.Version, Dependencies: deps, SHA256: p.Hash})
+}
+
+func (s *Store) publishGame(ctx context.Context, spec Server, dest string, idx *PackIndex) (string, error) {
+	var e error
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -252,7 +303,7 @@ func (s *Store) install(ctx context.Context, spec Server, file string, expected 
 			return "", e
 		}
 	}
-	idx.SHA256 = fmt.Sprintf("%x", h.Sum(nil))
+
 	meta, _ := json.Marshal(idx)
 	entry := &Entry{Server: spec, Pack: meta}
 	if idx.localLoader() != "" {

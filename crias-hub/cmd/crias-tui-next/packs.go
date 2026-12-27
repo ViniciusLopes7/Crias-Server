@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/provision"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,9 +13,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/provision"
 )
 
 type packScreen struct {
+	guided               bool
+	source, field        int
+	optional             bool
+	packInput, baseInput string
 	offset               int
 	plan                 packPlan
 	step, input, current string
@@ -65,6 +69,8 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	w := &m.pack
 	switch w.step {
+	case "advanced":
+		w.adjust(k)
 	case "versions":
 		return m, nil
 	case "review":
@@ -107,6 +113,35 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	default:
 		m.msg = ""
+		if w.step == "file" && w.current == "" {
+			switch k {
+			case "left", "right":
+				if w.source == 0 {
+					w.packInput = w.input
+				} else {
+					w.baseInput = w.input
+				}
+				d := 1
+				if k == "left" {
+					d = -1
+				}
+				w.source = (w.source + len(sources) + d) % len(sources)
+				if w.source == 0 {
+					w.input = w.packInput
+				} else {
+					w.input = w.baseInput
+				}
+				return m, nil
+			case "f3":
+				w.step = "advanced"
+				return m, nil
+			case "f4":
+				if w.source == 0 {
+					w.optional = !w.optional
+				}
+				return m, nil
+			}
+		}
 		switch k {
 		case "enter":
 			if w.step == "id" {
@@ -115,9 +150,15 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					m.msg = err.Error()
 					return m, nil
 				}
+				if m.fleet.Budget.Memory >= 1024 && m.fleet.Budget.Memory < spec.Limit {
+					spec.Limit = m.fleet.Budget.Memory
+					spec.Heap = max(512, spec.Limit-1024)
+				}
 				w.spec = spec
 				w.input = ""
 				w.step = "file"
+				w.guided = true
+				m.restoreDraft()
 				return m, nil
 			}
 			m.busy = true
@@ -141,7 +182,13 @@ func (m liveModel) packLines() []string {
 		return append([]string{fmt.Sprintf("MUDANÇAS %d–%d/%d | ↑↓ PgUp PgDown | Esc volta", w.offset+1, end, n)}, w.plan.details[w.offset:end]...)
 	}
 	if m.busy {
-		return []string{"MRPack | " + w.spec.ID, "Verificando pacote e distribuição. Aguarde..."}
+		if m.pending == "install" || m.pending == "update" {
+			return []string{"Instalando " + w.spec.ID, "Aguarde a publicação da nova geração..."}
+		}
+		return []string{"Minecraft | " + w.spec.ID, "Verificando origem e distribuição. Aguarde..."}
+	}
+	if w.step == "advanced" || w.step == "file" && w.current == "" {
+		return m.sourceLines()
 	}
 	if w.step == "versions" {
 		e := m.state.java.Store.Entries[w.spec.ID]
@@ -182,10 +229,17 @@ func (m liveModel) packLines() []string {
 			loader += " | instalador " + plan.installer
 		}
 		lines := []string{title + " | " + p.Spec.ID, p.Name + " " + p.Version, "Minecraft " + p.Minecraft + " | " + loader, p.JavaReview(), choice, fmt.Sprintf("Porta %d | %d MiB | %d downloads | %d opcionais fora", p.Spec.Game, p.Spec.Limit, plan.downloads, plan.skipped), "SHA-256 do pacote", p.Hash[:32], p.Hash[32:]}
+		if plan.clean != nil {
+			lines = lines[:6]
+			lines[1] = "Distribuição oficial • servidor limpo"
+			lines[5] = fmt.Sprintf("127.0.0.1:%d | heap %d | limite %d MiB", p.Spec.Game, p.Spec.Heap, p.Spec.Limit)
+		} else if plan.optional {
+			lines[6] = "SHA-256 do pacote | inclui opcionais"
+		}
 		if len(plan.base) == 64 {
 			lines = append(lines, "SHA-256 da distribuição", plan.base[:32], plan.base[32:])
 		}
-		notice := "Use pacotes confiáveis. Atualizar testa a cópia do mundo."
+		notice := "https://aka.ms/MinecraftEULA | revise antes de aceitar"
 		if w.current != "" {
 			notice = "d detalhes | conflitos de configuração impedem a troca"
 		}
@@ -208,6 +262,14 @@ func (m liveModel) reviewPack(prepared *instances.Proposal) tea.Cmd {
 		}
 		if p == nil {
 			var err error
+			if m.pack.current == "" {
+				if err = m.checkInstallProfile(m.pack.spec); err != nil {
+					return reviewed{err: err}
+				}
+				if m.pack.source != 0 {
+					return m.reviewBase()
+				}
+			}
 			file := m.pack.input
 			if remote, ok := strings.CutPrefix(file, "modrinth:"); ok {
 				file, err = m.fetchReview(remote)
@@ -221,7 +283,7 @@ func (m liveModel) reviewPack(prepared *instances.Proposal) tea.Cmd {
 			}
 			p.SelectSuggested()
 		}
-		plan, err := previewPack(m.state.java.Ctx, p)
+		plan, err := previewPack(m.state.java.Ctx, p, m.pack.optional)
 		if err == nil && p.Current != "" {
 			plan.details, err = m.state.java.Store.PreviewUpdate(m.state.java.Ctx, p, plan.report.Checksums, plan.report.Bytes)
 			if err == nil {

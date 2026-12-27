@@ -113,7 +113,7 @@ func terminalOptions(getenv func(string) string, lookup func(string) (string, bo
 	return ui.Options{Color: !noColor && !monochrome, ASCII: ascii || monochrome, Palette16: limited}
 }
 
-const help = "crias-tui-next: painel C03 somente leitura por padrão\nUso: crias-tui-next [--help | --version | --telemetry | --instances-demo | --catalog REGISTRO]\nGerenciamento local: --instances PASTA live MiB ou session MiB.\nAdministração: crias-hubctl panel -game minecraft|terraria -dir DIR. Sem TTY: use crias-hubctl arch-validate."
+const help = "crias-tui-next: painel C03 somente leitura por padrão\nUso: crias-tui-next [--help | --version | --telemetry | --instances-demo | --catalog REGISTRO]\nGerenciamento local: --instances PASTA live MiB ou session MiB.\nAssistente Minecraft: --instances PASTA setup MiB.\nAdministração: crias-hubctl panel -game minecraft|terraria -dir DIR. Sem TTY: use crias-hubctl arch-validate."
 
 func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 	if len(args) == 1 {

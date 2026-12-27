@@ -19,7 +19,7 @@ import (
 
 func manage(args []string) error {
 	if os.Geteuid() == 0 || len(args) < 2 {
-		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|install-native|update-native|versions|diagnose|storage|clean-temp|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|logs|services|service|host|session|live")
+		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|install-native|update-native|versions|diagnose|storage|clean-temp|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|unit-profile|logs|services|service|host|session|live|setup")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	defer cancel()
@@ -115,7 +115,7 @@ func manage(args []string) error {
 		if err := f.Validate(); err != nil {
 			return err
 		}
-		return live(ctx, &instances.Java{Store: s, Ctx: ctx}, f, nil, true)
+		return live(ctx, &instances.Java{Store: s, Ctx: ctx}, f, nil, true, false)
 	case op == "services" && len(a) == 0:
 		reports, err := instances.Units(ctx, s.Fleet(0).Servers)
 		if err != nil {
@@ -188,10 +188,13 @@ func manage(args []string) error {
 		val, e = s.Rollback(a[0], a[2])
 	case op == "list" && len(a) == 0:
 		return json.NewEncoder(os.Stdout).Encode(s)
-	case op == "unit" && len(a) == 1 && s.Entries[a[0]] != nil:
+	case (op == "unit" || op == "unit-profile") && len(a) == 1 && s.Entries[a[0]] != nil:
 		profile, err := s.UnitProfile(a[0])
 		if err != nil {
 			return err
+		}
+		if op == "unit-profile" {
+			return json.NewEncoder(os.Stdout).Encode(profile)
 		}
 		val = profile.UnitText()
 	case op == "path" && len(a) == 1:
@@ -229,17 +232,17 @@ func manage(args []string) error {
 			return err
 		}
 		val, e = s.Snapshot(op, v.ID, a[1], "", &instances.Entry{Server: v})
-	case (op == "session" || op == "live") && len(a) == 1 || op == "live" && (len(a) == 3 || len(a) == 4 && a[3] == "--accept-eula"):
+	case (op == "session" || op == "live" || op == "setup") && len(a) == 1 || op == "live" && (len(a) == 3 || len(a) == 4 && a[3] == "--accept-eula"):
 		mem, err := strconv.Atoi(a[0])
 		if err != nil || mem < 1024 {
 			return errors.New("informe orçamento MiB")
 		}
 		f := s.Fleet(mem)
-		if err = f.Validate(); err != nil && (op != "live" || len(f.Servers) > 0) {
+		if err = f.Validate(); err != nil && (op == "session" || len(f.Servers) > 0) {
 			return err
 		}
 		j := &instances.Java{Store: s, Ctx: ctx}
-		if op == "live" {
+		if op != "session" {
 			var proposal *instances.Proposal
 			if len(a) > 1 {
 				proposal, err = s.Propose(a[1], a[2], len(a) == 4)
@@ -247,7 +250,7 @@ func manage(args []string) error {
 					return err
 				}
 			}
-			return live(ctx, j, f, proposal, false)
+			return live(ctx, j, f, proposal, false, op == "setup")
 		}
 		return session(ctx, j, f)
 	default:

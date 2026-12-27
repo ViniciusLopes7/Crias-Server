@@ -31,6 +31,41 @@ echo $?
 cat arch-report.json
 ```
 
+## Assistente de instâncias
+
+Para gerenciar servidores Minecraft pelo painel, use a compilação de desenvolvimento após a RC2. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). O último argumento é o orçamento da sessão em MiB. Use um valor compatível com a memória disponível depois de reservar recursos para o sistema.
+
+```sh
+./bin/crias-tui-next --instances "$HOME/crias-lab" setup 4096
+```
+
+1. Dê um ID único ao servidor, como `aventura`. Use de 1 a 24 letras minúsculas, dígitos ou hífens, começando por uma letra.
+2. Use as setas laterais para escolher entre MRPack/Modrinth, Vanilla, Fabric, Quilt, Forge e NeoForge. Informe o caminho do arquivo, um projeto como `modrinth:adrenaline` ou a versão do Minecraft para um servidor limpo. A resolução automática procura um loader estável. Para MRPack, F4 inclui ou exclui os mods opcionais de servidor.
+3. Mantenha as sugestões ou pressione F3 para ajustar porta e heap. As setas verticais selecionam o campo e as horizontais alteram o valor. Enter volta à origem.
+4. Pressione Enter para revisar. Confira versão, Java, memória, porta e hashes. Ajuste o JDK com `j` se disponível. Instale o Java necessário no host antes de executar o jogo. Leia a [EULA](https://aka.ms/MinecraftEULA). Se concordar, pressione `e` e Enter. Esc cancela.
+5. O painel seleciona a instância publicada e exibe o endereço local e o estado parado. Pressione Enter e confirme para iniciar. Use `i` para instalar outra instância após parar as JVMs. Para reabrir apenas o painel use `live` no lugar de `setup`.
+
+Após a confirmação, um rascunho privado em `.setup-ID.json` guarda os parâmetros editáveis até a publicação. Se a instalação for interrompida, abra o mesmo catálogo e informe novamente o ID. A origem será consultada de novo. Confira os hashes, a seleção de Java e o aceite da EULA. A retomada não aproveita downloads parciais. Se o ID já foi publicado, consulte o painel antes de tentar instalar outra cópia.
+
+### Conta e serviço no Arch
+
+Etapa opcional para um host novo. Pare o servidor e saia do painel antes de exportar o perfil. Substitua `aventura` pelo ID instalado e use um arquivo de perfil novo.
+
+```sh
+./bin/crias-tui-next --instances "$HOME/crias-lab" unit-profile aventura > aventura.json
+./bin/crias-hubctl host-unit < aventura.json
+```
+
+Revise o usuário, o Java, os limites, os caminhos e as três definições geradas. Para aplicar, use a mesma versão verificada do controlador instalada sob controle do administrador e substitua CODIGO pelo campo `Confirm`.
+
+```sh
+sudo /usr/local/bin/crias-hubctl host-unit -confirm CODIGO < aventura.json
+```
+
+O controlador gera as definições a partir do perfil, recusa destinos, contas e unidades existentes e usa sysusers e tmpfiles antes de instalar a unidade e recarregar o systemd. Uma falha pode deixar arquivos, conta ou diretórios. Confira o último passo informado e as definições da prévia antes de qualquer nova tentativa. A recuperação do formulário local não desfaz mudanças administrativas.
+
+O serviço permanece desabilitado e parado. A área em `/srv/crias/minecraft/aventura` começa vazia. A transferência dos dados do jogo para a conta dedicada é uma etapa separada. Confirme a propriedade dos arquivos, as portas e a versão do Java antes da partida. Não execute a cópia local e a do serviço na mesma porta. O catálogo local e a cópia do serviço não sincronizam mundos.
+
 ## Instalador unificado
 
 Disponível na compilação da branch após a RC2. Execute como usuário do jogo em uma pasta privada. Escolha uma origem confiável e um destino absoluto novo. O diretório pai precisa existir, pertencer ao usuário e impedir escrita por terceiros. Para cada servidor adicional, escolha outra pasta e outra porta com `-port`.
@@ -60,7 +95,7 @@ Repita o mesmo comando com os argumentos de `Next`. Para Minecraft, leia a [EULA
 
 A aplicação recalcula o plano e exige nova revisão se ele mudar. A distribuição oficial é baixada novamente nessa execução e reutilizada em memória até a instalação. O Hub publica a pasta sem substituir um destino existente. `Server.Applied` indica publicação. `Ready` indica que o inicializador validou a configuração e o comando de partida. A disponibilidade para jogadores depende do processo real.
 
-Depois da publicação, `Next` contém os argumentos de partida para o controlador. Se a verificação falhar, preserve a pasta, corrija a causa e tente primeiro `minecraft-launch` ou `terraria-launch` sem `-exec`. Para outro erro antes da publicação, refaça a prévia. O comando não instala o próprio Hub, registra perfis na TUI, cria contas ou ativa unidades systemd.
+Depois da publicação, `Next` contém os argumentos de partida para o controlador. Se a verificação falhar, preserve a pasta, corrija a causa e tente primeiro `minecraft-launch` ou `terraria-launch` sem `-exec`. Para outro erro antes da publicação, refaça a prévia. O comando cria um servidor independente. Instalação do Hub, catálogo da TUI e serviços systemd têm fluxos próprios.
 
 ## Administração de uma cópia isolada
 

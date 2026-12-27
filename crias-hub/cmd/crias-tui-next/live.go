@@ -97,9 +97,19 @@ func (m liveModel) perform() tea.Msg {
 	case "install":
 		if len(before) > 0 {
 			err = errors.New("pare todos antes de instalar")
-		} else {
-			_, err = applyPack(j.Ctx, j.Store, *m.proposal, m.pack.plan)
-			message = "Instalado: " + m.proposal.Spec.ID
+		} else if err = m.checkInstallProfile(m.proposal.Spec); err == nil {
+			if m.pack.guided {
+				err = m.saveDraft()
+			}
+			if err == nil {
+				_, err = applyPack(j.Ctx, j.Store, *m.proposal, m.pack.plan)
+			}
+			if err == nil && m.pack.guided {
+				if e := j.Store.ClearDraft(m.proposal.Spec.ID); e != nil {
+					return result{before, "Instalado, mas o rascunho permanece."}
+				}
+			}
+			message = fmt.Sprintf("%s | 127.0.0.1:%d | parado", m.proposal.Spec.ID, m.proposal.Spec.Game)
 		}
 	case "rollback":
 		if len(before) > 0 {
@@ -230,17 +240,22 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.pack.step = "review"
 		}
 	case result:
-		if m.pending == "update" || m.pending == "install" {
+		if m.pending == "update" {
 			m.pack = packScreen{}
 		}
 		if m.pending == "install" {
 			if m.state.java.Store.Entries[m.proposal.Spec.ID] != nil {
+				m.pack = packScreen{}
 				m.fleet.Servers = m.state.java.Store.Fleet(m.fleet.Budget.Memory).Servers
 				for i, x := range m.fleet.Servers {
 					if x.ID == m.proposal.Spec.ID {
 						m.index = i
 					}
 				}
+			} else {
+				m.pack.step = "file"
+				m.pack.review = nil
+				m.pack.plan = packPlan{}
 			}
 			m.proposal = nil
 		}
@@ -633,7 +648,7 @@ func (m liveModel) View() tea.View {
 	v.AltScreen = true
 	return v
 }
-func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly bool) error {
+func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly, wizard bool) error {
 	dir, err := os.MkdirTemp("", "hub-modrinth-")
 	if err != nil {
 		return err
@@ -641,6 +656,9 @@ func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *i
 	defer os.RemoveAll(dir)
 	state := &liveState{java: j, downloads: dir}
 	model := liveModel{state: state, fleet: f, proposal: proposal, services: hostOnly, hostOnly: hostOnly, busy: hostOnly}
+	if wizard {
+		model.pack = packScreen{step: "id"}
+	}
 	if hostOnly {
 		model.msg = "Consultando systemd..."
 	}

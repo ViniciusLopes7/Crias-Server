@@ -157,12 +157,15 @@ func (s *Store) Fleet(mem int) Fleet {
 	return f
 }
 func (s *Store) commit() error {
+	return s.saveJSON("registry.json", s)
+}
+func (s *Store) saveJSON(name string, value any) error {
 	t, e := os.CreateTemp(s.root, ".registry-")
 	if e != nil {
 		return e
 	}
 	defer os.Remove(t.Name())
-	e = json.NewEncoder(t).Encode(s)
+	e = json.NewEncoder(t).Encode(value)
 	if e == nil {
 		e = t.Sync()
 	}
@@ -172,7 +175,7 @@ func (s *Store) commit() error {
 	if e != nil {
 		return e
 	}
-	if e = os.Rename(t.Name(), filepath.Join(s.root, "registry.json")); e != nil {
+	if e = os.Rename(t.Name(), filepath.Join(s.root, name)); e != nil {
 		return e
 	}
 	return syncDir(s.root)
