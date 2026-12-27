@@ -119,7 +119,7 @@ func (m liveModel) saveDraft() error {
 		}
 		input = path
 	}
-	return m.state.java.Store.SaveDraft(w.spec.ID, instances.SetupDraft{Source: sources[w.source], Input: input, Optional: w.optional && w.source == 0, Game: w.spec.Game, Heap: w.spec.Heap, Limit: w.spec.Limit})
+	return m.state.java.Store.SaveDraft(w.spec.ID, instances.SetupDraft{Source: sources[w.source], Input: input, Optional: w.optional && w.source == 0, Game: w.spec.Game, Heap: w.spec.Heap, Limit: w.spec.Limit, CPU: w.spec.CPU})
 }
 
 func (m *liveModel) restoreDraft() {
@@ -138,6 +138,9 @@ func (m *liveModel) restoreDraft() {
 		}
 		s := w.spec
 		s.Game, s.Query, s.Heap, s.Limit = d.Game, d.Game, d.Heap, d.Limit
+		if d.CPU != 0 {
+			s.CPU = d.CPU
+		}
 		if len(d.Input) > 4096 || printable(d.Input) != d.Input || (instances.Fleet{Servers: []instances.Server{s}}).Validate() != nil {
 			break
 		}

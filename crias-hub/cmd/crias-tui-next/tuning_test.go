@@ -50,3 +50,21 @@ func TestTunePanel(t *testing.T) {
 		t.Fatal(m.msg)
 	}
 }
+
+func TestHeavyProfileBudget(t *testing.T) {
+	s := instances.Server{ID: "novo"}
+	f := instances.Fleet{Budget: instances.Budget{Memory: 8192, CPU: 600}, Servers: []instances.Server{{ID: "outro", Limit: 4096, CPU: 300}}}
+	r := instances.ResourceReport{GameBudgetMiB: 8192, AvailableMiB: 8192}
+	r.CPUPercent = 800
+	if got, e := heavyProfile(s, f, r); e != nil || got.Limit != 6400 || got.Heap != 5120 || got.CPU != 400 {
+		t.Fatal(got, e)
+	}
+	f.Mode = instances.Parallel
+	if got, e := heavyProfile(s, f, r); e != nil || got.Limit != 4096 || got.Heap != 3072 || got.CPU != 300 {
+		t.Fatal(got, e)
+	}
+	r.AvailableMiB = 4351
+	if got, e := heavyProfile(s, f, r); e == nil || got.Heap != 0 {
+		t.Fatal(got, e)
+	}
+}

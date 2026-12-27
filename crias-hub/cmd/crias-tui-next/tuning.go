@@ -43,3 +43,26 @@ func (m liveModel) tuneLines() []string {
 	}
 	return append(lines, "Enter aplica | Esc cancela")
 }
+
+// Opt-in starting point for large packs. Keep the same reservation as the
+// host planner and leave native/off-heap room in the systemd limit.
+func heavyProfile(s instances.Server, f instances.Fleet, r instances.ResourceReport) (instances.Server, error) {
+	mem := min(f.Budget.Memory, r.GameBudgetMiB)
+	cpu := min(f.Budget.CPU, r.CPUPercent)
+	if f.Mode == instances.Parallel {
+		for _, other := range f.Servers {
+			if other.ID != s.ID {
+				mem -= other.Limit
+				cpu -= other.CPU
+			}
+		}
+	}
+	limit := min(6400, mem, r.AvailableMiB-256) / 256 * 256
+	if limit < 4096 || cpu < 1 {
+		return s, fmt.Errorf("Pouca capacidade para o perfil grande. Revise a sessão.")
+	}
+	s.Limit = limit
+	s.Heap = limit - max(1024, limit/5)
+	s.CPU = min(400, cpu)
+	return s, nil
+}

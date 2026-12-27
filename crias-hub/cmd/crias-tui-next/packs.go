@@ -74,6 +74,23 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "versions":
 		return m, nil
 	case "review":
+		if k == "f5" && w.guided && w.current == "" && w.plan.report != nil && w.plan.report.Downloads >= 100 {
+			r, err := instances.Resources()
+			if err != nil {
+				m.msg = err.Error()
+				return m, nil
+			}
+			next, err := heavyProfile(w.review.Spec, m.fleet, r)
+			if err != nil {
+				m.msg = err.Error()
+				return m, nil
+			}
+			w.review.Spec = next
+			w.spec = next
+			w.review.Accept = false
+			m.msg = "Sugestão aplicada à prévia. Confira e aceite a EULA."
+			return m, nil
+		}
 		if k == "d" && len(w.plan.details) > 0 {
 			w.step = "details"
 			w.offset = 0
@@ -231,7 +248,14 @@ func (m liveModel) packLines() []string {
 		if plan.installer != "" {
 			loader += " | instalador " + plan.installer
 		}
-		lines := []string{title + " | " + p.Spec.ID, p.Name + " " + p.Version, "Minecraft " + p.Minecraft + " | " + loader, p.JavaReview(), choice, fmt.Sprintf("Porta %d | %d MiB | %d downloads | %d opcionais fora", p.Spec.Game, p.Spec.Limit, plan.downloads, plan.skipped), "SHA-256 do pacote", p.Hash[:32], p.Hash[32:]}
+		lines := []string{title + " | " + p.Spec.ID, p.Name + " " + p.Version, "Minecraft " + p.Minecraft + " | " + loader, p.JavaReview(), choice, fmt.Sprintf("Porta %d | %d MiB | %d arquivos | %d opcionais fora", p.Spec.Game, p.Spec.Limit, plan.downloads, plan.skipped), "SHA-256 do pacote", p.Hash[:32], p.Hash[32:]}
+		if w.guided && w.current == "" && plan.report != nil && plan.report.Downloads >= 100 {
+			lines[4] = fmt.Sprintf("F5 sugerir RAM e CPU | %d arquivos | %d fora", plan.downloads, plan.skipped)
+			if p.Java.Suggested != nil {
+				lines[4] += " | j Java"
+			}
+			lines[5] = fmt.Sprintf("Porta %d | heap %d | RAM %d MiB | CPU %d%%", p.Spec.Game, p.Spec.Heap, p.Spec.Limit, p.Spec.CPU)
+		}
 		if plan.clean != nil {
 			lines = lines[:6]
 			lines[1] = "Distribuição oficial • servidor limpo"

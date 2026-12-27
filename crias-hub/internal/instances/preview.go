@@ -96,6 +96,13 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 	if old.ConfigDefaults == nil {
 		lines = append(lines, "Sem histórico. Configurações locais têm prioridade.")
 	}
+	reusable := 0
+	for name, hash := range local {
+		if jar(name) && filepath.Dir(name) == "mods" && hash == incoming[name] {
+			reusable++
+		}
+	}
+	lines = append(lines, fmt.Sprintf("%d JARs iguais. Revalidação por SHA-512 ao aplicar.", reusable))
 	paths := maps.Clone(local)
 	maps.Copy(paths, incoming)
 	var mods, configs, alerts []string

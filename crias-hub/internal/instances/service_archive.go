@@ -70,6 +70,9 @@ func StageService(ctx context.Context, parent string, input io.Reader, expected 
 		if err != nil {
 			return err
 		}
+		if _, err = voicePort(data, s, false); err != nil {
+			return err
+		}
 		if err = properties(data, s, true); err != nil {
 			return err
 		}

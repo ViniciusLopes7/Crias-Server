@@ -49,6 +49,20 @@ O instalador prefere o OpenJDK compatível dos diretórios conhecidos. Na conta 
 
 Se o servidor de downloads de um mod responder HTTP 502, 503 ou 504, o instalador repete a solicitação até duas vezes dentro do prazo original. O tamanho e o SHA-512 continuam obrigatórios. Se a instalação falhar, confira a mensagem e a origem do arquivo antes de repetir.
 
+### Recursos do host e de cada instância
+
+Na versão de desenvolvimento, execute `./bin/crias-hubctl host-tuning` como usuário comum. O relatório mostra a RAM disponível, o orçamento dos jogos, os limites visíveis de CPU e memória, a capacidade de swap ativa (incluindo ZRAM), swappiness, pressão do cache VFS, políticas de CPU e escalonadores de disco. Valores nulos ou mapas vazios indicam dados indisponíveis ou nenhum dispositivo visível. Swap não entra no orçamento de RAM.
+
+A instalação de `cpupower` e `zram-generator` não ativa uma política de CPU nem configura ZRAM. O Hub mantém os parâmetros globais do kernel e do disco. As novas unidades de Minecraft definem `LimitNOFILE=65536`, além de `MemoryMax` e `CPUQuota`. Compare a prévia com a unidade existente antes de iniciar um serviço antigo. O Hub pode recusar uma unidade divergente. A sessão local herda o limite do processo e aplica o heap da JVM, sem impor essas cotas de serviço.
+
+Na revisão de uma nova instalação guiada com pelo menos 100 arquivos para baixar, F5 sugere um perfil para pacotes grandes. A contagem é uma heurística. Confira a proposta antes de aceitar a EULA. O limite sugerido varia de 4096 a 6400 MiB, preserva pelo menos 1024 MiB fora do heap e respeita a RAM disponível e o orçamento da sessão. A CPU sugerida chega a 400%. No modo simultâneo, os demais perfis também entram no cálculo.
+
+Na atualização, o Hub pode copiar JARs de `mods/` da geração atual após verificar tamanho e SHA-512 contra o índice novo. Se a verificação falhar, tenta o download com as mesmas verificações. O relatório `.crias-pack.json` registra `Reused` e `ReusedBytes`.
+
+Com Simple Voice Chat reconhecido pelo nome do JAR do loader, a instalação e a atualização ajustam `port` em `config/voicechat/voicechat-server.properties`. Confira a porta UDP do perfil antes de migrar configurações personalizadas. O início pelo painel local ou por `host-start` verifica a configuração e a disponibilidade da porta. A verificação não abre o firewall.
+
+Durante o backup com a JVM ativa, o Hub espera as confirmações de salvamento e deixa de fora apenas os arquivos regulares `logs/latest.log` e `logs/debug.log` que continuam recebendo gravações. Se o mundo se chama `logs`, essa exclusão é desativada. Para incluir os logs ativos, pare a instância antes do backup.
+
 ## Assistente de instâncias
 
 Para gerenciar servidores Minecraft pelo painel, use a RC3. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. O menu aceita `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.

@@ -12,7 +12,7 @@ import (
 )
 
 var alreadyOff = errors.New("salvamento já estava desativado, confira o console")
-var serverLine = regexp.MustCompile(`^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] \[Server thread/INFO\]: (.*)$`)
+var serverLine = regexp.MustCompile(`^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] \[Server thread/INFO\](?: \[minecraft/(?:MinecraftServer|DedicatedServer)\])?: (.*)$`)
 
 // Only accept complete server responses written after the command boundary.
 func (p *child) command(ctx context.Context, log *os.File, cmd string, want ...string) error {
@@ -89,7 +89,7 @@ func (p *child) online(ctx context.Context, log *os.File, src, dst string) (dige
 	if err = p.command(ctx, log, "save-all flush", "Saved the game"); err != nil {
 		return "", err
 	}
-	return treeContext(ctx, src, dst)
+	return copyTreeContext(ctx, src, dst, p.limits.World != "logs")
 }
 
 func (j *Java) Backup(id string) (string, error) {

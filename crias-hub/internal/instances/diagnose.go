@@ -35,6 +35,12 @@ func (s *Store) Diagnose(id string) ([]Check, error) {
 	add("Java "+label, err)
 	_, err = s.Entries[id].localArgs(dir)
 	add("Inicialização Java", err)
+	if active, e := voicePort(dir, spec, false); active || e != nil {
+		if e == nil {
+			e = probeVoice(spec.Voice)
+		}
+		add(fmt.Sprintf("Voice Chat UDP %d", spec.Voice), e)
+	}
 	add("EULA", checkEULA(dir))
 	add("Perfil e rede", properties(dir, spec, true))
 	g, err := s.Game(id)

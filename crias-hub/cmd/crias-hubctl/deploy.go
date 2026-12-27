@@ -237,6 +237,9 @@ func hostDeploy(action string, args []string) error {
 		if err = instances.ProbeGame(s.Game); err != nil {
 			return err
 		}
+		if err = instances.CheckVoice(s.Root(), s); err != nil {
+			return err
+		}
 		if _, err = instances.ControlService(ctx, s, "start", s.Unit()); err != nil {
 			return err
 		}

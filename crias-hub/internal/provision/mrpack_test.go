@@ -166,3 +166,46 @@ func TestModRetry(t *testing.T) {
 		}
 	}
 }
+
+func TestReuseVerifiedMods(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "mods"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	item := sampleMod("mods/common.jar", "required")
+	file := filepath.Join(dir, item.Path)
+	for _, body := range []string{"mod", "bad", "link"} {
+		t.Run(body, func(t *testing.T) {
+			if body == "link" {
+				if err := os.Remove(file); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "original"), []byte("mod"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("../original", file); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			calls := 0
+			src := officialSource{gameHTTP(func(req *http.Request) (*http.Response, error) {
+				calls++
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("mod"))}, nil
+			})}
+			p := &serverPack{reuseDir: dir, files: []instances.PackFile{item}}
+			dest := t.TempDir()
+			if err := p.write(t.Context(), dest, src); err != nil {
+				t.Fatal(err)
+			}
+			want := 0
+			if body == "mod" {
+				want = 1
+			}
+			if b, e := os.ReadFile(filepath.Join(dest, item.Path)); e != nil || string(b) != "mod" || p.report.Reused != want || p.report.ReusedBytes != int64(3*want) || calls != 1-want {
+				t.Fatal(e, calls, p.report)
+			}
+		})
+	}
+}

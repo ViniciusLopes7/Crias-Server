@@ -1,0 +1,25 @@
+package main
+
+import (
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
+	"testing"
+	"testing/fstest"
+)
+
+func TestHostTuningVisibility(t *testing.T) {
+	root := fstest.MapFS{
+		"proc/sys/vm/swappiness":         {Data: []byte("0\n")},
+		"proc/sys/vm/vfs_cache_pressure": {Data: []byte("-1")},
+		"proc/swaps":                     {Data: []byte("Filename Type Size Used Priority\n/dev/zram0 partition 2048 0 100\n/swap file 4096 0 1\n")},
+		"sys/devices/system/cpu/cpufreq/policy1/scaling_governor": {Data: []byte("powersave\n")},
+		"sys/block/sda/queue/scheduler":                           {Data: []byte("none [mq-deadline]")},
+		"sys/block/loop0/queue/scheduler":                         {Data: []byte("[none]")},
+	}
+	h := inspectHost(root, instances.ResourceReport{})
+	if h.GlobalChanges || *h.Swappiness != 0 || h.VFSCachePressure != nil || *h.SwapMiB != 6 || *h.ZramSwapMiB != 2 || h.Governors["policy1"] != "powersave" || len(h.Schedulers) != 1 || h.Schedulers["sda"] != "mq-deadline" {
+		t.Fatal(h)
+	}
+	if h := inspectHost(fstest.MapFS{}, instances.ResourceReport{}); h.SwapMiB != nil || h.Swappiness != nil {
+		t.Fatal(h)
+	}
+}

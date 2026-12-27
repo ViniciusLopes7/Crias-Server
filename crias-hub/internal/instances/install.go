@@ -166,7 +166,7 @@ func Review(spec Server, file, current string, accept bool) (*Proposal, error) {
 	return p, nil
 }
 
-func (s *Store) install(ctx context.Context, spec Server, file string, expected string, build PackBuilder) (string, error) {
+func (s *Store) install(ctx context.Context, spec Server, file string, expected string, build PackBuilder, fresh bool) (string, error) {
 	if s.Entries[spec.ID] != nil {
 		return "", errors.New("ID ocupado")
 	}
@@ -211,6 +211,11 @@ func (s *Store) install(ctx context.Context, spec Server, file string, expected 
 	}
 	if err := build(ctx, pack, dest, idx); err != nil {
 		return "", err
+	}
+	if fresh {
+		if _, err := voicePort(dest, spec, true); err != nil {
+			return "", err
+		}
 	}
 	idx.SHA256 = expected
 	return s.publishGame(ctx, spec, dest, idx)

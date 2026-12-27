@@ -113,6 +113,12 @@ func applyPack(ctx context.Context, s *instances.Store, p instances.Proposal, pl
 			return err
 		}
 		spec := provision.GameSpec{Game: "minecraft", Output: dest, Port: p.Spec.Game, SHA256: plan.base, InstallerVersion: plan.installer, QuietInstaller: plan.quiet}
+		if p.Current != "" {
+			spec.ReuseDir, err = s.Path(p.Spec.ID)
+			if err != nil {
+				return err
+			}
+		}
 		_, err = provision.InstallPack(ctx, spec, h, file, p.Hash, plan.optional, true)
 		return err
 	})

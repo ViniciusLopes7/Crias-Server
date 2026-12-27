@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
@@ -25,6 +26,8 @@ import (
 )
 
 type PackReport struct {
+	Reused                                                  int               `json:",omitempty"`
+	ReusedBytes                                             int64             `json:",omitempty"`
 	Checksums                                               map[string]string `json:"-"`
 	Selected, OverridePaths, SkippedClient, SkippedOptional []string
 	Minecraft, Loader, LoaderVersion                        string
@@ -34,6 +37,7 @@ type PackReport struct {
 	IncludeOptional                                         bool
 }
 type serverPack struct {
+	reuseDir  string
 	report    PackReport
 	files     []instances.PackFile
 	overrides map[string]*zip.File
@@ -56,6 +60,7 @@ func InstallPack(ctx context.Context, s GameSpec, h instances.Hardware, file, ex
 	if e != nil {
 		return InstallReport{}, e
 	}
+	p.reuseDir = s.ReuseDir
 	if !apply {
 		p.report.Checksums = map[string]string{}
 		for _, f := range p.files {
@@ -293,7 +298,25 @@ func (p *serverPack) write(ctx context.Context, stage string, src officialSource
 		_, e = f.Write(b)
 		return errors.Join(e, f.Close())
 	}
+	var reuse *os.Root
+	if p.reuseDir != "" {
+		reuse, _ = os.OpenRoot(p.reuseDir)
+		if reuse != nil {
+			defer reuse.Close()
+		}
+	}
 	for _, item := range p.files {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if b := verifiedLocalMod(reuse, item); b != nil {
+			if e := write(item.Path, b); e != nil {
+				return e
+			}
+			p.report.Reused++
+			p.report.ReusedBytes += int64(len(b))
+			continue
+		}
 		transfer, stop := context.WithTimeout(ctx, 3*time.Minute)
 		b, e := src.getMod(transfer, item.Downloads[0], item.FileSize)
 		stop()
@@ -325,4 +348,33 @@ func (p *serverPack) write(ctx context.Context, stage string, src officialSource
 		return e
 	}
 	return write(".crias-pack.json", data)
+}
+
+// Read the previous instance as an untrusted cache. Never link mutable files.
+func verifiedLocalMod(root *os.Root, item instances.PackFile) []byte {
+	if root == nil || !strings.HasPrefix(item.Path, "mods/") || !strings.HasSuffix(strings.ToLower(item.Path), ".jar") || path.Dir(item.Path) != "mods" {
+		return nil
+	}
+	dir, err := root.Lstat("mods")
+	if err != nil || !dir.IsDir() {
+		return nil
+	}
+	st, err := root.Lstat(item.Path)
+	if err != nil || !st.Mode().IsRegular() || st.Size() != item.FileSize {
+		return nil
+	}
+	f, err := root.OpenFile(item.Path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(st, opened) || !opened.Mode().IsRegular() {
+		return nil
+	}
+	b, err := safefs.Bounded(f, item.FileSize)
+	if err != nil || int64(len(b)) != item.FileSize || !strings.EqualFold(fmt.Sprintf("%x", sha512.Sum512(b)), item.Hashes["sha512"]) {
+		return nil
+	}
+	return b
 }

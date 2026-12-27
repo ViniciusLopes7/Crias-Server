@@ -142,6 +142,23 @@ func (j *Java) Preflight(s Server) error {
 	if _, e = s.localJava(); e != nil {
 		return e
 	}
+	voice, err := voicePort(dir, s, false)
+	if err != nil {
+		return err
+	}
+	if voice {
+		occupied := false
+		for _, child := range j.children {
+			if child.limits.Voice == s.Voice {
+				occupied = true
+			}
+		}
+		if !occupied {
+			if err = probeVoice(s.Voice); err != nil {
+				return err
+			}
+		}
+	}
 	for id := range j.children {
 		if j.Store.Entries[id].Server.Game == s.Game {
 			return nil

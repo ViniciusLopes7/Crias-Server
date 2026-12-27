@@ -29,6 +29,7 @@ func (s GameSpec) WithDownloadReuse() GameSpec {
 }
 
 type GameSpec struct {
+	ReuseDir         string `json:"-"`
 	download         *distributionSnapshot
 	AcceptEULA       bool   `json:"-"`
 	QuietInstaller   bool   `json:"-"`

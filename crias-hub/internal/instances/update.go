@@ -76,7 +76,7 @@ func (s *Store) ApplyNative(ctx context.Context, p Proposal, build PackBuilder) 
 		return "", errors.New("confirme pacote e EULA")
 	}
 	if p.Current == "" {
-		return s.install(ctx, p.Spec, p.File, p.Hash, build)
+		return s.install(ctx, p.Spec, p.File, p.Hash, build, true)
 	}
 	if old := s.Entries[p.Spec.ID]; old == nil || old.Server != p.Spec {
 		return "", errors.New("perfil alterado após revisão")
@@ -105,7 +105,7 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 		return "", err
 	}
 	defer stage.Close()
-	_, err = stage.install(ctx, spec, file, hash, build)
+	_, err = stage.install(ctx, spec, file, hash, build, false)
 	if err != nil {
 		return "", err
 	}
@@ -122,6 +122,9 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 		return "", fmt.Errorf("configurações de %s (backup %s): %w", id, token, err)
 	}
 	if err = preserve(ctx, backup, dst, spec.World); err != nil {
+		return "", err
+	}
+	if _, err = voicePort(dst, spec, true); err != nil {
 		return "", err
 	}
 	j := &Java{Ctx: ctx, Store: stage}

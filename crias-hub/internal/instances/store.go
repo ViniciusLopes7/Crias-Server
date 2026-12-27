@@ -311,6 +311,9 @@ func copyBuffered(ctx context.Context, p, dest string, info fs.FileInfo, buf []b
 // An empty destination computes the same manifest without writing files.
 func tree(src, tmp string) (string, error) { return treeContext(context.Background(), src, tmp) }
 func treeContext(ctx context.Context, src, tmp string) (string, error) {
+	return copyTreeContext(ctx, src, tmp, false)
+}
+func copyTreeContext(ctx context.Context, src, tmp string, online bool) (string, error) {
 	m := map[string]string{}
 	var names []string
 	dirs := []string{tmp}
@@ -332,6 +335,11 @@ func treeContext(ctx context.Context, src, tmp string) (string, error) {
 		if e != nil || !utf8.ValidString(rel) {
 			return errors.New("nome inválido")
 		}
+		// save-off does not pause the log writers. Only skip active regular
+		// log files during online snapshots, never directories or links.
+		if online && (rel == "logs/debug.log" || rel == "logs/latest.log") && d.Type().IsRegular() {
+			return nil
+		}
 		names = append(names, rel)
 		dest := ""
 		if tmp != "" {
@@ -350,7 +358,10 @@ func treeContext(ctx context.Context, src, tmp string) (string, error) {
 			return e
 		}
 		m[rel], e = copyBuffered(ctx, p, dest, info, buf)
-		return e
+		if e != nil {
+			return fmt.Errorf("cópia de %q: %w", rel, e)
+		}
+		return nil
 	})
 	if e != nil {
 		return "", e
@@ -514,6 +525,8 @@ func (s *Store) copySnapshot(ctx context.Context, op, id, src, token string, add
 	return key, nil
 }
 
+const UnitOpenFiles = 65536
+
 // UnitText is a preview for a separately provisioned service account.
 func (s Server) UnitText() string {
 	java, err := s.JavaPath()
@@ -542,6 +555,7 @@ ExecStart=%[6]s
 KillSignal=SIGINT
 TimeoutStopSec=120
 Restart=no
+LimitNOFILE=%[8]d
 MemoryMax=%[4]dM
 CPUQuota=%[5]d%%
 NoNewPrivileges=yes
@@ -558,5 +572,5 @@ RestrictSUIDSGID=yes
 
 [Install]
 WantedBy=multi-user.target
-`, s.ID, s.Root(), s.User(), s.Limit, s.CPU, java+" "+strings.Join(c.args, " "), strings.Join(conditions, "\n"))
+`, s.ID, s.Root(), s.User(), s.Limit, s.CPU, java+" "+strings.Join(c.args, " "), strings.Join(conditions, "\n"), UnitOpenFiles)
 }

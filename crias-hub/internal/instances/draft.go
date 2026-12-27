@@ -15,6 +15,7 @@ type SetupDraft struct {
 	Source, Input     string
 	Optional          bool
 	Game, Heap, Limit int
+	CPU               int `json:",omitempty"`
 }
 
 func draftName(id string) string { return ".setup-" + id + ".json" }
