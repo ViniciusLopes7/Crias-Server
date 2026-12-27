@@ -144,3 +144,25 @@ func TestPackFailedPublication(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestModRetry(t *testing.T) {
+	for _, code := range []int{503, 403, 302} {
+		calls := 0
+		src := officialSource{gameHTTP(func(req *http.Request) (*http.Response, error) {
+			calls++
+			status := code
+			if calls > 1 {
+				status = 200
+			}
+			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader("mod"))}, nil
+		})}
+		data, err := src.getMod(t.Context(), "https://cdn.modrinth.com/data/abc/versions/def/demo.jar", 3)
+		if code == 503 {
+			if err != nil || calls != 2 || string(data) != "mod" {
+				t.Fatal(err, calls)
+			}
+		} else if err == nil || calls != 1 {
+			t.Fatal(code, err, calls)
+		}
+	}
+}

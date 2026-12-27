@@ -20,8 +20,19 @@ func (s *Store) Diagnose(id string) ([]Check, error) {
 		}
 		checks = append(checks, c)
 	}
-	_, err = spec.localJava()
-	add("Java "+spec.JavaLabel(), err)
+	binary, err := spec.localJava()
+	label := spec.JavaLabel()
+	if spec.JavaMajor == 0 {
+		label = "do PATH"
+		if err == nil {
+			var major int
+			major, err = JavaVersion(binary)
+			if err == nil {
+				label = fmt.Sprintf("%d (PATH)", major)
+			}
+		}
+	}
+	add("Java "+label, err)
 	_, err = s.Entries[id].localArgs(dir)
 	add("Inicialização Java", err)
 	add("EULA", checkEULA(dir))

@@ -20,6 +20,8 @@ import (
 	"syscall"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
 )
 
 type Entry struct {
@@ -239,6 +241,23 @@ func copyFile(ctx context.Context, p, dest string, info fs.FileInfo) (string, er
 	return copyBuffered(ctx, p, dest, info, nil)
 }
 
+// Large files can share physical extents on CoW filesystems. The clone is
+// an independent inode. Hash its contents and still verify the source below.
+func cloneSnapshot(out, in *os.File, size int64) (bool, error) {
+	if size < 128<<10 {
+		return false, nil
+	}
+	err := unix.IoctlFileClone(int(out.Fd()), int(in.Fd()))
+	switch err {
+	case nil:
+		return true, nil
+	case unix.ENOTTY, unix.EOPNOTSUPP, unix.EXDEV, unix.EINVAL, unix.ENOSYS, unix.EPERM:
+		return false, out.Truncate(0)
+	default:
+		return false, err
+	}
+}
+
 func copyBuffered(ctx context.Context, p, dest string, info fs.FileInfo, buf []byte) (string, error) {
 	if !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Nlink != 1 {
 		return "", errors.New("arquivo especial ou link recusado")
@@ -256,12 +275,19 @@ func copyBuffered(ctx context.Context, p, dest string, info fs.FileInfo, buf []b
 	if dest == "" {
 		_, e = io.CopyBuffer(h, interruptible{ctx, in}, buf)
 	} else {
-		out, e := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+		out, e := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_RDWR, mode)
 		if e != nil {
 			return "", e
 		}
 
-		_, e = io.CopyBuffer(io.MultiWriter(out, h), interruptible{ctx, in}, buf)
+		cloned, e := cloneSnapshot(out, in, info.Size())
+		if e == nil {
+			if cloned {
+				_, e = io.CopyBuffer(h, interruptible{ctx, out}, buf)
+			} else {
+				_, e = io.CopyBuffer(io.MultiWriter(out, h), interruptible{ctx, in}, buf)
+			}
+		}
 		if e == nil {
 			e = out.Sync()
 		}

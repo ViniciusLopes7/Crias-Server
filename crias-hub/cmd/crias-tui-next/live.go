@@ -224,7 +224,7 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.fleet.Servers = m.state.java.Store.Fleet(m.fleet.Budget.Memory).Servers
 			m.msg = "Perfil salvo."
 		} else {
-			m.msg = fmt.Sprintf("%d cópias excluídas.", len(v.plan.Remove))
+			m.msg = fmt.Sprintf("Cópias excluídas: %d | %.1f MiB lógicos", len(v.plan.Remove), float64(v.plan.Bytes)/(1<<20))
 		}
 		m.edit = settings{}
 	case logView:

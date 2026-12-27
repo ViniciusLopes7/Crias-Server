@@ -110,3 +110,80 @@ func TestNestedMount(t *testing.T) {
 		t.Fatal("sibling")
 	}
 }
+
+func TestCompactHistory(t *testing.T) {
+	s := fixtureStore(t)
+	k := makeBackup(t, s)
+	restore := func() {
+		t.Helper()
+		if _, err := s.Snapshot("restore", "alpha", "", k, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restore()
+	root, _ := s.Path("alpha")
+	configPut(t, root, "unique", "only here")
+	restore()
+	restore()
+	e := s.Entries["alpha"]
+	e.Rollback = k
+	p, err := s.Compact(t.Context(), "alpha", "")
+	if err != nil || !p.DuplicatesOnly || len(p.Remove) != 1 || p.Remove[0].Token != e.History[0] || p.Confirmation == "" {
+		t.Fatal(p, err)
+	}
+	if _, err = s.Prune(t.Context(), "alpha", 1, 1, p.Confirmation); err == nil {
+		t.Fatal("wrong mode")
+	}
+	if _, err = s.Compact(t.Context(), "alpha", p.Confirmation); err != nil {
+		t.Fatal(err)
+	}
+	n := s.Entries["alpha"]
+	if len(n.History) != 2 || n.History[0] != e.History[1] || n.History[1] != e.History[2] || n.Current != e.Current || n.Rollback != k || len(n.Backups) != 1 {
+		t.Fatal(n)
+	}
+	if _, err = s.Compact(t.Context(), "alpha", p.Confirmation); err == nil {
+		t.Fatal("replay")
+	}
+	if _, err = s.Rollback("alpha", e.Current); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestCompactRejectsCorruptBackup(t *testing.T) {
+	s := fixtureStore(t)
+	k := makeBackup(t, s)
+	for range 2 {
+		if _, err := s.Snapshot("restore", "alpha", "", k, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := s.Compact(t.Context(), "alpha", "")
+	if err != nil || p.Confirmation == "" {
+		t.Fatal(p, err)
+	}
+	configPut(t, filepath.Join(s.root, "alpha", "backups", k), "extra", "bad")
+	if _, err = s.Compact(t.Context(), "alpha", p.Confirmation); err == nil || len(s.Entries["alpha"].History) != 2 {
+		t.Fatal(err)
+	}
+}
+func TestIndependentLargeSnapshot(t *testing.T) {
+	s := fixtureStore(t)
+	root, _ := s.Path("alpha")
+	data := make([]byte, 512<<10)
+	data[55] = 77
+	src := filepath.Join(root, "region")
+	if err := os.WriteFile(src, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	k := makeBackup(t, s)
+	data[55] = 88
+	if err := os.WriteFile(src, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(s.root, "alpha", "backups", k, "region"))
+	if err != nil || len(b) != len(data) || b[55] != 77 {
+		t.Fatal(err)
+	}
+	if _, err = s.Snapshot("restore", "alpha", "", k, nil); err != nil {
+		t.Fatal(err)
+	}
+}

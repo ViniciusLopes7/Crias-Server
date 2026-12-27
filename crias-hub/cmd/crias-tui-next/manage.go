@@ -19,7 +19,7 @@ import (
 
 func manage(args []string) error {
 	if os.Geteuid() == 0 || len(args) < 2 {
-		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|install-native|update-native|versions|diagnose|storage|clean-temp|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|unit-profile|logs|services|service|host|session|live|setup")
+		return errors.New("use sem root: --instances PASTA list|profile|tune|import|install|install-native|update-native|versions|diagnose|storage|clean-temp|compact|prune|update|rollback|backup|archive|verify-zip|recover-zip|prune-zip|export|verify|recover|restore|path|unit|unit-profile|logs|services|service|host|session|live|setup")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	defer cancel()
@@ -148,10 +148,17 @@ func manage(args []string) error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(spec)
-	case op == "clean-temp" && (len(a) == 1 || len(a) == 3 && a[1] == "--confirm" && a[2] != ""):
+	case (op == "clean-temp" || op == "compact") && (len(a) == 1 || len(a) == 3 && a[1] == "--confirm" && a[2] != ""):
 		confirm := ""
 		if len(a) == 3 {
 			confirm = a[2]
+		}
+		if op == "compact" {
+			plan, err := s.Compact(ctx, a[0], confirm)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(plan)
 		}
 		plan, err := s.Residuals(ctx, a[0], confirm)
 		if err != nil {

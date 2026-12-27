@@ -14,14 +14,15 @@ import (
 )
 
 type Retention struct {
-	ID           string       `json:"id"`
-	KeepBackups  int          `json:"keepBackups"`
-	KeepHistory  int          `json:"keepHistory"`
-	Legacy       int          `json:"protectedLegacyBackups"`
-	Rollback     string       `json:"protectedRollback,omitempty"`
-	Remove       []StoredCopy `json:"remove"`
-	Bytes        int64        `json:"logicalBytes"`
-	Confirmation string       `json:"confirmation,omitempty"`
+	DuplicatesOnly bool         `json:"duplicatesOnly,omitempty"`
+	ID             string       `json:"id"`
+	KeepBackups    int          `json:"keepBackups"`
+	KeepHistory    int          `json:"keepHistory"`
+	Legacy         int          `json:"protectedLegacyBackups"`
+	Rollback       string       `json:"protectedRollback,omitempty"`
+	Remove         []StoredCopy `json:"remove"`
+	Bytes          int64        `json:"logicalBytes"`
+	Confirmation   string       `json:"confirmation,omitempty"`
 }
 
 func location(c StoredCopy) string {
@@ -35,6 +36,20 @@ func location(c StoredCopy) string {
 // Prune is read-only without a confirmation. Only the registration sequence
 // is authoritative. Legacy backups lack that sequence and are always retained.
 func (s *Store) Prune(ctx context.Context, id string, backups, history int, confirm string) (Retention, error) {
+	return s.retain(ctx, id, backups, history, confirm, false)
+}
+
+// Compact only removes older generations identical to a verified backup.
+// The current and most recent previous generations are always kept.
+func (s *Store) Compact(ctx context.Context, id, confirm string) (Retention, error) {
+	e := s.Entries[id]
+	if e == nil {
+		return Retention{}, errors.New("instância ausente")
+	}
+	return s.retain(ctx, id, max(1, len(e.Backups)), 1, confirm, true)
+}
+
+func (s *Store) retain(ctx context.Context, id string, backups, history int, confirm string, duplicates bool) (Retention, error) {
 	var zero Retention
 	if backups < 1 || history < 1 {
 		return zero, errors.New("mantenha pelo menos um backup e uma geração anterior")
@@ -72,8 +87,15 @@ func (s *Store) Prune(ctx context.Context, id string, backups, history int, conf
 	for _, k := range e.History[:cut] {
 		drop[k] = true
 	}
-	plan := Retention{ID: id, KeepBackups: backups, KeepHistory: history, Legacy: len(e.Backups) - len(seen), Rollback: e.Rollback, Remove: []StoredCopy{}}
+	backupHashes := map[string]bool{}
+	if duplicates {
+		for _, digest := range e.Backups {
+			backupHashes[digest] = true
+		}
+	}
+	plan := Retention{DuplicatesOnly: duplicates, ID: id, KeepBackups: backups, KeepHistory: history, Legacy: len(e.Backups) - len(seen), Rollback: e.Rollback, Remove: []StoredCopy{}}
 	h := sha256.New()
+	fmt.Fprintf(h, "%q\n", s.root)
 	enc := json.NewEncoder(h)
 	if err = enc.Encode(e); err != nil {
 		return zero, err
@@ -93,6 +115,9 @@ func (s *Store) Prune(ctx context.Context, id string, backups, history int, conf
 			return zero, fmt.Errorf("backup corrompido %s", c.Token)
 		}
 		fmt.Fprintln(h, c.Token, digest)
+		if duplicates && c.Kind == "history" && !backupHashes[digest] {
+			delete(drop, c.Token)
+		}
 		if drop[c.Token] {
 			plan.Remove = append(plan.Remove, c)
 			plan.Bytes += c.Bytes
@@ -111,7 +136,7 @@ func (s *Store) Prune(ctx context.Context, id string, backups, history int, conf
 		return zero, errors.New("confirmação inválida ou prévia desatualizada")
 	}
 	next := *e
-	next.History = slices.Clone(e.History[cut:])
+	next.History = slices.DeleteFunc(slices.Clone(e.History), func(k string) bool { return drop[k] })
 	next.Backups = maps.Clone(e.Backups)
 	next.BackupPacks = maps.Clone(e.BackupPacks)
 	next.BackupOrder = nil
@@ -130,6 +155,11 @@ func (s *Store) Prune(ctx context.Context, id string, backups, history int, conf
 		return zero, err
 	}
 	// Commit first so an interruption can only leave unreferenced copies.
+	root, err := os.OpenRoot(filepath.Join(s.root, id))
+	if err != nil {
+		return zero, err
+	}
+	defer root.Close()
 	if err = candidate.commit(); err != nil {
 		return zero, err
 	}
@@ -137,7 +167,7 @@ func (s *Store) Prune(ctx context.Context, id string, backups, history int, conf
 	var failed error
 	for _, c := range plan.Remove {
 		p := filepath.Join(s.root, id, location(c))
-		if err = os.RemoveAll(p); err != nil {
+		if err = root.RemoveAll(location(c)); err != nil {
 			failed = errors.Join(failed, fmt.Errorf("registro atualizado, remanescente %s: %w", p, err))
 		}
 	}

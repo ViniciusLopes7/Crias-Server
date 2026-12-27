@@ -220,7 +220,7 @@ Com a sessão encerrada, execute os comandos necessários. Substitua TOKEN pelo 
 ./crias-tui-next --instances "$area" unit alpha
 ```
 
-A restauração valida o hash antes de publicar uma nova geração e preserva a anterior. Backups são cópias completas no mesmo volume. Mantenha também cópias externas. A remoção de gerações registradas exige prune com confirmação. Arquivos órfãos ficam fora da limpeza. O comando unit imprime uma proposta para contas e caminhos provisionados à parte. Não instala serviços.
+A restauração valida o hash antes de publicar uma nova geração e preserva a anterior. Backups são cópias completas no mesmo volume. Mantenha também cópias externas. A remoção de gerações registradas exige confirmação em `prune` ou `compact`. Arquivos órfãos ficam fora da limpeza. O comando unit imprime uma proposta para contas e caminhos provisionados à parte. Não instala serviços.
 
 ## Limites de segurança e validação
 
@@ -307,6 +307,21 @@ Em live, pressione **t** para alternar entre portas e limites planejados ou CPU 
 Em session, envie **metrics** para receber JSON por ID com PID, RSSBytes e CPUPercent. Aguarde ao menos um segundo entre leituras. A primeira porcentagem é null. Processos encerrados ou sem dados disponíveis ficam fora da resposta. Não há envio externo.
 
 Com as JVMs locais paradas, pressione **d** para medir o espaço da instância selecionada. Para detalhes por cópia, fora da sessão, execute `./crias-tui-next --instances "$area" storage alpha`. O inventário informa bytes lógicos dos arquivos registrados na geração atual, nas anteriores e nos backups. O tipo rollback identifica a cópia usada para retorno. O levantamento não considera blocos físicos, logs externos ou pastas órfãs. Ele só percorre as pastas sob demanda e não apaga arquivos.
+
+## Remover apenas gerações duplicadas
+
+Na versão de desenvolvimento após a RC3, pare as JVMs locais, selecione a instância e use **p** e depois **F4**. A busca independe das quantidades digitadas na retenção normal. O Hub compara as gerações antigas com os backups, valida os hashes dos arquivos e protege a geração atual, a última anterior e todos os backups. Uma geração que contenha arquivos diferentes fica de fora. Se um backup estiver corrompido, a operação é bloqueada.
+
+Revise os alvos e o espaço lógico. **Esc** cancela. Para excluir, digite **EXCLUIR** e pressione Enter. Pelo terminal, com o painel fechado, confira a prévia e só então use o código retornado em `confirmation`.
+
+```sh
+./crias-tui-next --instances "$area" compact alpha
+./crias-tui-next --instances "$area" compact alpha --confirm CODIGO
+```
+
+Mantenha uma cópia externa e não altere o catálogo durante a operação. A limpeza nunca apaga automaticamente um mundo, um backup ou uma pasta órfã. Para inspecionar restos temporários de cópia com nomes `.copy-<número>`, use `clean-temp alpha`. Revise a lista antes de repetir com `--confirm CODIGO`.
+
+Em volumes compatíveis com reflink, arquivos a partir de 128 KiB podem compartilhar blocos até uma das cópias ser modificada. Cada arquivo tem seu próprio inode. Nos demais volumes o Hub faz a cópia convencional. A previsão mantém o custo da cópia completa e inclui as bibliotecas, as versões locais, o cache e os dados do Fabric já presentes. Reserve espaço adicional para o crescimento do mundo e novos downloads.
 
 ## Retenção manual por instância
 

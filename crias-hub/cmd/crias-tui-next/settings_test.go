@@ -97,3 +97,27 @@ func TestJavaSelection(t *testing.T) {
 		t.Fatal(m.View().Content)
 	}
 }
+
+func TestCompactPanel(t *testing.T) {
+	f := instances.Demo().Fleet
+	f.Running = nil
+	m := liveModel{fleet: f, width: 80, height: 20}
+	key := func(k rune, text string) tea.Cmd {
+		n, c := m.Update(tea.KeyPressMsg{Code: k, Text: text})
+		m = n.(liveModel)
+		return c
+	}
+	key('p', "p")
+	if key(tea.KeyF4, "") == nil || !m.edit.plan.DuplicatesOnly {
+		t.Fatal("preview")
+	}
+	n, _ := m.Update(settingsResult{plan: instances.Retention{DuplicatesOnly: true, Confirmation: "abc", Remove: []instances.StoredCopy{{Kind: "history", Token: "target"}}}})
+	m = n.(liveModel)
+	if !strings.Contains(m.View().Content, "Preserva todos os backups") || key(tea.KeyEnter, "") != nil {
+		t.Fatal(m.View().Content)
+	}
+	key(tea.KeyEsc, "")
+	if m.edit.mode != "" {
+		t.Fatal("cancel")
+	}
+}

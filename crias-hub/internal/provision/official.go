@@ -20,6 +20,13 @@ const catalogURL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.j
 
 var buildNumber = regexp.MustCompile("^[1-9][0-9]{3,5}$")
 
+type downloadStatus struct {
+	host string
+	code int
+}
+
+func (e downloadStatus) Error() string { return fmt.Sprintf("%s retornou HTTP %d", e.host, e.code) }
+
 type officialSource struct{ transport http.RoundTripper }
 
 func (src officialSource) get(ctx context.Context, url string, limit int64) ([]byte, error) {
@@ -35,7 +42,7 @@ func (src officialSource) get(ctx context.Context, url string, limit int64) ([]b
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s retornou HTTP %d", req.URL.Host, resp.StatusCode)
+		return nil, downloadStatus{req.URL.Host, resp.StatusCode}
 	}
 	if resp.ContentLength > limit {
 		return nil, errors.New("download maior que o limite")

@@ -43,6 +43,12 @@ sha256sum crias-install > crias-install.sha256
 
 O menu oferece nova instância Minecraft, painel e Terraria dedicado. No Terraria, informe a build oficial, confira o SHA-256 e confirme a instalação. Voltar à opção do Terraria abre o painel da instalação existente. As opções completas de dependências e origens ficam em `setup` do controlador.
 
+## Java local na versão de desenvolvimento após a RC3
+
+O instalador prefere o OpenJDK compatível dos diretórios conhecidos. Na conta comum, também reconhece o Java do PATH quando o caminho é absoluto e o arquivo `release` do JDK confirma a versão recomendada. Confira `JavaPath` na prévia de `setup`. Um perfil com seleção automática depende do PATH da sessão a cada partida. O diagnóstico mostra a versão detectada. As unidades systemd continuam com caminhos fixos.
+
+Se o servidor de downloads de um mod responder HTTP 502, 503 ou 504, o instalador repete a solicitação até duas vezes dentro do prazo original. O tamanho e o SHA-512 continuam obrigatórios. Se a instalação falhar, confira a mensagem e a origem do arquivo antes de repetir.
+
 ## Assistente de instâncias
 
 Para gerenciar servidores Minecraft pelo painel, use a RC3. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. O menu aceita `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.

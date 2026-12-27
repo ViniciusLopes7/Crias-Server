@@ -78,6 +78,10 @@ func (m liveModel) runSettings() tea.Msg {
 	if w.mode == "e" {
 		return settingsResult{err: j.Store.Configure(w.before, w.after)}
 	}
+	if w.plan.DuplicatesOnly {
+		p, err := j.Store.Compact(j.Ctx, w.before.ID, w.plan.Confirmation)
+		return settingsResult{plan: p, err: err}
+	}
 	p, err := j.Store.Prune(j.Ctx, w.before.ID, w.plan.KeepBackups, w.plan.KeepHistory, w.plan.Confirmation)
 	return settingsResult{plan: p, err: err}
 }
@@ -93,6 +97,11 @@ func (m liveModel) settingsKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.msg = ""
+	if w.mode == "p" && !w.reviewing && k == "f4" {
+		w.plan = instances.Retention{DuplicatesOnly: true}
+		m.busy = true
+		return m, m.runSettings
+	}
 	if w.mode == "f" {
 		return m, nil
 	}
@@ -250,7 +259,11 @@ func (m liveModel) settingsLines() []string {
 	}
 	if w.reviewing && w.mode == "p" {
 		p := w.plan
-		lines = append(lines, fmt.Sprintf("Manter %d backups e %d gerações anteriores", p.KeepBackups, p.KeepHistory), fmt.Sprintf("Legados protegidos %d | rollback protegido %t", p.Legacy, p.Rollback != ""))
+		if p.DuplicatesOnly {
+			lines = append(lines, "Somente gerações idênticas a backups verificados", "Preserva todos os backups e a última geração anterior")
+		} else {
+			lines = append(lines, fmt.Sprintf("Manter %d backups e %d gerações anteriores", p.KeepBackups, p.KeepHistory), fmt.Sprintf("Legados protegidos %d | rollback protegido %t", p.Legacy, p.Rollback != ""))
+		}
 		if len(p.Remove) == 0 {
 			return append(lines, "Nada para excluir. Esc volta ao painel.")
 		}
@@ -295,6 +308,9 @@ func (m liveModel) settingsLines() []string {
 	}
 	if w.mode == "j" {
 		lines = append(lines, "Jogadores 1–1000 | distâncias 3–32", "Dificuldade peaceful, easy, normal ou hard")
+	}
+	if w.mode == "p" {
+		lines = append(lines, "F4 revisa apenas duplicatas de backups")
 	}
 	lines = append(lines, "↑ ↓ campo | Ctrl+U limpa | Enter revisa | Esc cancela")
 	if w.mode == "e" {

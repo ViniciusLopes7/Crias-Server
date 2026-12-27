@@ -55,7 +55,7 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 		if e != nil {
 			return e
 		}
-		if strings.HasPrefix(n, "libraries/") || !strings.Contains(n, "/") && strings.HasSuffix(n, ".jar") {
+		if strings.HasPrefix(n, "libraries/") || strings.HasPrefix(n, ".fabric/") || strings.HasPrefix(n, "versions/") || strings.HasPrefix(n, "cache/") || !strings.Contains(n, "/") && strings.HasSuffix(n, ".jar") {
 			runtime += info.Size()
 		} else if strings.HasPrefix(n, p.Spec.World+"/") || !strings.Contains(n, "/") || local[n] != "" && local[n] != old.ConfigDefaults[n] {
 			carried += info.Size()
@@ -92,7 +92,7 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 		return nil, err
 	}
 	lines = append(lines, disk...)
-	lines = append(lines, "Estimativa com base e bibliotecas da versão atual.")
+	lines = append(lines, "Estimativa inclui bibliotecas e caches atuais. Reserve folga para downloads e novos chunks.")
 	if old.ConfigDefaults == nil {
 		lines = append(lines, "Sem histórico. Configurações locais têm prioridade.")
 	}

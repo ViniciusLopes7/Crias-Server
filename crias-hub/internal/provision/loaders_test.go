@@ -128,3 +128,28 @@ func TestLoaderOutput(t *testing.T) {
 		t.Fatal("link allowed")
 	}
 }
+
+func TestDiscardInstallerLog(t *testing.T) {
+	dir := t.TempDir()
+	name := filepath.Join(dir, ".installer.jar.log")
+	args := filepath.Join(dir, "user_jvm_args.txt")
+	for _, f := range []string{name, args} {
+		if err := os.WriteFile(f, []byte("keep"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := discardInstallerLog(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(args, name); err != nil {
+		t.Fatal(err)
+	}
+	if err := discardInstallerLog(dir); err == nil {
+		t.Fatal("unexpected link")
+	}
+	if b, err := os.ReadFile(args); err != nil || string(b) != "keep" {
+		t.Fatal(err)
+	}
+}

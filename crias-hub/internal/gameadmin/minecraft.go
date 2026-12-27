@@ -56,7 +56,7 @@ func minecraftLaunch(dir string, proc fs.FS, limit int, selectJava func(string) 
 	if e != nil {
 		return l, e
 	}
-	j := selectJava(version).Suggested
+	j := selectJava(version).LocalRuntime()
 	if j == nil || j.Major != major {
 		return l, fmt.Errorf("instale o OpenJDK %d para Minecraft %s", major, version)
 	}

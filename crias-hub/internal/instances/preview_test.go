@@ -73,3 +73,21 @@ func TestVolumePeaks(t *testing.T) {
 		t.Fatal(lines)
 	}
 }
+
+func TestPreviewCountsGeneratedFiles(t *testing.T) {
+	s := fixtureStore(t)
+	a := s.Entries["alpha"]
+	root, err := s.Path("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Pack = configMeta(t, root)
+	for _, dir := range []string{"versions", "cache", ".fabric", "libraries"} {
+		configPut(t, root, dir+"/large", strings.Repeat("b", 1<<20))
+	}
+	lines, err := s.PreviewUpdate(t.Context(), &Proposal{Spec: a.Server, Current: a.Current}, nil, 0)
+	text := strings.Join(lines, "\n")
+	if err != nil || (!strings.Contains(text, "≈ 12 MiB") && !strings.Contains(text, "Instância ≈ 8 MiB")) {
+		t.Fatal(lines, err)
+	}
+}

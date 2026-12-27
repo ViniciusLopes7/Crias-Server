@@ -28,6 +28,7 @@ type setupPlan struct {
 	InstallDependencies, Start bool
 	EULA                       string `json:",omitempty"`
 	JavaAvailable              *bool  `json:",omitempty"`
+	JavaPath                   string `json:",omitempty"`
 	Network                    string
 }
 type setupResult struct {
@@ -108,7 +109,11 @@ func setupGame(s fleetops.GameSpec, h instances.Hardware, pack, hash string, o s
 				return fmt.Errorf("remova %s antes de instalar", key)
 			}
 		}
-		available := instances.PlanJava(r.Version).Suggested != nil
+		runtime := instances.PlanJava(r.Version).LocalRuntime()
+		available := runtime != nil
+		if available {
+			p.JavaPath = runtime.Path
+		}
 		p.JavaAvailable = &available
 		p.EULA = "https://aka.ms/MinecraftEULA"
 		p.Network = "127.0.0.1"
@@ -135,8 +140,12 @@ func setupGame(s fleetops.GameSpec, h instances.Hardware, pack, hash string, o s
 			return err
 		}
 	}
-	if r.Game == "minecraft" && instances.PlanJava(r.Version).Suggested == nil {
-		return fmt.Errorf("instale OpenJDK %d ou refaça a prévia com -install-deps no Arch", r.Java)
+	if r.Game == "minecraft" {
+		runtime := instances.PlanJava(r.Version).LocalRuntime()
+		if runtime == nil {
+			return fmt.Errorf("instale OpenJDK %d ou refaça a prévia com -install-deps no Arch", r.Java)
+		}
+		p.JavaPath = runtime.Path
 	}
 	if p.JavaAvailable != nil {
 		*p.JavaAvailable = true

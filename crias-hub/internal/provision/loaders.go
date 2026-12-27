@@ -114,7 +114,7 @@ func installLoader(ctx context.Context, r InstallReport, stage string, data []by
 	if r.Loader == "" || r.Loader == "fabric" {
 		return "server.jar", os.WriteFile(filepath.Join(stage, "server.jar"), data, 0600)
 	}
-	j := instances.PlanJava(r.Version).Suggested
+	j := instances.PlanJava(r.Version).LocalRuntime()
 	if j == nil {
 		return "", fmt.Errorf("instale OpenJDK %d antes de aplicar", r.Java)
 	}
@@ -141,7 +141,32 @@ func installLoader(ctx context.Context, r InstallReport, stage string, data []by
 	if e := os.Remove(installer); e != nil {
 		return "", e
 	}
-	return checkLoaderOutput(r, stage)
+	jar, err := checkLoaderOutput(r, stage)
+	if err != nil {
+		return "", err
+	}
+	// Only the fresh, validated stage, before overrides or local data arrive.
+	if r.Loader == "forge" || r.Loader == "neoforge" {
+		if err = discardInstallerLog(stage); err != nil {
+			return "", err
+		}
+	}
+	return jar, nil
+}
+
+func discardInstallerLog(stage string) error {
+	name := filepath.Join(stage, ".installer.jar.log")
+	st, err := os.Lstat(name)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !st.Mode().IsRegular() {
+		return errors.New("log de instalação inválido")
+	}
+	return os.Remove(name)
 }
 
 func checkLoaderOutput(r InstallReport, stage string) (string, error) {

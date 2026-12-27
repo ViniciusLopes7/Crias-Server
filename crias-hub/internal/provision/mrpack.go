@@ -258,6 +258,23 @@ func planPack(s *GameSpec, raw []byte, expected string, optional bool) (*serverP
 	return p, nil
 }
 
+// Retry transient gateway failures within the original per-file deadline.
+// A bad digest, denied redirect or permanent error must never be retried.
+func (src officialSource) getMod(ctx context.Context, raw string, limit int64) ([]byte, error) {
+	for attempt := 0; ; attempt++ {
+		b, err := src.get(ctx, raw, limit)
+		var status downloadStatus
+		if attempt >= 2 || !errors.As(err, &status) || (status.code != 502 && status.code != 503 && status.code != 504) {
+			return b, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Second << attempt):
+		}
+	}
+}
+
 func (p *serverPack) write(ctx context.Context, stage string, src officialSource) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Hour)
 	defer cancel()
@@ -278,7 +295,7 @@ func (p *serverPack) write(ctx context.Context, stage string, src officialSource
 	}
 	for _, item := range p.files {
 		transfer, stop := context.WithTimeout(ctx, 3*time.Minute)
-		b, e := src.get(transfer, item.Downloads[0], item.FileSize)
+		b, e := src.getMod(transfer, item.Downloads[0], item.FileSize)
 		stop()
 		if e != nil {
 			return fmt.Errorf("%q: %w", item.Path, e)

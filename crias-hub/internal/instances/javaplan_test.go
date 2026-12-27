@@ -82,3 +82,41 @@ func TestReviewPackJava(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestLocalRuntime(t *testing.T) {
+	p := JavaPlan{Recommended: 17, DefaultMajor: 17, DefaultPath: "/opt/user/bin/java"}
+	if os.Geteuid() != 0 && os.Getuid() == os.Geteuid() {
+		if c := p.LocalRuntime(); c == nil || c.Path != p.DefaultPath || c.Selector != "0" || p.Suggested != nil {
+			t.Fatal(c)
+		}
+	}
+	p.DefaultPath = "relative/bin/java"
+	if p.LocalRuntime() != nil {
+		t.Fatal("relative path")
+	}
+	p.DefaultPath = "/opt/user/bin/java"
+	p.DefaultMajor = 21
+	if p.LocalRuntime() != nil {
+		t.Fatal("wrong Java")
+	}
+	p.DefaultMajor = 17
+	p.Suggested = &JavaCandidate{Major: 17, Path: "/usr/lib/jvm/java-17-openjdk/bin/java"}
+	if p.LocalRuntime() != p.Suggested {
+		t.Fatal("fixed layout lost priority")
+	}
+}
+
+func TestDiagnoseDefaultJava(t *testing.T) {
+	s := fixtureStore(t)
+	root := t.TempDir()
+	configPut(t, root, "release", "JAVA_VERSION=\"17.0.21\"\n")
+	configPut(t, root, "bin/java", "")
+	if err := os.Chmod(filepath.Join(root, "bin", "java"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Join(root, "bin"))
+	checks, err := s.Diagnose("alpha")
+	if err != nil || len(checks) == 0 || checks[0].Name != "Java 17 (PATH)" || checks[0].Issue != "" {
+		t.Fatal(checks, err)
+	}
+}

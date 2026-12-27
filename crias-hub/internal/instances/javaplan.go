@@ -3,7 +3,9 @@ package instances
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 )
@@ -123,4 +125,15 @@ func (p *Proposal) JavaReview() string {
 		}
 	}
 	return "Java " + label + " | recomendado " + rec
+}
+
+// LocalRuntime allows a matching user JDK without persisting PATH in a unit.
+func (p JavaPlan) LocalRuntime() *JavaCandidate {
+	if p.Suggested != nil {
+		return p.Suggested
+	}
+	if os.Geteuid() == 0 || os.Geteuid() != os.Getuid() || p.Recommended == 0 || p.DefaultMajor != p.Recommended || !filepath.IsAbs(p.DefaultPath) {
+		return nil
+	}
+	return &JavaCandidate{Major: p.DefaultMajor, Path: p.DefaultPath, Selector: "0"}
 }
