@@ -162,6 +162,24 @@ func TestArchTuning(t *testing.T) {
 		t.Fatal(string(snapshot))
 	}
 	t.Logf("Arch guest %d MiB, Hub RSS %.1f MiB, host reserve %d MiB, available %d MiB, start budget %d MiB, visible service charges %v", m, *status.HubRSSMiB, status.ReserveMiB, status.AvailableMiB, status.StartBudgetMiB, status.ServiceMemoryMiB)
+	if m == 1536 {
+		raw, err := exec.CommandContext(t.Context(), ctl, "host-audit", "-json").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var report struct {
+			PackagesRead, StartupRead, RuntimeRead bool
+			Groups, Storage, Timers                []json.RawMessage
+			Notes                                  []string
+		}
+		if err = json.Unmarshal(raw, &report); err != nil {
+			t.Fatal(err)
+		}
+		if !report.PackagesRead || !report.StartupRead || !report.RuntimeRead || len(report.Groups) < 6 || len(report.Storage) < 3 {
+			t.Fatal(string(raw))
+		}
+		t.Logf("Read-only Arch audit: %d categories, %d timers, %d storage paths, notes %v", len(report.Groups), len(report.Timers), len(report.Storage), report.Notes)
+	}
 	checkGuestPlan(t, r, m, c)
 }
 

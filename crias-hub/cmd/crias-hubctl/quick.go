@@ -190,9 +190,12 @@ func welcome(args []string) error {
 	fmt.Println("3  Terraria dedicado")
 	fmt.Println("4  Recursos e otimização do host")
 	fmt.Println("5  Revisar Bluetooth e áudio do Arch dedicado")
+	fmt.Println("6  Auditar serviços, timers e espaço do host")
 	fmt.Println("Enter  Sair")
 	choice := ask("Opção")
 	switch choice {
+	case "6":
+		return hostAudit(nil)
 	case "5":
 		fmt.Println("1  Bluetooth   2  Áudio   3  Ambos")
 		switch ask("Prévia ou Enter para sair") {

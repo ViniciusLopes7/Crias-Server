@@ -51,7 +51,20 @@ func packageRows(out string) ([]string, error) {
 	return rows, nil
 }
 
+const bluetoothProcesses = "bluetoothd obexd blueman-applet"
+const audioProcesses = "pipewire pipewire-pulse wireplumber pulseaudio pipewire-media-"
+
 func activeComponents(proc fs.FS, bt, audio bool) ([]string, error) {
+	names := ""
+	if bt {
+		names = bluetoothProcesses
+	}
+	if audio {
+		names += " " + audioProcesses
+	}
+	return activeNamed(proc, strings.Fields(names))
+}
+func activeNamed(proc fs.FS, names []string) ([]string, error) {
 	dirs, err := fs.ReadDir(proc, ".")
 	if err != nil {
 		return nil, err
@@ -72,8 +85,7 @@ func activeComponents(proc fs.FS, bt, audio bool) ([]string, error) {
 			return nil, e
 		}
 		name := strings.TrimSpace(string(data))
-		if bt && slices.Contains([]string{"bluetoothd", "obexd", "blueman-applet"}, name) ||
-			audio && slices.Contains([]string{"pipewire", "pipewire-pulse", "wireplumber", "pulseaudio", "pipewire-media-"}, name) {
+		if slices.Contains(names, name) {
 			active = append(active, name)
 		}
 	}
@@ -98,15 +110,8 @@ func reviewCleanup(run hostCommand, proc fs.FS, host string, bt, audio bool) (cl
 	if len(names) == 0 {
 		return p, nil
 	}
-	// Ask pacman to prepare the same non-recursive transaction. A blocked
-	// dependency must never be "fixed" by adding more targets automatically.
-	out, err := run(false, pacman, append([]string{"-Rp", "--print-format", "%n %v"}, names...)...)
-	if err != nil {
-		return p, fmt.Errorf("remoção recusada pelo pacman, confira dependências e revise um grupo por vez: %w", err)
-	}
-	actual, err := packageRows(out)
-	if err != nil || !slices.Equal(actual, p.Packages) {
-		return p, errors.New("alvos ou versões divergentes na prévia do pacman")
+	if err = checkRemoval(run, names, p.Packages); err != nil {
+		return p, err
 	}
 	p.Targets = names
 	p.Reinstall = append([]string{pacman, "-S", "--needed"}, names...)
@@ -213,4 +218,18 @@ func hostClean(args []string) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(p)
+}
+
+func checkRemoval(run hostCommand, names, expected []string) error {
+	// Ask pacman to prepare the same non-recursive transaction. A blocked
+	// dependency must never be "fixed" by adding more targets automatically.
+	out, err := run(false, pacman, append([]string{"-Rp", "--print-format", "%n %v"}, names...)...)
+	if err != nil {
+		return fmt.Errorf("remoção recusada pelo pacman, confira dependências e revise um grupo por vez: %w", err)
+	}
+	actual, err := packageRows(out)
+	if err != nil || !slices.Equal(actual, expected) {
+		return errors.New("alvos ou versões divergentes na prévia do pacman")
+	}
+	return nil
 }

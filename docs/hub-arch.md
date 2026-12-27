@@ -73,6 +73,20 @@ Abra a opção 4 do menu inicial ou pressione F6 no painel de instâncias. Confi
 
 O relatório `host-tuning` inclui `ServiceMemoryMiB` com a memória cobrada de serviços diretamente visíveis em `system.slice` no cgroup v2. Ela pode incluir cache. Serviços em outras fatias e processos de usuário podem ficar fora da lista. O Hub já considera o uso do sistema na memória disponível e evita descontar esses números duas vezes.
 
+### Auditoria antes de instalar os jogos
+
+Use a opção 6 do menu inicial ou execute um dos comandos abaixo como usuário comum. A auditoria é somente leitura. A segunda forma produz JSON para comparar o host antes e depois de uma alteração.
+
+```sh
+./bin/crias-hubctl host-audit
+./bin/crias-hubctl host-audit -json
+```
+
+1. Veja em `Groups` os pacotes, processos conhecidos e unidades do sistema. O estado de inicialização e o estado atual aparecem separados. Para impressão, confira também `cups.socket` e `cups.path`. Antes de alterar ModemManager, Avahi ou a interface gráfica, verifique a conexão de contingência, o acesso por nomes locais e o console. Esses grupos recebem apenas orientações.
+2. Confira em `TopServices` até cinco serviços com maior consumo visível em `system.slice`. Em `Timers`, preserve backups e manutenção. Um timer habilitado pode estar aguardando a próxima execução.
+3. Em `Storage`, confira blocos alocados pelos arquivos do journal persistente e volátil e pelos pacotes do cache padrão. A medição ignora links simbólicos, evita contar o mesmo inode duas vezes por pasta e limita cada leitura a 50 mil entradas. O total inclui arquivos em uso. Diretórios personalizados podem ficar fora da medição.
+4. Leia `Notes` e confira `PackagesRead`, `StartupRead`, `RuntimeRead` e `ProcessesRead` antes de interpretar uma lista vazia. Permissões e sessões de usuário podem limitar a visibilidade. Se o pacman aceitar a simulação e nenhum processo conhecido do grupo estiver ativo, `Preview` indica como revisar Bluetooth ou áudio. A auditoria nunca aplica a remoção.
+
 ### Remover Bluetooth e áudio de um Arch dedicado
 
 A opção 5 do menu inicial faz uma prévia sem sudo. Use somente em um servidor que dispensa periféricos Bluetooth, rede por Bluetooth, áudio local e captura de vídeo via PipeWire. Antes de remover, confira a conexão remota e o teclado. O Hub não encerra sessões, não desliga dispositivos e não modifica o mod de voz ou o cliente dos jogadores.
