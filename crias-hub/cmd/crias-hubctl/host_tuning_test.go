@@ -35,3 +35,15 @@ func TestTuningReserveAndZram(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceMemory(t *testing.T) {
+	m := fstest.MapFS{
+		"sys/fs/cgroup/system.slice/sshd.service/memory.current":            {Data: []byte("1572864\n")},
+		"sys/fs/cgroup/system.slice/foo.service/memory.current":             {Data: []byte("max")},
+		"sys/fs/cgroup/system.slice/foo.service/sub.service/memory.current": {Data: []byte("1048576")},
+		"sys/fs/cgroup/user.slice/memory.current":                           {Data: []byte("1048576")},
+	}
+	if got := serviceMemory(m); len(got) != 1 || got["sshd.service"] != 1.5 {
+		t.Fatal(got)
+	}
+}

@@ -147,3 +147,23 @@ func TestVanillaMinecraft(t *testing.T) {
 		t.Fatal("bad CRC")
 	}
 }
+
+func TestMinecraftInitialHostReserve(t *testing.T) {
+	s := fixtureGame(t, map[string]string{"META-INF/MANIFEST.MF": "Manifest-Version: 1.0\r\nMain-Class: Probe\r\n", "Probe.class": "fixture-content"})
+	s.Game = "minecraft"
+	s.Version = "1.20.1"
+	for _, tc := range []struct{ memory, heap int }{{1024, 0}, {1536, 512}, {2048, 1024}, {4096, 2048}} {
+		h := labHost
+		h.MemoryMiB = tc.memory
+		r, e := InstallVanilla(s, h, false)
+		if tc.heap == 0 {
+			if e == nil {
+				t.Fatal("insufficient RAM")
+			}
+			continue
+		}
+		if e != nil || r.HeapMiB != tc.heap || r.HeapMiB+512 > h.GameBudget() {
+			t.Fatal(tc, r, e)
+		}
+	}
+}

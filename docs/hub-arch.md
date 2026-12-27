@@ -63,6 +63,29 @@ Com Simple Voice Chat reconhecido pelo nome do JAR do loader, a instalação e a
 
 Durante o backup com a JVM ativa, o Hub espera as confirmações de salvamento e deixa de fora apenas os arquivos regulares `logs/latest.log` e `logs/debug.log` que continuam recebendo gravações. Se o mundo se chama `logs`, essa exclusão é desativada. Para incluir os logs ativos, pare a instância antes do backup.
 
+### Arch minimal e reserva de memória
+
+O plano padrão de Minecraft pede quatro pacotes diretos, além das dependências que o pacman resolver. Para 1.20.1 são `ca-certificates`, `curl`, `jdk17-openjdk` e `logrotate`. O instalador evita pacotes extras em uma máquina limpa. Ele preserva programas e serviços existentes. Use `-tools` para o editor nano e utilitários, `-monitor` para ferramentas externas de diagnóstico e `-zram` para instalar o gerador. OpenSSH e Tailscale continuam opcionais, com `-ssh` e `-tailscale`.
+
+A reserva mínima de 512 MiB é compartilhada pelo kernel, Hub, rede, SSH, Tailscale e demais serviços. É uma margem de planejamento. Em 2 GiB sobram no máximo 1536 MiB para os jogos. Na instalação convencional do Minecraft nesse exemplo, o heap inicial máximo é 1024 MiB e a margem nativa da JVM é 512 MiB, ambas dentro dos 1536 MiB. Um modpack pesado pode exigir muito mais. Em um host com 2 GiB e apenas 1200 MiB disponíveis, a partida de uma instância fica limitada a 944 MiB antes das demais verificações.
+
+Abra a opção 4 do menu inicial ou pressione F6 no painel de instâncias. Confira a RAM do processo atual, o sensor mais quente disponível e a pressão de memória nos últimos dez segundos. Pressão indica o tempo em que alguma tarefa ficou bloqueada por falta de memória. `n/d` significa que a leitura está indisponível.
+
+O relatório `host-tuning` inclui `ServiceMemoryMiB` com a memória cobrada de serviços diretamente visíveis em `system.slice` no cgroup v2. Ela pode incluir cache. Serviços em outras fatias e processos de usuário podem ficar fora da lista. O Hub já considera o uso do sistema na memória disponível e evita descontar esses números duas vezes.
+
+### ZRAM opcional para a próxima inicialização
+
+Em Arch sem swap ativa e sem configuração prévia do gerador, confira o plano de pacotes e o arquivo antes de confirmar.
+
+```sh
+./bin/crias-hubctl host-plan -game minecraft -version 1.20.1 -zram
+sudo ./bin/crias-hubctl host-install -apply -game minecraft -version 1.20.1 -zram
+./bin/crias-hubctl host-zram
+sudo ./bin/crias-hubctl host-zram -confirm TOKEN_DA_PREVIA
+```
+
+O arquivo `/etc/systemd/zram-generator.conf.d/80-crias-hub.conf` define metade da RAM até 2048 MiB. O Hub não reinicia, não desliga swap em uso e não sobrescreve configurações locais. Após reiniciar, confira `ZramSwapMiB` em `host-tuning`. Para desfazer, use `host-zram -remove` e repita com sudo e `-confirm` usando o token da remoção. A remoção exige o conteúdo original e entra em vigor no próximo boot.
+
 ### Ajuste temporário do host após a RC3
 
 O Hub reserva o maior valor entre 512 MiB e 10% da RAM visível. Na partida, `StartBudgetMiB` também limita a nova instância à RAM disponível menos 256 MiB. Esses dois limites se combinam pelo menor valor. Para os serviços Minecraft, o Hub consulta o systemd antes de iniciar ou reiniciar e soma as cotas das outras unidades identificadas pela conta e pelo diretório do Hub. O reinício desconta a própria unidade do cálculo das cotas. A consulta é uma fotografia do momento. Evite iniciar serviços ao mesmo tempo em terminais diferentes.
@@ -76,9 +99,9 @@ Comece com o diagnóstico. As outras linhas abaixo são prévias independentes. 
 ./bin/crias-hubctl host-tuning -zram
 ```
 
-- CPU — selecione um governador disponível em todas as políticas. O Hub aceita `schedutil`, `ondemand`, `powersave` ou `performance`. Prefira medir temperatura, consumo e tempo por tick antes de manter uma mudança.
+- CPU — selecione um governador disponível em todas as políticas. Os perfis `-profile eco`, `-profile balanced` e `-profile performance` pedem powersave, schedutil e performance, respectivamente. Se faltar suporte, o Hub recusa a troca. O Hub aceita `schedutil`, `ondemand`, `powersave` ou `performance`. Prefira medir temperatura, consumo e tempo por tick antes de manter uma mudança.
 - Disco — confirme o dispositivo físico que contém os mundos. O Hub propõe `bfq` para HDD, `mq-deadline` para SSD e `none` para NVMe, conforme as opções do kernel. Essas sugestões são experimentais. O ajuste afeta todo o disco escolhido. Partições, dispositivos marcados como removíveis e discos sem identificação suficiente ficam de fora.
-- ZRAM — em hosts com 1 a 8 GiB sem swap, `SuggestedZramMiB` sugere metade da RAM até 2048 MiB. O Hub não cria dispositivos nem desliga swap. A opção `-zram` eleva `vm.swappiness` para 100 somente se estiver abaixo disso e toda a swap ativa estiver em ZRAM.
+- ZRAM — em hosts com 1 a 8 GiB sem swap, `SuggestedZramMiB` sugere metade da RAM até 2048 MiB. O comando temporário não cria dispositivos nem desliga swap. A opção `host-tuning -zram` eleva `vm.swappiness` para 100 somente se estiver abaixo disso e toda a swap ativa estiver em ZRAM.
 
 Para aplicar, revise `Before`, `After` e `Device`. Repita exatamente as opções da prévia com privilégios administrativos e o valor de `Confirm`. Use um binário confiável. Pode combinar opções na mesma prévia. Há um único ajuste ativo por vez.
 

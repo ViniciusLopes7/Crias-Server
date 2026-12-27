@@ -68,3 +68,16 @@ func TestHeavyProfileBudget(t *testing.T) {
 		t.Fatal(got, e)
 	}
 }
+
+func TestHostViewWithoutInstance(t *testing.T) {
+	m := liveModel{width: 64, height: 17}
+	x, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyF6})
+	m = x.(liveModel)
+	if view := m.View().Content; !strings.Contains(view, "Reserva compartilhada") || !strings.Contains(view, "Esc voltar") {
+		t.Fatal(view)
+	}
+	x, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if x.(liveModel).hostView != nil {
+		t.Fatal("exit")
+	}
+}

@@ -144,6 +144,24 @@ func TestArchTuning(t *testing.T) {
 	if err != nil || real.Hardware != r.Hardware || !r.CgroupV2 || r.MemoryMiB != m || r.CPUPercent != c || r.AvailableMiB <= 0 || r.AvailableMiB > m {
 		t.Fatal(real, err)
 	}
+	snapshot, err := exec.CommandContext(t.Context(), ctl, "host-tuning").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var status struct {
+		ResourceReport
+		HostStatus
+		ReserveMiB, StartBudgetMiB int
+		ServiceMemoryMiB           map[string]float64
+		GlobalChanges              bool
+	}
+	if err = json.Unmarshal(snapshot, &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.GlobalChanges || status.ReserveMiB != 512 || status.MemoryMiB != m || status.StartBudgetMiB != status.StartBudget() || status.HubRSSMiB == nil || *status.HubRSSMiB <= 0 {
+		t.Fatal(string(snapshot))
+	}
+	t.Logf("Arch guest %d MiB, Hub RSS %.1f MiB, host reserve %d MiB, available %d MiB, start budget %d MiB, visible service charges %v", m, *status.HubRSSMiB, status.ReserveMiB, status.AvailableMiB, status.StartBudgetMiB, status.ServiceMemoryMiB)
 	checkGuestPlan(t, r, m, c)
 }
 

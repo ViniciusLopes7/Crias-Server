@@ -25,6 +25,7 @@ type liveState struct {
 	closed    bool
 }
 type liveModel struct {
+	hostView             []string
 	tuning               instances.TunePlan
 	backupPanel          backupResult
 	logs                 logView
@@ -161,6 +162,9 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.msg = string(v)
 		return m, nil
 	case pulse:
+		if m.hostView != nil {
+			m.hostView = instances.HostLines()
+		}
 		if !m.busy && m.state.mu.TryLock() {
 			active, _ := m.state.java.Active()
 			id, due := m.state.java.NextBackup()
@@ -300,6 +304,12 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		if m.busy {
 			return m, nil
 		}
+		if m.hostView != nil {
+			if k == "esc" || k == "f6" || k == "q" || k == "ctrl+c" {
+				m.hostView = nil
+			}
+			return m, nil
+		}
 		if m.graph {
 			if k == "esc" || k == "g" || k == "q" || k == "ctrl+c" {
 				m.graph = false
@@ -375,6 +385,10 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.perform
 		}
 		m.msg = ""
+		if k == "f6" {
+			m.hostView = instances.HostLines()
+			return m, nil
+		}
 		if k == "i" {
 			if len(m.fleet.Running) > 0 {
 				m.msg = "Pare todos antes de instalar"
@@ -567,7 +581,7 @@ func (m liveModel) View() tea.View {
 	if m.width < 64 || m.height < 17 {
 		lines = append(lines, "Amplie para 64x17")
 	} else if len(m.fleet.Servers) == 0 {
-		lines = append(lines, "Nenhuma instância cadastrada", "i instalar a primeira instância | q sair", m.msg)
+		lines = append(lines, "Nenhuma instância cadastrada", "i instalar a primeira instância | F6 host | q sair", m.msg)
 	} else if m.graph {
 		lines = m.historyLines()
 	} else if m.services {
@@ -638,7 +652,7 @@ func (m liveModel) View() tea.View {
 		if !m.busy && m.pending != "" {
 			lines = append(lines, "Enter confirma  |  Esc cancela")
 		} else if !m.busy {
-			lines = append(lines, "↑ ↓ escolher   Enter iniciar/parar   b backup   r restaurar", "c console  l logs  s systemd  i instalar  m modo  q sair", "h versões  u atualizar  v reverter  t telemetria  d disco", "e perfil  p retenção  g histórico  j jogo  f teste  a agenda", "n provisionar  y sincronizar  w diagnóstico  o ajustar")
+			lines = append(lines, "↑ ↓ escolher   Enter iniciar/parar   b backup   r restaurar", "c console  l logs  s systemd  i instalar  m modo  q sair", "h versões  u atualizar  v reverter  t telemetria  d disco", "e perfil  p retenção  g histórico  j jogo  f teste  a agenda", "n provisionar  y sincronizar  w diagnóstico  o ajustar  F6 host")
 		}
 	}
 	if m.pending == "tune" && m.width >= 64 && m.height >= 17 {
@@ -658,6 +672,9 @@ func (m liveModel) View() tea.View {
 	}
 	if m.panel.kind != "" {
 		lines = m.panelLines()
+	}
+	if m.hostView != nil && m.width >= 64 && m.height >= 17 {
+		lines = append(m.hostView, "Esc voltar")
 	}
 	for i, l := range lines {
 		l = strings.Map(func(r rune) rune {

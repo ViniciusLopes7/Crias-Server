@@ -188,9 +188,18 @@ func welcome(args []string) error {
 	fmt.Println("1  Nova instância Minecraft ou modpack")
 	fmt.Println("2  Painel de instâncias Minecraft")
 	fmt.Println("3  Terraria dedicado")
+	fmt.Println("4  Recursos e otimização do host")
 	fmt.Println("Enter  Sair")
 	choice := ask("Opção")
 	switch choice {
+	case "4":
+		fmt.Println(strings.Join(instances.HostLines(), "\n"))
+		fmt.Println("ZRAM opcional para o próximo boot com crias-hubctl host-zram")
+		choice := ask("Perfil de CPU para prévia ou Enter para sair")
+		if choice == "" {
+			return in.Err()
+		}
+		return runtimeTuning([]string{"-profile", choice})
 	case "1", "2":
 		tui := filepath.Join(*root, "native/bin", binary)
 		mode := "live"

@@ -38,7 +38,9 @@ func dependencyPlan(args []string, allowPack bool) (plan, error) {
 	f.StringVar(&p.Game, "game", "", "minecraft ou terraria")
 	f.StringVar(&p.Version, "version", "", "versão estável do Minecraft")
 	mod := f.Bool("tmodloader", false, "Terraria com tModLoader")
-	monitor := f.Bool("monitor", false, "btop e ncdu")
+	monitor := f.Bool("monitor", false, "ferramentas de monitoramento")
+	tools := f.Bool("tools", false, "editor e utilitários adicionais")
+	zram := f.Bool("zram", false, "instalar o gerador de ZRAM")
 	ssh := f.Bool("ssh", false, "OpenSSH")
 	tailscale := f.Bool("tailscale", false, "Tailscale")
 	if err := f.Parse(args); err != nil {
@@ -57,7 +59,13 @@ func dependencyPlan(args []string, allowPack bool) (plan, error) {
 		}
 		p.Version = selection.Minecraft
 	}
-	p.Packages = strings.Fields("htop iotop-c nano curl wget tar gzip unzip zstd gettext zram-generator cpupower lm_sensors jq")
+	p.Packages = []string{"ca-certificates", "curl"}
+	if *tools {
+		p.Packages = append(p.Packages, strings.Fields("nano wget tar gzip unzip zstd gettext jq")...)
+	}
+	if *zram {
+		p.Packages = append(p.Packages, "zram-generator")
+	}
 	switch p.Game {
 	case "minecraft":
 		if *mod {
@@ -81,7 +89,7 @@ func dependencyPlan(args []string, allowPack bool) (plan, error) {
 		return p, errors.New("selecione -game minecraft ou terraria")
 	}
 	if *monitor {
-		p.Packages = append(p.Packages, "btop", "ncdu")
+		p.Packages = append(p.Packages, "btop", "ncdu", "htop", "iotop-c", "lm_sensors", "cpupower")
 	}
 	if *ssh {
 		p.Packages = append(p.Packages, "openssh")

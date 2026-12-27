@@ -15,12 +15,14 @@ import (
 // This report describes the visible host, not a promise of global tuning.
 type hostTuningReport struct {
 	instances.ResourceReport
+	instances.HostStatus
 	Swappiness, VFSCachePressure *int
 	SwapMiB, ZramSwapMiB         *int
 	Governors, Schedulers        map[string]string
 	ProcessOpenFiles             *uint64
 	NewUnitOpenFiles             int
 	ZramOnly                     bool
+	ServiceMemoryMiB             map[string]float64
 	GlobalChanges                bool
 	ReserveMiB, StartBudgetMiB   int
 	DiskTypes                    map[string]string
@@ -69,6 +71,7 @@ func inspectHost(root fs.FS, r instances.ResourceReport) hostTuningReport {
 		return values
 	}
 	h := hostTuningReport{ResourceReport: r, Swappiness: number("proc/sys/vm/swappiness"), VFSCachePressure: number("proc/sys/vm/vfs_cache_pressure"), Governors: scan("sys/devices/system/cpu/cpufreq/policy*/scaling_governor", false), Schedulers: scan("sys/block/*/queue/scheduler", true), NewUnitOpenFiles: instances.UnitOpenFiles}
+	h.HostStatus = instances.HostSignals(root)
 	h.ReserveMiB = r.MemoryMiB - r.GameBudgetMiB
 	h.StartBudgetMiB = r.StartBudget()
 	h.DiskTypes = map[string]string{}
@@ -125,6 +128,7 @@ func hostTuning(args []string) error {
 		return err
 	}
 	h := inspectHost(os.DirFS("/"), r)
+	h.ServiceMemoryMiB = serviceMemory(os.DirFS("/"))
 	var limit syscall.Rlimit
 	if syscall.Getrlimit(syscall.RLIMIT_NOFILE, &limit) == nil {
 		h.ProcessOpenFiles = &limit.Cur
@@ -132,4 +136,25 @@ func hostTuning(args []string) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(h)
+}
+
+// List direct children only. A cgroup charge may include page cache and
+// already affects MemAvailable, so it must not be subtracted a second time.
+func serviceMemory(root fs.FS) map[string]float64 {
+	const base = "sys/fs/cgroup/system.slice"
+	entries, err := fs.ReadDir(root, base)
+	if err != nil {
+		return nil
+	}
+	result := map[string]float64{}
+	for _, d := range entries {
+		if !d.IsDir() || !strings.HasSuffix(d.Name(), ".service") {
+			continue
+		}
+		raw := readSetting(root, base+"/"+d.Name()+"/memory.current")
+		if n, e := strconv.ParseUint(raw, 10, 64); e == nil {
+			result[d.Name()] = float64(n>>10) / 1024
+		}
+	}
+	return result
 }

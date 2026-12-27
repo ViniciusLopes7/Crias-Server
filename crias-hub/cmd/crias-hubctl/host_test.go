@@ -22,7 +22,7 @@ func TestHostPlan(t *testing.T) {
 		t.Fatal(p, e)
 	}
 	p.inventory("curl\njq\n")
-	if slices.Contains(p.Missing, "curl") || len(p.Missing) != len(p.Packages)-2 {
+	if slices.Contains(p.Missing, "curl") || len(p.Missing) != len(p.Packages)-1 {
 		t.Fatal(p)
 	}
 }
@@ -31,6 +31,22 @@ func TestArchExitCodes(t *testing.T) {
 	for code := 1; code <= 3; code++ {
 		if emptyResult("/usr/bin/checkupdates", code) != (code == 2) || emptyResult("/usr/bin/pacman", code) != (code == 1) {
 			t.Fatal(code)
+		}
+	}
+}
+
+func TestMinimalPackages(t *testing.T) {
+	p, e := dependencies([]string{"-game", "minecraft", "-version", "1.20.1"})
+	if e != nil || !slices.Equal(p.Packages, []string{"ca-certificates", "curl", "jdk17-openjdk", "logrotate"}) {
+		t.Fatal(p, e)
+	}
+	p, e = dependencies([]string{"-game", "terraria", "-tools", "-monitor", "-zram"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, v := range []string{"zram-generator", "cpupower", "htop", "nano", "jq", "ncdu"} {
+		if !slices.Contains(p.Packages, v) {
+			t.Fatal(v)
 		}
 	}
 }

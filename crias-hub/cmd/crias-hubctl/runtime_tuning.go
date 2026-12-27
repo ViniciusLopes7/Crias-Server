@@ -302,6 +302,7 @@ func applyRuntime(root fs.FS, file string, p runtimePlan, token string, write se
 
 func runtimeTuning(args []string) error {
 	flags := flag.NewFlagSet("host-tuning", flag.ContinueOnError)
+	profile := flags.String("profile", "", "eco, balanced ou performance")
 	cpu := flags.String("cpu", "", "schedutil, ondemand, powersave ou performance")
 	disk := flags.String("disk", "", "disco interno, por exemplo sda ou nvme0n1")
 	zram := flags.Bool("zram", false, "ajustar swappiness somente com ZRAM exclusiva")
@@ -309,6 +310,15 @@ func runtimeTuning(args []string) error {
 	token := flags.String("confirm", "", "confirmação da prévia")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if *profile != "" {
+		if *cpu != "" {
+			return errors.New("escolha -profile ou -cpu")
+		}
+		*cpu = instances.ProfileGovernor(*profile)
+		if *cpu == "" {
+			return errors.New("perfil inválido")
+		}
 	}
 	if flags.NArg() != 0 || *undo == (*cpu != "" || *disk != "" || *zram) {
 		return errors.New("selecione -cpu, -disk ou -zram, ou use apenas -rollback")

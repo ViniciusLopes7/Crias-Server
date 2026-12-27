@@ -90,7 +90,8 @@ func stageGame(ctx context.Context, spec GameSpec, h instances.Hardware, apply b
 			return r, e
 		}
 		r.Java = major
-		r.HeapMiB = min(2048, h.MemoryMiB/2)
+		// runtime.env also reserves 512 MiB for native JVM allocations.
+		r.HeapMiB = min(2048, h.MemoryMiB/2, h.GameBudget()-512)
 		if r.HeapMiB < 512 {
 			return r, errors.New("memória insuficiente para o perfil inicial")
 		}
