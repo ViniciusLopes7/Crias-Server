@@ -43,3 +43,18 @@ A recuperação usa `Restart=on-failure`, espera 15 segundos e limita a três pa
 ### Serviço criado com a RC5
 
 Para uma unidade gerada pela RC5, escolha **Gerenciar serviço instalado → Compatibilidade RC5**. O Hub verifica a definição antiga antes de adicionar um complemento do systemd. A unidade original fica intacta. A JVM pode sair com código 130 ao receber o SIGINT de uma parada normal. O systemd passa a aceitar esse código. Uma queda por SIGKILL continua sendo uma falha.
+
+## Homologação da P0 em 28 de dezembro de 2026
+
+A [execução #408](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52389353142) aprovou o [código 0a717e4](https://github.com/ViniciusLopes7/Crias-Server/commit/0a717e4e03e914e7e9b8a63e8a70a1ec1dd543a0) em uma VM Arch Linux no QEMU. A instalação guiada, a atualização do controlador, a migração de dados sintéticos e as verificações do catálogo passaram. O teste de serviço confirmou os seguintes comportamentos.
+
+| Operação | Evidência na VM |
+| --- | --- |
+| Parar o Java pelo Hub | O systemd registrou sucesso. |
+| Selecionar a LAN | O cliente de teste na VM recebeu a resposta de status em `10.0.2.15:25565`. A porta em localhost ficou sem resposta enquanto a LAN estava selecionada. |
+| Recuperar após queda | Após SIGKILL, o processo mudou de PID 5769 para 5790 e voltou a aceitar conexões automaticamente. |
+| Reiniciar o Arch | O serviço habilitado pelo Hub voltou a responder ao protocolo de status em localhost. O timer de backup do Terraria e a restauração do mundo de teste também passaram. |
+
+A [#406](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52386074843) revelou a saída 130 na parada do Java. A [#407](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52388391264) confirmou a correção e revelou que a consulta filtrada do systemd falhava na primeira ativação. O Hub passou a consultar os serviços e filtrar as unidades Minecraft em Go. Erros de inventário ainda impedem a ativação.
+
+O teste usou uma aplicação Java que responde ao protocolo de status do Minecraft. A conexão de um jogador em outro dispositivo, o acesso pela rede Tailscale, a carga de um modpack real e a migração do notebook físico continuam sem validação nesta rodada.
