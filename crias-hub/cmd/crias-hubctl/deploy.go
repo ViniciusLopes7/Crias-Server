@@ -227,10 +227,11 @@ func hostDeploy(action string, args []string) error {
 		if err != nil {
 			return errors.New("pasta vazia ou inacessível, confira host-deploy")
 		}
-		if err = instances.ProbeGame(s.Game); err != nil {
+		s.Bind, err = serviceWorker(s, "start")
+		if err != nil {
 			return err
 		}
-		if err = instances.CheckVoice(s.Root(), s); err != nil {
+		if err = s.Probe(); err != nil {
 			return err
 		}
 		if _, err = instances.ControlService(ctx, s, "start", s.Unit()); err != nil {
@@ -238,10 +239,10 @@ func hostDeploy(action string, args []string) error {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 		defer cancel()
-		if err = waitMinecraft(ctx, s, time.Second, instances.Units, minecraftStatus); err != nil {
+		if err = waitMinecraft(ctx, s, time.Second, instances.Units, func(ctx context.Context, port int) error { return statusAt(ctx, s.IP(), port) }); err != nil {
 			return fmt.Errorf("partida não confirmada, confira %s e os logs antes de repetir: %w", s.Unit(), err)
 		}
-		fmt.Printf("%s ativo, Minecraft respondeu em 127.0.0.1:%d\n", s.Unit(), s.Game)
+		fmt.Printf("%s ativo, Minecraft respondeu em %s\n", s.Unit(), s.Endpoint())
 		return nil
 	}
 	const parent = "/srv/crias/minecraft"

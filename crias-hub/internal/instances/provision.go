@@ -33,7 +33,7 @@ func ProvisionFiles(servers []Server, budget Budget) (map[string]string, error) 
 		slices.Sort(lines)
 		dir := strings.TrimPrefix(s.Root(), "/")
 		files[filepath.Join(dir, "server.properties")] = strings.Join(lines, "\n") + "\n"
-		files[filepath.Join(dir, "config/voicechat/voicechat-server.properties")] = fmt.Sprintf("port=%d\nbind_address=127.0.0.1\n", s.Voice)
+		files[filepath.Join(dir, "config/voicechat/voicechat-server.properties")] = fmt.Sprintf("port=%d\nbind_address=%s\n", s.Voice, s.IP())
 	}
 	return files, nil
 }

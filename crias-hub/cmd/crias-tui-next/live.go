@@ -120,7 +120,7 @@ func (m liveModel) perform() tea.Msg {
 					return result{before, "Instalado, mas o rascunho permanece."}
 				}
 			}
-			message = fmt.Sprintf("%s | 127.0.0.1:%d | parado", m.proposal.Spec.ID, m.proposal.Spec.Game)
+			message = fmt.Sprintf("%s | %s | parado", m.proposal.Spec.ID, m.proposal.Spec.Endpoint())
 		}
 	case "rollback":
 		if len(before) > 0 {

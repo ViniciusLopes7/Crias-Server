@@ -407,6 +407,19 @@ func (s *Store) copySnapshot(ctx context.Context, op, id, src, token string, add
 	base := filepath.Join(s.root, id)
 	dest := filepath.Join(base, "data")
 	switch op {
+	case "network":
+		if add == nil {
+			return "", errors.New("perfil ausente")
+		}
+		next := v.Server
+		next.Bind = add.Server.Bind
+		if next != add.Server || networkKind(next.IP()) == "" {
+			return "", errors.New("perfil de rede inválido")
+		}
+		copy := *v
+		copy.Server = next
+		v = &copy
+		src = filepath.Join(dest, v.Current)
 	case "backup":
 		src = filepath.Join(dest, v.Current)
 		dest = filepath.Join(base, "backups")
@@ -453,6 +466,14 @@ func (s *Store) copySnapshot(ctx context.Context, op, id, src, token string, add
 	}
 	if expected != "" && hash != expected || op == "restore" && hash != v.Backups[token] {
 		return "", errors.New("backup corrompido")
+	}
+	if op == "network" || op == "restore" && changedBind(tmp, v.Server) {
+		if e = WriteNetwork(tmp, v.Server); e != nil {
+			return "", e
+		}
+		if e = properties(tmp, v.Server, true); e != nil {
+			return "", e
+		}
 	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()

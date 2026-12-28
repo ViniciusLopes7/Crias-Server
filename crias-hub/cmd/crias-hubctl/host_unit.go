@@ -141,6 +141,20 @@ func applyUnit(root string, p unitPlan, run hostCommand, resume bool) error {
 			return fmt.Errorf("retomada sem plano pendente idêntico: %w", err)
 		}
 	}
+	record := filepath.Join(root, receipt(s))
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	hasRecord := false
+	if err = checkDefinition(root, record, string(data)); err == nil {
+		if !resume {
+			return errors.New("perfil de serviço já registrado")
+		}
+		hasRecord = true
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	existing := map[string]bool{}
 	for _, path := range append(files, s.Root(), s.Backup()) {
 		target := filepath.Join(root, path)
@@ -228,6 +242,11 @@ func applyUnit(root string, p unitPlan, run hostCommand, resume bool) error {
 		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	if !hasRecord {
+		if err = publishDefinition(record, string(data)); err != nil {
+			return err
 		}
 	}
 	if err = os.Remove(marker); err != nil {

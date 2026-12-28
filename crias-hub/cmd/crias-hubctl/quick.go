@@ -213,7 +213,7 @@ func welcome(args []string) error {
 		case "7":
 			err = panelRun(*root, []string{"monitor"})
 		case "8":
-			err = panelRun(*root, []string{"services"})
+			err = operations(*root, ask)
 		case "9":
 			err = toolbox(*root, ask)
 			if errors.Is(err, errReload) {
@@ -226,7 +226,7 @@ func welcome(args []string) error {
 		if err != nil {
 			fmt.Printf("Aviso: %q\n", err.Error())
 		}
-		if interactiveMenu() && (err != nil || choice == "3" || choice == "4" || choice == "5" || choice == "6") {
+		if interactiveMenu() && (err != nil || choice == "8" || choice == "3" || choice == "4" || choice == "5" || choice == "6") {
 			ask("Enter para voltar ao início")
 		}
 		if current, e := instances.Resources(); e == nil {

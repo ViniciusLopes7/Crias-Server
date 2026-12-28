@@ -105,7 +105,7 @@ func (m liveModel) sourceLines() []string {
 		label = "Versão do Minecraft, por exemplo 1.21.1"
 	}
 	input := []rune(w.input)
-	lines := []string{"NOVA INSTÂNCIA  /  " + w.spec.ID, "← " + sources[w.source] + " →   |   F3 avançado", label, "> " + string(input[max(0, len(input)-(m.width-5)/2):]), fmt.Sprintf("127.0.0.1:%d | heap %d | RAM %d MiB | CPU %d%%", w.spec.Game, w.spec.Heap, w.spec.Limit, w.spec.CPU)}
+	lines := []string{"NOVA INSTÂNCIA  /  " + w.spec.ID, "← " + sources[w.source] + " →   |   F3 avançado", label, "> " + string(input[max(0, len(input)-(m.width-5)/2):]), fmt.Sprintf("%s | heap %d | RAM %d MiB | CPU %d%%", w.spec.Endpoint(), w.spec.Heap, w.spec.Limit, w.spec.CPU)}
 	if w.source == 0 {
 		lines = append(lines, "F4 mods opcionais do servidor  "+map[bool]string{true: "sim", false: "não"}[w.optional])
 	}

@@ -3,6 +3,8 @@ package instances
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -112,6 +114,61 @@ func TestArchHostDeployment(t *testing.T) {
 	run(nil, "sudo", "-n", "systemctl", "reset-failed", s.Unit())
 	run(profile, "sudo", "-n", ctl, "host-start", "-confirm", p.Confirm)
 	t.Log("PASS: recovered Java probe through host-start")
+	policy := func(op string, spec Server) {
+		raw, _ := json.Marshal(spec)
+		var plan struct{ Confirm string }
+		if json.Unmarshal(run(raw, ctl, "host-unit"), &plan) != nil || len(plan.Confirm) != 64 {
+			t.Fatal("preview")
+		}
+		run(raw, "sudo", "-n", ctl, "host-policy", op, plan.Confirm)
+	}
+	policy("stop", s)
+	endpoints, err := Endpoints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lan := s
+	for _, addr := range endpoints {
+		if addr.Mode == "LAN" {
+			lan.Bind = addr.IP
+			break
+		}
+	}
+	if lan.Bind == "" {
+		t.Fatal("no guest LAN")
+	}
+	policy("network", lan)
+	run(profile, "sudo", "-n", ctl, "host-start", "-confirm", p.Confirm)
+	if c, e := net.DialTimeout("tcp4", s.Endpoint(), time.Second); e == nil {
+		c.Close()
+		t.Fatal("unexpected loopback listener")
+	}
+	t.Log("PASS: LAN status via service IP", lan.Endpoint())
+	policy("reset", s)
+	policy("stop", s)
+	policy("network", s)
+	policy("retry-on", s)
+	policy("boot-on", s)
+	run(nil, "systemctl", "is-enabled", s.Unit())
+	run(profile, "sudo", "-n", ctl, "host-start", "-confirm", p.Confirm)
+	pid := func() string {
+		return strings.TrimSpace(string(run(nil, "systemctl", "show", "-p", "MainPID", "--value", s.Unit())))
+	}
+	before := pid()
+	run(nil, "sudo", "-n", "systemctl", "kill", "--signal=SIGKILL", s.Unit())
+	for i := 0; i < 90; i++ {
+		time.Sleep(500 * time.Millisecond)
+		c, e := net.DialTimeout("tcp4", s.Endpoint(), time.Second)
+		if e != nil {
+			continue
+		}
+		c.Close()
+		if after := pid(); after != "0" && after != before {
+			t.Log("PASS: automatic recovery and managed boot", fmt.Sprintf("%s -> %s", before, after))
+			return
+		}
+	}
+	t.Fatal("automatic recovery failed")
 }
 
 const guestJava = `import java.net.*;
@@ -119,10 +176,13 @@ import java.nio.charset.StandardCharsets;
 public class Probe {
  public static void main(String[] args) throws Exception {
   byte[] json="{\"version\":{\"name\":\"lab\",\"protocol\":767}}".getBytes(StandardCharsets.UTF_8);
-  try(ServerSocket listener=new ServerSocket(25565,10,InetAddress.getByName("127.0.0.1"))){
+  var config=new java.util.Properties();
+  try(var file=new java.io.FileInputStream("server.properties")){config.load(file);}
+  try(ServerSocket listener=new ServerSocket(25565,10,InetAddress.getByName(config.getProperty("server-ip")))){
    while(true)try(Socket s=listener.accept()){
     s.setSoTimeout(3000);
-    if(s.getInputStream().readNBytes(22).length!=22)continue;
+    int n=s.getInputStream().read();
+    if(n<0 || s.getInputStream().readNBytes(n+2).length!=n+2)continue;
     var out=s.getOutputStream();
     out.write(new byte[]{(byte)(json.length+2),0,(byte)json.length});
     out.write(json);

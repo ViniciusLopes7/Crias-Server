@@ -256,7 +256,7 @@ func (m liveModel) packLines() []string {
 		if plan.clean != nil {
 			lines = lines[:6]
 			lines[1] = "Distribuição oficial • servidor limpo"
-			lines[5] = fmt.Sprintf("127.0.0.1:%d | heap %d | limite %d MiB", p.Spec.Game, p.Spec.Heap, p.Spec.Limit)
+			lines[5] = fmt.Sprintf("%s | heap %d | limite %d MiB", p.Spec.Endpoint(), p.Spec.Heap, p.Spec.Limit)
 		} else if plan.optional {
 			lines[6] = "SHA-256 do pacote | inclui opcionais"
 		}

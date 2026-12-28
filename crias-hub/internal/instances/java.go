@@ -17,7 +17,7 @@ import (
 )
 
 func fields(s Server) map[string]string {
-	return map[string]string{"server-port": strconv.Itoa(s.Game), "rcon.port": strconv.Itoa(s.RCON), "query.port": strconv.Itoa(s.Query), "level-name": s.World, "server-ip": "127.0.0.1", "enable-rcon": "false", "enable-query": "false"}
+	return map[string]string{"server-port": strconv.Itoa(s.Game), "rcon.port": strconv.Itoa(s.RCON), "query.port": strconv.Itoa(s.Query), "level-name": s.World, "server-ip": s.IP(), "enable-rcon": "false", "enable-query": "false"}
 }
 func props(p string) ([]string, error) {
 	file, e := canonical(filepath.Join(p, "server.properties"))
@@ -164,7 +164,7 @@ func (j *Java) Preflight(s Server) error {
 			return nil
 		}
 	}
-	return ProbeGame(s.Game)
+	return s.Probe()
 }
 func (j *Java) Send(id, cmd string) error {
 	p := j.children[id]
@@ -311,7 +311,7 @@ func (j *Java) StartReady(s Server) error {
 			ready = ready || strings.Contains(tail, "Done (")
 			tail = tail[max(0, len(tail)-32):]
 			if ready {
-				c, e := net.DialTimeout("tcp4", fmt.Sprintf("127.0.0.1:%d", s.Game), time.Second)
+				c, e := net.DialTimeout("tcp4", s.Endpoint(), time.Second)
 				if e == nil {
 					c.Close()
 					p.activatePolicy(j.Store.Entries[s.ID].Policy)
@@ -328,10 +328,23 @@ func checkEULA(dir string) error {
 		return e
 	}
 	b, e := os.ReadFile(path)
-	if e != nil || strings.TrimSpace(string(b)) != "eula=true" {
-		return errors.New("confira EULA")
+	if e == nil {
+		var found bool
+		for _, l := range strings.Split(string(b), "\n") {
+			l = strings.TrimSpace(l)
+			if l == "" || strings.HasPrefix(l, "#") || strings.HasPrefix(l, "!") {
+				continue
+			}
+			if l != "eula=true" || found {
+				return errors.New("confira EULA")
+			}
+			found = true
+		}
+		if found {
+			return nil
+		}
 	}
-	return nil
+	return errors.New("confira EULA")
 }
 func CheckJar(dir string) error {
 	jar, e := canonical(filepath.Join(dir, "server.jar"))

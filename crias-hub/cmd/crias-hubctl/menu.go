@@ -231,6 +231,6 @@ var homeMenu = []option{
 	{"5", "5  Limpeza do host", "Revisar pacotes e serviços antes de remover"},
 	{"6", "6  Auditoria do host", "Consultar serviços, timers e uso de disco"},
 	{"7", "7  Telemetria ao vivo", "Monitorar recursos em tempo real"},
-	{"8", "8  Serviços systemd", "Consultar e administrar serviços provisionados"},
+	{"8", "8  Rede, serviços e migração", "Migrar do Bash, publicar Minecraft, configurar boot e recuperação"},
 	{"9", "9  Todas as ferramentas", "Backups, versões, arquivos, Modrinth e manutenção"},
 }

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/hubversion"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/journal"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/rcon"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
@@ -210,6 +211,15 @@ func run(args []string) error {
 		return gameInstall(action, args[1:], os.Stdout)
 	case "host-deploy", "host-start":
 		return hostDeploy(action, args[1:])
+	case "host-policy":
+		return servicePolicy(args[1:])
+	case "service-data":
+		return serviceData(args[1:])
+	case "stream-game":
+		if len(args) != 2 {
+			return errors.New("informe a origem")
+		}
+		return instances.StreamGame(context.Background(), args[1], os.Stdout)
 	case "host-unit":
 		return hostUnit(args[1:])
 	case "host-audit":

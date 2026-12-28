@@ -87,7 +87,7 @@ func (d *Diagnostics) probe(s instances.Server) {
 		if p.Status == "" {
 			var err error
 			if p.Protocol == "TCP" {
-				err = instances.ProbeGame(s.Game)
+				err = s.Probe()
 			} else {
 				var conn *net.UDPConn
 				conn, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: p.Number})

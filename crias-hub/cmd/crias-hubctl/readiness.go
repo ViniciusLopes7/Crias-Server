@@ -19,7 +19,10 @@ import (
 // Java Edition server list handshake, protocol -1, next state Status.
 // Require a framed status response, not just a successful TCP connection.
 func minecraftStatus(ctx context.Context, port int) error {
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	return statusAt(ctx, instances.Loopback, port)
+}
+func statusAt(ctx context.Context, ip string, port int) error {
+	addr := fmt.Sprintf("%s:%d", ip, port)
 	c, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp4", addr)
 	if err != nil {
 		return err
@@ -32,8 +35,8 @@ func minecraftStatus(ctx context.Context, port int) error {
 	if err = c.SetDeadline(deadline); err != nil {
 		return err
 	}
-	packet := []byte{19, 0, 255, 255, 255, 255, 15, 9}
-	packet = append(packet, "127.0.0.1"...)
+	packet := []byte{byte(10 + len(ip)), 0, 255, 255, 255, 255, 15, byte(len(ip))}
+	packet = append(packet, ip...)
 	packet = append(packet, byte(port>>8), byte(port), 1, 1, 0)
 	if _, err = c.Write(packet); err != nil {
 		return err

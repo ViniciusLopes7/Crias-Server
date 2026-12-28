@@ -48,7 +48,7 @@ func (s *Store) Diagnose(id string) ([]Check, error) {
 		err = ValidateGame(g.Values)
 	}
 	add("Opções do jogo", err)
-	add(fmt.Sprintf("Porta TCP local %d", spec.Game), ProbeGame(spec.Game))
+	add(fmt.Sprintf("Porta TCP %s", spec.Endpoint()), spec.Probe())
 	var space error
 	if s.Fleet(0).Budget.FreeDisk < 1024 {
 		space = fmt.Errorf("menos de 1 GiB livre")

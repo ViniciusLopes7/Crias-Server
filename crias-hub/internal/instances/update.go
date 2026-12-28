@@ -128,9 +128,17 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 		return "", err
 	}
 	j := &Java{Ctx: ctx, Store: stage}
-	err = j.StartReady(spec)
+	test := spec
+	if spec.Bind != "" {
+		test.Bind = ""
+		if err = WriteNetwork(dst, test); err != nil {
+			return "", err
+		}
+		stage.Entries[id].Server = test
+	}
+	err = j.StartReady(test)
 	if err == nil {
-		err = j.SaveStop(spec)
+		err = j.SaveStop(test)
 	}
 	if active, _ := j.Active(); len(active) > 0 {
 		cleanup = false
@@ -153,6 +161,12 @@ func (s *Store) update(ctx context.Context, id, file, expected, hash string, bui
 	level, e := os.Lstat(filepath.Join(dst, spec.World, "level.dat"))
 	if e != nil || !level.Mode().IsRegular() || level.Size() == 0 {
 		return "", errors.New("mundo sem level.dat válido após teste")
+	}
+	if spec.Bind != "" {
+		if err = WriteNetwork(dst, spec); err != nil {
+			return "", err
+		}
+		stage.Entries[id].Server = spec
 	}
 	if err = properties(dst, spec, true); err != nil {
 		return "", err

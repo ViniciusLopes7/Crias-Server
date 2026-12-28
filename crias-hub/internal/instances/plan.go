@@ -16,6 +16,7 @@ const (
 )
 
 type Server struct {
+	Bind                     string `json:"bind,omitempty"`
 	UnitLoader               string `json:"unitLoader,omitempty"`
 	ID, Name, World          string
 	Game, RCON, Query, Voice int
@@ -47,6 +48,9 @@ func (f Fleet) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, s := range f.Servers {
+		if networkKind(s.IP()) == "" {
+			return errors.New("endereço de jogo inválido")
+		}
 		if !idPattern.MatchString(s.ID) || seen[s.ID] || !label.MatchString(s.Name) || strings.TrimSpace(s.Name) == "" || !idPattern.MatchString(s.World) {
 			return errors.New("identidade inválida ou repetida")
 		}

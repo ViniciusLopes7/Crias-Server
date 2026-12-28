@@ -27,7 +27,15 @@ type Archive struct {
 const archiveSuffix = ".crias.zip"
 
 func packTree(ctx context.Context, root string, w io.Writer) error {
+	return packPrefix(ctx, root, w, "")
+}
+func packPrefix(ctx context.Context, root string, w io.Writer, prefix string) error {
 	z := zip.NewWriter(w)
+	if prefix != "" {
+		if _, err := z.Create(prefix); err != nil {
+			return err
+		}
+	}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -53,6 +61,7 @@ func packTree(ctx context.Context, root string, w io.Writer) error {
 		if err != nil {
 			return err
 		}
+		h.Name = prefix + h.Name
 		if d.IsDir() {
 			h.Name += "/"
 		} else {
