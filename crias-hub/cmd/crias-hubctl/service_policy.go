@@ -220,8 +220,10 @@ func servicePolicy(args []string) error {
 	if err = bootBudget(s, runHost); err != nil {
 		return err
 	}
-	_, err = runHost(false, systemctl, "enable", s.Unit())
-	return err
+	if _, err = runHost(false, systemctl, "enable", s.Unit()); err != nil {
+		return fmt.Errorf("habilitar %s: %w", s.Unit(), err)
+	}
+	return nil
 }
 
 func receipt(s instances.Server) string { return "/etc/systemd/system/.crias-" + s.ID + ".json" }
@@ -231,18 +233,29 @@ func bootBudget(s instances.Server, run hostCommand) error {
 	if err != nil {
 		return err
 	}
-	out, err := run(false, systemctl, "list-unit-files", "--state=enabled", "--no-legend", "--no-pager", "minecraft@*.service")
+	return checkBootFleet(s, run, r.GameBudgetMiB, r.CPUPercent)
+}
+func checkBootFleet(s instances.Server, run hostCommand, memory, cpu int) error {
+	// A glob with no matches returns exit status 1 on the first activation.
+	// Query the full inventory and filter here so real query failures stay fatal.
+	out, err := run(false, systemctl, "list-unit-files", "--type=service", "--full", "--no-legend", "--no-pager")
 	if err != nil {
-		return err
+		return fmt.Errorf("inventário de serviços para o boot: %w", err)
 	}
-	fleet := instances.Fleet{Servers: []instances.Server{s}, Running: map[string]bool{}, Mode: instances.Parallel, Budget: instances.Budget{Memory: r.GameBudgetMiB, CPU: r.CPUPercent, FreeDisk: 1024}}
+	fleet := instances.Fleet{Servers: []instances.Server{s}, Running: map[string]bool{}, Mode: instances.Parallel, Budget: instances.Budget{Memory: memory, CPU: cpu, FreeDisk: 1024}}
 	for _, line := range strings.Split(out, "\n") {
 		cols := strings.Fields(line)
-		if len(cols) == 0 || cols[0] == s.Unit() {
+		if len(cols) == 0 || !strings.HasPrefix(cols[0], "minecraft@") || cols[0] == s.Unit() {
+			continue
+		}
+		if len(cols) < 2 {
+			return errors.New("inventário de boot incompleto")
+		}
+		if cols[1] != "enabled" {
 			continue
 		}
 		id := strings.TrimSuffix(strings.TrimPrefix(cols[0], "minecraft@"), ".service")
-		if strings.ContainsAny(id, "/\\") || id == "" {
+		if !instances.ValidID(id) {
 			return errors.New("unidade de boot desconhecida")
 		}
 		data, err := safefs.Local(receipt(instances.Server{ID: id}), 64<<10)

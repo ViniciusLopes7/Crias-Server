@@ -83,3 +83,32 @@ func TestPreviousJavaUnit(t *testing.T) {
 		t.Fatal("accepted local change")
 	}
 }
+
+func TestBootFirstActivation(t *testing.T) {
+	p, err := readUnitPlan(strings.NewReader(labProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := p.Profile
+	s.Limit, s.Heap, s.CPU = 1024, 512, 1
+	inventory := "ssh.service enabled enabled\nminecraft@other.service disabled enabled\n" + s.Unit() + " enabled disabled\n"
+	var failure error
+	run := func(_ bool, program string, args ...string) (string, error) {
+		if program != systemctl || args[0] != "list-unit-files" || strings.Contains(strings.Join(args, " "), "*") {
+			t.Fatal(program, args)
+		}
+		return inventory, failure
+	}
+	if err = checkBootFleet(s, run, 2048, 100); err != nil {
+		t.Fatal(err)
+	}
+	failure = errors.New("systemctl unavailable")
+	if !errors.Is(checkBootFleet(s, run, 2048, 100), failure) {
+		t.Fatal("ignored failed inventory")
+	}
+	failure = nil
+	inventory += "minecraft@unknown.service enabled disabled\n"
+	if err = checkBootFleet(s, run, 2048, 100); err == nil {
+		t.Fatal("ignored enabled unit with missing profile")
+	}
+}
