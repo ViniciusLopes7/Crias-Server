@@ -24,3 +24,12 @@ Em 27 de dezembro de 2026, a auditoria local cobriu o instalador, os ajustes do 
 Executar o fluxo de validação do Hub com `validate_hub_install=true` e `create_release=false` na revisão candidata. A VM deve confirmar instalação, atualização e reutilização do controlador com sudo, preservação dos diretórios de instâncias, inventário de pacotes, cotas de cgroup, serviços e restauração após reiniciar. O teste usa uma segunda compilação da mesma revisão apenas como origem da atualização. Ela fica fora dos artefatos de publicação.
 
 O teste de VM preserva os pacotes durante o trecho guiado e não altera o hardware físico. Conferir separadamente um host representativo antes de recomendar ajustes específicos de CPU ou disco. A reserva mínima de 512 MiB destina-se ao sistema, Hub e auxiliares. O orçamento disponível para jogos é calculado à parte.
+
+## Primeira execução no Arch com QEMU
+
+A [execução 52199473448](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52199473448) testou a revisão `4db2da90137bdc3f8fa38de59242a6c328263c16`. **Homologação pendente.** O job terminou com código 124 após atingir o limite de 180 segundos no diálogo de instalação administrativa.
+
+- Passaram a inicialização da VM, os 17 testes de instâncias, a leitura real do systemd com serviço ativo e inativo, a instalação rápida repetida e a opção de pular a preparação.
+- O assistente informou que instalou e verificou o controlador. A resposta de saída já havia sido enviada pelo teste antes do sudo. Na revisão final, o assistente ficou aguardando entrada. A execução não chegou à conferência externa da cópia administrativa.
+- O teste agora sincroniza as respostas com as perguntas no terminal, inclusive quando o host pula as etapas opcionais. A simulação local passou pelos quatro caminhos de pular, preparar, atualizar e reutilizar.
+- A próxima execução precisa confirmar a correção no Arch e completar a atualização administrativa, os testes sob cotas de cgroup, a transação do pacman, o provisionamento de serviços e a restauração após reiniciar. Nenhuma release foi gerada.

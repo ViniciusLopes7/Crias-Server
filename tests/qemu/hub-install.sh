@@ -22,17 +22,12 @@ admin=/usr/local/bin/crias-hubctl
 [[ ! -e "$admin" && ! -L "$admin" ]]
 pacman -Q > "$lab/guided-before"
 guided() {
-    local command='exec /tmp/crias-install -root "$QUICK_ROOT" -guided'
-    case "$2" in
-        install) command='exec "$QUICK_ROOT/native/bin/crias-hubctl" welcome -root "$QUICK_ROOT" -guided' ;;
-        upgrade) command='exec /tmp/crias-install -root "$QUICK_ROOT" -update -guided' ;;
-    esac
-    printf '%s' "$1" | runuser -u ci -- env QUICK_ROOT="$quick" SHELL=/bin/sh \
-        timeout 180 script -qefc "$command" /dev/null \
-        | tee "$lab/guided-$2"
-    echo
+    runuser -u ci -- env QUICK_ROOT="$quick" SHELL=/bin/sh CRIAS_GUIDED_CASE="$1" \
+        /tmp/hub-instances.test -test.v -test.run '^TestArchGuided$' -test.timeout=180s \
+        | tee "$lab/guided-$1"
+    grep -Fq -- '--- PASS: TestArchGuided (' "$lab/guided-$1"
 }
-guided $'3\n\n\nq\n' skip
+guided skip
 grep -Fq 'Digite preparar' "$lab/guided-skip"
 [[ ! -e "$admin" && ! -L "$admin" ]]
 # Deploy a distinct, verified binary of the same commit to exercise the
@@ -43,13 +38,13 @@ runuser -u ci -- mkdir -m 700 -p "$quick/instances/alpha" "$quick/instances/beta
 for id in alpha beta; do
     runuser -u ci -- touch "$quick/instances/$id/$id.marker"
 done
-guided $'3\n\npreparar\nq\n' install
+guided install
 grep -Fq 'Controlador administrativo instalado e verificado.' "$lab/guided-install"
 test ! -L "$admin"
 test "$(stat -c '%u:%g:%a' "$admin")" = '0:0:755'
 cmp "$quick/native/bin/crias-hubctl" "$admin"
 if cmp -s "$ctl" "$admin"; then echo 'FAIL: identical upgrade fixture' >&2; exit 1; fi
-guided $'3\n\natualizar\nq\n' upgrade
+guided upgrade
 grep -Fq 'Controlador administrativo atualizado e verificado.' "$lab/guided-upgrade"
 cmp "$ctl" "$admin"
 test ! -L "$admin"
@@ -59,7 +54,7 @@ for id in alpha beta; do
 done
 echo 'PASS: guided admin upgrade and preserved catalog'
 inode=$(stat -c '%d:%i' "$admin")
-guided $'3\n\nq\n' repeat
+guided repeat
 grep -Fq 'Controlador administrativo já verificado.' "$lab/guided-repeat"
 test "$(stat -c '%d:%i' "$admin")" = "$inode"
 test -z "$(find /usr/local/bin -maxdepth 1 -name '.crias-hubctl-*' -print -quit)"
