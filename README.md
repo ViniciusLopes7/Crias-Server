@@ -1,16 +1,14 @@
 # Crias-Server
 
-O Hub Go C03 RC3 administra servidores Minecraft e Terraria no Arch Linux x86-64. O painel e o controlador são os dois executáveis do produto. Java é necessário para Minecraft. O tModLoader requer .NET compatível.
+O Hub Go C03 RC4 administra servidores Minecraft e Terraria no Arch Linux x86-64. O painel e o controlador são os dois executáveis do produto. Java é necessário para Minecraft. O tModLoader requer .NET compatível.
 
 ## Instalação rápida
 
-Linux x86-64, conta comum. Na primeira release estável que incluir `crias-install` e `crias-install.sha256`, use o comando abaixo. O ZIP antigo da RC2 não inclui esse instalador. Se a [release estável](https://github.com/ViniciusLopes7/Crias-Server/releases/latest) ainda não tiver os dois arquivos, use o instalador de teste fornecido separadamente ou [compile a branch](docs/hub-arch.md#pelo-repositório).
+Use uma conta comum no Arch Linux x86-64 com `curl` e `sha256sum`. O comando baixa a [pré-release C03 RC4](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc4) em uma pasta nova, confere o SHA-256 e abre o assistente. Execute sem sudo.
 
 ```sh
-(cd "$(mktemp -d "$HOME/crias-XXXXXXXX")" && curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/latest/download/crias-install{,.sha256}' && sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install)
+(cd "$(mktemp -d "$HOME/crias-XXXXXXXX")" && curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc4/crias-install{,.sha256}' && sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install -guided)
 ```
-
-O comando baixa os arquivos em uma pasta nova na sua conta, confere o checksum e abre o menu. Guarde o nome `crias-install`. Se já tiver os dois arquivos, execute `sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install` na pasta deles. Um checksum da mesma origem detecta corrupção. Use uma versão de confiança.
 
 O instalador contém os dois executáveis e funciona sem Go, Git ou unzip. Usa `~/.local/share/crias-hub` e mantém o catálogo em `instances`. A instalação do Hub não instala Java, não cria contas e não inicia jogos. Para atualizar com outro instalador conferido, use `./crias-install -update`. A opção `-no-open` encerra após a instalação. Reabra o menu com
 
@@ -18,13 +16,13 @@ O instalador contém os dois executáveis e funciona sem Go, Git ou unzip. Usa `
 "$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome
 ```
 
-Na versão de desenvolvimento, escolha **0 · Primeira instalação guiada** ou execute `./crias-install -guided`. Se já instalou o Hub, use `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome -guided`. O [assistente](docs/hub-arch.md#primeira-instalação-guiada) revisa o host e encaminha para Minecraft ou Terraria. No Arch, digite `preparar` para instalar a cópia administrativa com sudo ou pressione Enter para pular. A limpeza e os ajustes pedem confirmações separadas.
+No menu, escolha **0 · Primeira instalação guiada** ou execute `./crias-install -guided`. Se já instalou o Hub, use `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome -guided`. O [assistente](docs/hub-arch.md#primeira-instalação-guiada) revisa o host e encaminha para Minecraft ou Terraria. No Arch, digite `preparar` para instalar a cópia administrativa com sudo ou pressione Enter para pular. A limpeza e os ajustes pedem confirmações separadas.
 
-A [auditoria da próxima candidata](docs/hub-rc4-audit.md) registra as verificações locais e o que falta validar no Arch. Para atualizar pelo assistente, use `./crias-install -update -guided` e confira os hashes antes de confirmar a troca do controlador do sistema.
+A [auditoria da RC4](docs/hub-rc4-audit.md) registra as verificações locais e a homologação em QEMU. Para atualizar pelo assistente, use `./crias-install -update -guided` e confira os hashes antes de confirmar a troca do controlador do sistema.
 
 ## Começar
 
-Use o [guia da RC3](docs/hub-rc.md) para instalar em uma pasta privada ou [compile a partir de um checkout limpo](docs/hub-arch.md#pelo-repositório). Confira o commit dos dois binários antes de operar um servidor. Dentro da pasta extraída, como usuário comum, execute
+Use o [guia da RC4](docs/hub-rc.md) para instalar em uma pasta privada ou [compile a partir de um checkout limpo](docs/hub-arch.md#pelo-repositório). Confira o commit dos dois binários antes de operar um servidor. Dentro da pasta extraída, como usuário comum, execute
 
 ```sh
 ./bin/crias-hubctl --version
@@ -35,7 +33,7 @@ Use o [guia da RC3](docs/hub-rc.md) para instalar em uma pasta privada ou [compi
 
 ## Instalar um servidor
 
-Na RC3, o [instalador unificado em Go](docs/hub-arch.md#instalador-unificado) reúne a prévia, as dependências opcionais do Arch, a instalação e a verificação de partida. Compile a branch para usar o novo comando. O ZIP da RC2 continua com os comandos separados.
+Na RC4, o [instalador unificado em Go](docs/hub-arch.md#instalador-unificado) reúne a prévia, as dependências opcionais do Arch, a instalação e a verificação de partida. Compile a branch para usar o novo comando. O ZIP da RC2 continua com os comandos separados.
 
 ```sh
 ./bin/crias-hubctl setup -game minecraft -version 1.21.1 -official -output "$HOME/lab-minecraft"
