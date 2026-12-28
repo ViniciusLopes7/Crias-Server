@@ -51,13 +51,17 @@ Escolha **0** no menu ou abra diretamente com `./crias-install -guided`. Para vo
 2. Confira a reserva do sistema e o teto de partida. No Arch, digite `detalhes` para consultar a auditoria.
 3. Revise os grupos de limpeza disponíveis. Enter preserva os componentes.
 4. Confira os pacotes ausentes. Digitar `instalar` permite ao Hub pedir sudo para o pacman interativo. Se houver suporte, revise também CPU, disco e ZRAM. A configuração de ZRAM só vale no próximo boot. Os ajustes de CPU e disco são temporários.
-5. Digite `continuar` para abrir o fluxo do jogo. Em Minecraft, informe o ID. O rascunho desse ID tem prioridade sobre a sugestão inicial. Confira a origem, o Java e o perfil antes de aceitar a EULA. Em Terraria, uma instalação existente abre o painel.
+5. Digite `continuar` para abrir o fluxo do jogo. Em Minecraft, informe o ID. O rascunho desse ID tem prioridade sobre a sugestão inicial. Se as cotas diminuíram, o painel reduz a proposta de CPU, limite de RAM e heap para caber na sessão. Confira os novos valores antes de confirmar. Confira a origem, o Java e o perfil antes de aceitar a EULA. Em Terraria, uma instalação existente abre o painel.
 
 ### Preparação administrativa opcional
 
 No Arch, após a auditoria, confira o destino e o SHA-256 da compilação em execução. Use um instalador de confiança. Digite `preparar` para permitir que o assistente use sudo para copiar o controlador para `/usr/local/bin/crias-hubctl`. Enter pula a cópia. Fora do Arch, o assistente pula a administração do host.
 
-A cópia fica sob controle do root, com modo 0755. O assistente verifica o arquivo temporário e publica sem substituir arquivos existentes. Reabrir com a mesma compilação reutiliza a cópia. Se o diretório estiver ausente, houver um link, permissões inseguras ou outra versão instalada, o assistente mantém a limpeza e os ajustes em prévia. Nesse caso, confira o caminho e a versão com o administrador, inclusive depois de atualizar o Hub na conta pessoal.
+A cópia fica sob controle do root, com modo 0755. A preparação inicial verifica o arquivo temporário e publica sem substituir arquivos existentes. Reabrir com a mesma compilação reutiliza a cópia.
+
+Para atualizar com o novo instalador conferido, execute `./crias-install -update -guided` na conta comum. Depois do diagnóstico, confira os dois hashes e digite `atualizar` para trocar a cópia do sistema. Enter mantém a versão administrativa anterior. Essa decisão é independente da atualização da conta pessoal. Para retomar, abra `welcome -guided` pelo controlador ativo.
+
+A troca só é oferecida se o controlador do sistema corresponder à imagem anterior verificada do mesmo Hub. A operação administrativa confere novamente a cópia de destino sob bloqueio antes da troca atômica. Diretórios ausentes, links, permissões inseguras, versões desconhecidas ou uma imagem anterior danificada exigem revisão manual. Até que as cópias coincidam, a limpeza e os ajustes ficam em prévia. O comando `native-rollback` reverte a instalação da conta pessoal. Confira separadamente o controlador do sistema após reverter.
 
 Preparar o controlador não instala dependências nem altera serviços. Cada remoção pede `remover` e cada ajuste pede `aplicar`. O controlador recalcula o plano antes de alterar o host. O pacman continua com confirmação própria. Sair com `q` preserva ações já confirmadas.
 

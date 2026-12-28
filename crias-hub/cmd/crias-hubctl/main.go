@@ -126,6 +126,8 @@ func run(args []string) error {
 		return panel(args[1:])
 	case "setup-files", "files-open", "voice-edit", "voice-network":
 		return extraTools(action, args[1:])
+	case "native-promote":
+		return adminReplace(args[1:])
 	case "host-zram":
 		return hostZram(args[1:])
 	case "host-tuning":

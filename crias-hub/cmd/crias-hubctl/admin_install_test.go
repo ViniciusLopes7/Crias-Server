@@ -136,3 +136,115 @@ func TestAdminRefusesUnsafeOrExistingTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminUpgrade(t *testing.T) {
+	self, err := os.ReadFile("/proc/self/exe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"upgrade", "skip", "cancel", "unknown", "corrupt", "changed", "denied", "removed"} {
+		t.Run(mode, func(t *testing.T) {
+			a := testTarget(t)
+			root := t.TempDir()
+			old := []byte("old")
+			for i, b := range [][]byte{old, self} {
+				action := []string{"native-install", "native-update"}[i]
+				err := imageTransaction(action, root, ".crias-native", "native", true, func(dir string) error {
+					if e := os.MkdirAll(filepath.Join(dir, "bin"), 0700); e != nil {
+						return e
+					}
+					return os.WriteFile(filepath.Join(dir, "bin", controller), b, 0700)
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if mode == "unknown" {
+				old = []byte("unmanaged")
+			}
+			if err := os.WriteFile(a.path, old, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "corrupt" {
+				ref, e := os.Readlink(filepath.Join(root, "native"))
+				if e != nil {
+					t.Fatal(e)
+				}
+				previous := imageLink(".crias-native").FindStringSubmatch(ref)[2]
+				if e = os.WriteFile(filepath.Join(root, ".crias-native", previous, "bin", controller), []byte("broken"), 0700); e != nil {
+					t.Fatal(e)
+				}
+			}
+			calls := 0
+			w := firstWizard{root: root, ask: func(prompt string) string {
+				if !strings.Contains(prompt, "atualizar") || mode == "unknown" || mode == "corrupt" {
+					t.Fatal(prompt)
+				}
+				if mode == "skip" {
+					return ""
+				}
+				if mode == "cancel" {
+					return "q"
+				}
+				return "atualizar"
+			}, run: func(interactive bool, program string, args ...string) (string, error) {
+				calls++
+				if !interactive || program != "/usr/bin/sudo" || args[0] != "--" {
+					t.Fatal(program, args)
+				}
+				switch args[1] {
+				case "/usr/bin/install", "/usr/bin/unlink":
+					return runHost(true, args[1], args[2:]...)
+				default:
+					if len(args) != 4 || args[2] != "native-promote" || args[3] != sum(old) {
+						t.Fatal(args)
+					}
+					if mode == "changed" {
+						old = []byte("concurrent")
+						if e := os.WriteFile(a.path, old, 0755); e != nil {
+							t.Fatal(e)
+						}
+					}
+					if mode == "removed" {
+						if e := os.Remove(a.path); e != nil {
+							t.Fatal(e)
+						}
+					}
+					if mode == "denied" {
+						return "", errors.New("denied")
+					}
+					return "", a.replace(args[1], args[3])
+				}
+			}}
+			if w.prepareAdmin(a) != (mode != "cancel") {
+				t.Fatal(mode)
+			}
+			if (len(w.done) == 1) != (mode == "upgrade") {
+				t.Fatal(mode, w.done)
+			}
+			if (calls == 0) != slices.Contains([]string{"skip", "cancel", "unknown", "corrupt"}, mode) {
+				t.Fatal(calls)
+			}
+			temps, e := filepath.Glob(filepath.Join(a.root, ".crias-hubctl-*"))
+			if e != nil || len(temps) > 0 {
+				t.Fatal(temps, e)
+			}
+			if mode == "upgrade" {
+				if e := a.verify(); e != nil {
+					t.Fatal(e)
+				}
+				return
+			}
+			b, e := os.ReadFile(a.path)
+			if mode == "removed" {
+				if !os.IsNotExist(e) {
+					t.Fatal(e)
+				}
+				return
+			}
+			if e != nil || !slices.Equal(b, old) {
+				t.Fatal("unexpected replacement", e)
+			}
+		})
+	}
+}

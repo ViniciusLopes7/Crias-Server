@@ -135,15 +135,11 @@ func planRuntime(root fs.FS, cpu, disk string, zram bool) (runtimePlan, error) {
 		}
 	}
 	if disk != "" {
-		target := map[string]string{"HDD": "bfq", "SSD": "mq-deadline", "NVMe": "none"}[diskType(root, disk)]
+		target, e := diskTarget(root, disk)
+		if e != nil {
+			return p, e
+		}
 		file := "sys/block/" + disk + "/queue/scheduler"
-		if target == "" || readSetting(root, "sys/block/"+disk+"/removable") != "0" {
-			return p, errors.New("selecione disco interno sd ou nvme com tipo conhecido")
-		}
-		options := strings.Fields(strings.NewReplacer("[", "", "]", "").Replace(readSetting(root, file)))
-		if !slices.Contains(options, target) {
-			return p, fmt.Errorf("%s indisponível em %s", target, disk)
-		}
 		if err := add(file, target); err != nil {
 			return p, err
 		}
@@ -360,4 +356,28 @@ func runtimeTuning(args []string) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(p)
+}
+
+func diskTarget(root fs.FS, disk string) (string, error) {
+	target := map[string]string{"HDD": "bfq", "SSD": "mq-deadline", "NVMe": "none"}[diskType(root, disk)]
+	file := "sys/block/" + disk + "/queue/scheduler"
+	if target == "" || readSetting(root, "sys/block/"+disk+"/removable") != "0" {
+		return "", errors.New("selecione disco interno sd ou nvme com tipo conhecido")
+	}
+	options := strings.Fields(strings.NewReplacer("[", "", "]", "").Replace(readSetting(root, file)))
+	if !slices.Contains(options, target) {
+		return "", fmt.Errorf("%s indisponível em %s", target, disk)
+	}
+
+	return target, nil
+}
+
+func eligibleDisks(root fs.FS, hw hostTuningReport) map[string]string {
+	choices := map[string]string{}
+	for disk, current := range hw.Schedulers {
+		if target, e := diskTarget(root, disk); e == nil && target != current {
+			choices[disk] = current + " → " + target
+		}
+	}
+	return choices
 }

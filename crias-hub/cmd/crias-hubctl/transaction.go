@@ -79,10 +79,14 @@ func verifyTree(store, id string) error {
 	return nil
 }
 
+func imageLink(storeName string) *regexp.Regexp {
+	return regexp.MustCompile("^" + regexp.QuoteMeta(storeName) + "/([a-f0-9]{64})[.]([a-f0-9]{64}|none)$")
+}
+
 func imageTransaction(action, root, storeName, linkName string, apply bool, build func(string) error) error {
 	var err error
 	rollback := action == "native-rollback"
-	adminLink := regexp.MustCompile("^" + regexp.QuoteMeta(storeName) + "/([a-f0-9]{64})[.]([a-f0-9]{64}|none)$")
+	adminLink := imageLink(storeName)
 	base := filepath.Clean(root)
 	store := filepath.Join(base, storeName)
 	for _, dir := range []string{base, store} {

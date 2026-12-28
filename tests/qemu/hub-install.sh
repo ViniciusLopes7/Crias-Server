@@ -17,24 +17,47 @@ for pass in 1 2; do
     done
 done
 # Exercise the real installer on a PTY under the cloud-init account. No
-# package, cleaning or tuning action is confirmed in these three runs.
+# package, cleaning or tuning action is confirmed during the guided runs.
 admin=/usr/local/bin/crias-hubctl
 [[ ! -e "$admin" && ! -L "$admin" ]]
 pacman -Q > "$lab/guided-before"
 guided() {
+    local command='exec /tmp/crias-install -root "$QUICK_ROOT" -guided'
+    case "$2" in
+        install) command='exec "$QUICK_ROOT/native/bin/crias-hubctl" welcome -root "$QUICK_ROOT" -guided' ;;
+        upgrade) command='exec /tmp/crias-install -root "$QUICK_ROOT" -update -guided' ;;
+    esac
     printf '%s' "$1" | runuser -u ci -- env QUICK_ROOT="$quick" SHELL=/bin/sh \
-        timeout 120 script -qefc 'exec /tmp/crias-install -root "$QUICK_ROOT" -guided' /dev/null \
+        timeout 180 script -qefc "$command" /dev/null \
         | tee "$lab/guided-$2"
     echo
 }
 guided $'3\n\n\nq\n' skip
 grep -Fq 'Digite preparar' "$lab/guided-skip"
 [[ ! -e "$admin" && ! -L "$admin" ]]
+# Deploy a distinct, verified binary of the same commit to exercise the
+# upgrade without downloading or publishing an older release.
+seed_hash=$(sha256sum /tmp/hub-seed.zip | cut -d' ' -f1)
+runuser -u ci -- /tmp/crias-hubctl native-update -root "$quick" -file /tmp/hub-seed.zip -sha256 "$seed_hash"
+runuser -u ci -- mkdir -m 700 -p "$quick/instances/alpha" "$quick/instances/beta"
+for id in alpha beta; do
+    runuser -u ci -- touch "$quick/instances/$id/$id.marker"
+done
 guided $'3\n\npreparar\nq\n' install
 grep -Fq 'Controlador administrativo instalado e verificado.' "$lab/guided-install"
 test ! -L "$admin"
 test "$(stat -c '%u:%g:%a' "$admin")" = '0:0:755'
+cmp "$quick/native/bin/crias-hubctl" "$admin"
+if cmp -s "$ctl" "$admin"; then echo 'FAIL: identical upgrade fixture' >&2; exit 1; fi
+guided $'3\n\natualizar\nq\n' upgrade
+grep -Fq 'Controlador administrativo atualizado e verificado.' "$lab/guided-upgrade"
 cmp "$ctl" "$admin"
+test ! -L "$admin"
+test "$(stat -c '%u:%g:%a' "$admin")" = '0:0:755'
+for id in alpha beta; do
+    test -f "$quick/instances/$id/$id.marker"
+done
+echo 'PASS: guided admin upgrade and preserved catalog'
 inode=$(stat -c '%d:%i' "$admin")
 guided $'3\n\nq\n' repeat
 grep -Fq 'Controlador administrativo já verificado.' "$lab/guided-repeat"

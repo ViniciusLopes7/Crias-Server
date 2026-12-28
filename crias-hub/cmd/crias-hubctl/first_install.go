@@ -137,7 +137,8 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 func (w *firstWizard) prepare(p plan, h instances.ResourceReport) bool {
 	hw := inspectHost(os.DirFS("/"), h)
 	zram := false
-	if hw.SwapMiB != nil && *hw.SwapMiB == 0 {
+	if hw.SuggestedZramMiB > 0 {
+		fmt.Printf("ZRAM sugerida pelo orçamento visível: %d MiB. A configuração usa a RAM do host.\n", hw.SuggestedZramMiB)
 		switch w.ask("Digite zram para revisar memória comprimida no próximo boot ou Enter para pular") {
 		case "q":
 			return false
@@ -166,18 +167,27 @@ func (w *firstWizard) prepare(p plan, h instances.ResourceReport) bool {
 			}
 		}
 	}
-	if len(hw.Schedulers) > 0 {
-		fmt.Println("Discos e escalonadores atuais", hw.Schedulers)
+	disks := eligibleDisks(os.DirFS("/"), hw)
+	if len(disks) > 0 {
+		fmt.Println("Discos internos e escalonadores propostos", disks)
 		disk := w.ask("Disco interno para ajuste temporário ou Enter para manter")
 		if disk == "q" {
 			return false
 		}
 		if disk != "" {
-			if _, ok := hw.Schedulers[disk]; ok {
+			if _, ok := disks[disk]; ok {
 				args = append(args, "-disk", disk)
 			} else {
 				fmt.Println("Disco desconhecido, mantido.")
 			}
+		}
+	}
+	if hw.ZramOnly && hw.Swappiness != nil && *hw.Swappiness < 100 {
+		switch w.ask("Somente ZRAM ativa. Digite ajustar para revisar swappiness 100 ou Enter para manter") {
+		case "q":
+			return false
+		case "ajustar":
+			args = append(args, "-zram")
 		}
 	}
 	return len(args) == 0 || w.action("host-tuning", args, "aplicar")

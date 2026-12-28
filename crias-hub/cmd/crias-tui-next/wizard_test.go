@@ -177,3 +177,30 @@ func TestSetupSeed(t *testing.T) {
 		}
 	}
 }
+
+func TestResumeSmallerSession(t *testing.T) {
+	store, e := instances.Open(filepath.Join(t.TempDir(), "store"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer store.Close()
+	d := instances.SetupDraft{Source: "fabric", Input: "1.20.1", CPU: 300, Heap: 4096, Limit: 6144, Game: 25565}
+	if e = store.SaveDraft("lab", d); e != nil {
+		t.Fatal(e)
+	}
+	m := liveModel{width: 64, height: 17, state: &liveState{java: &instances.Java{Store: store}}, fleet: store.Fleet(1024), pack: packScreen{step: "id", input: "lab"}}
+	m.fleet.Budget.CPU = 75
+	next, cmd := m.packKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	n := next.(liveModel)
+	s := n.pack.spec
+	if cmd != nil || s.CPU != 75 || s.Limit != 1024 || s.Heap != 512 || n.pack.review != nil || n.pack.input != d.Input || !strings.Contains(n.msg, "ajustado") {
+		t.Fatal(n.pack, n.msg)
+	}
+	if saved, e := store.ReadDraft("lab"); e != nil || saved == nil || *saved != d {
+		t.Fatal(saved, e)
+	}
+	s.CPU++
+	if n.checkInstallProfile(s) == nil {
+		t.Fatal("oversized CPU")
+	}
+}

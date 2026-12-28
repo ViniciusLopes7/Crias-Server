@@ -45,6 +45,9 @@ func (m liveModel) reviewBase() reviewed {
 }
 
 func (m liveModel) checkInstallProfile(s instances.Server) error {
+	if m.fleet.Budget.CPU > 0 && s.CPU > m.fleet.Budget.CPU {
+		return errors.New("CPU acima do orçamento da sessão")
+	}
 	if s.Limit > m.fleet.Budget.Memory {
 		return errors.New("limite acima do orçamento da sessão")
 	}
@@ -102,7 +105,7 @@ func (m liveModel) sourceLines() []string {
 		label = "Versão do Minecraft, por exemplo 1.21.1"
 	}
 	input := []rune(w.input)
-	lines := []string{"NOVA INSTÂNCIA  /  " + w.spec.ID, "← " + sources[w.source] + " →   |   F3 avançado", label, "> " + string(input[max(0, len(input)-(m.width-5)/2):]), fmt.Sprintf("127.0.0.1:%d  |  heap %d  |  limite %d MiB", w.spec.Game, w.spec.Heap, w.spec.Limit)}
+	lines := []string{"NOVA INSTÂNCIA  /  " + w.spec.ID, "← " + sources[w.source] + " →   |   F3 avançado", label, "> " + string(input[max(0, len(input)-(m.width-5)/2):]), fmt.Sprintf("127.0.0.1:%d | heap %d | RAM %d MiB | CPU %d%%", w.spec.Game, w.spec.Heap, w.spec.Limit, w.spec.CPU)}
 	if w.source == 0 {
 		lines = append(lines, "F4 mods opcionais do servidor  "+map[bool]string{true: "sim", false: "não"}[w.optional])
 	}
@@ -144,8 +147,21 @@ func (m *liveModel) restoreDraft() {
 		if len(d.Input) > 4096 || printable(d.Input) != d.Input || (instances.Fleet{Servers: []instances.Server{s}}).Validate() != nil {
 			break
 		}
-		w.spec, w.input, w.optional, w.source = s, d.Input, d.Optional, i
+		// A draft can outlive a change of machine or cgroup. Keep its
+		// origin but never restore a profile that cannot fit this session.
 		m.msg = "Instalação interrompida. Confira os dados e revise de novo."
+		budget := m.fleet.Budget
+		if budget.Memory >= 1024 && s.Limit > budget.Memory {
+			s.Limit = budget.Memory
+			s.Heap = min(s.Heap, s.Limit-max(512, s.Limit/4))
+		}
+		if budget.CPU > 0 {
+			s.CPU = min(s.CPU, budget.CPU)
+		}
+		if s.Limit != d.Limit || d.CPU > 0 && s.CPU != d.CPU {
+			m.msg = "Rascunho ajustado à sessão. Revise RAM e CPU."
+		}
+		w.spec, w.input, w.optional, w.source = s, d.Input, d.Optional, i
 		return
 	}
 	m.msg = "Rascunho inválido. Revise os campos."

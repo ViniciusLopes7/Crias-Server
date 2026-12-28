@@ -258,6 +258,11 @@ jobs:
           export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
           go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -o "$RUNNER_TEMP/crias-hubctl" ./cmd/crias-hubctl
           go build -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/crias-tui-next" ./cmd/crias-tui-next
+          # Separate non-release build for the guided upgrade in the same VM.
+          mkdir -m 700 "$RUNNER_TEMP/seed"
+          go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -ldflags="-s -w" -o "$RUNNER_TEMP/seed/crias-hubctl" ./cmd/crias-hubctl
+          cp "$RUNNER_TEMP/crias-tui-next" "$RUNNER_TEMP/seed/"
+          "$RUNNER_TEMP/crias-hubctl" native-pack -dir "$RUNNER_TEMP/seed" -output "$RUNNER_TEMP/seed/previous.zip"
           python3 ../tests/hub-contracts.py
           go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
           go test -mod=readonly ./cmd/crias-tui-next ./internal/instances ./internal/provision
@@ -278,11 +283,13 @@ jobs:
       - name: Boot and test Arch VM
         env:
           CRIAS_HUB_SYSTEMD_TEST: ${{ runner.temp }}/hub-systemd.test
+          CRIAS_HUB_SEED: ${{ runner.temp }}/seed/previous.zip
           CRIAS_HUB_QUICK: ${{ runner.temp }}/rc/crias-install
         run: bash tests/qemu/run-vm.sh
       - name: Verify Hub installer evidence
         run: |
           grep -Fx 'PASS' "$RUNNER_TEMP/crias-qemu-artifacts/hub-instances.log"
+          grep -Fx 'PASS: guided admin upgrade and preserved catalog' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: guided admin preparation, skip and reuse' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: quick installer and cgroup tuning' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"

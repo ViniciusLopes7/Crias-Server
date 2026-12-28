@@ -177,3 +177,20 @@ func TestRollbackRefusesExternalChanges(t *testing.T) {
 		t.Fatal("external change overwritten")
 	}
 }
+
+func TestGuidedDiskTargets(t *testing.T) {
+	root := fstest.MapFS{}
+	for _, disk := range []string{"sda", "sdb", "sdc", "sdd", "vda"} {
+		dir := "sys/block/" + disk + "/"
+		root[dir+"removable"] = &fstest.MapFile{Data: []byte("0")}
+		root[dir+"queue/rotational"] = &fstest.MapFile{Data: []byte("0")}
+		root[dir+"queue/scheduler"] = &fstest.MapFile{Data: []byte("[none] mq-deadline")}
+	}
+	root["sys/block/sdb/removable"].Data = []byte("1")
+	root["sys/block/sdc/queue/scheduler"].Data = []byte("[none]")
+	root["sys/block/sdd/queue/scheduler"].Data = []byte("none [mq-deadline]")
+	got := eligibleDisks(root, hostTuningReport{Schedulers: map[string]string{"sda": "none", "sdb": "none", "sdc": "none", "sdd": "mq-deadline", "vda": "none"}})
+	if len(got) != 1 || got["sda"] != "none → mq-deadline" {
+		t.Fatal(got)
+	}
+}
