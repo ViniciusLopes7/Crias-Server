@@ -1,15 +1,12 @@
 package main
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"unicode"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
@@ -86,6 +83,9 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 		case "detalhes":
 			printAudit(os.Stdout, audit)
 		}
+		if !w.prepareAdmin(systemAdmin()) {
+			return "", nil, nil
+		}
 		fmt.Println("[3/5] Limpeza opcional  |  confira teclado, rede, áudio e filas antes de remover")
 		cancelled := false
 		args, e := chooseCleanup(audit, func(string) string {
@@ -110,6 +110,9 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 			return "", nil, nil
 		}
 	} else {
+		if !w.prepareAdmin(systemAdmin()) {
+			return "", nil, nil
+		}
 		fmt.Println("[3/5] Limpeza e [4/5] pacotes e ajustes ignorados fora do Arch Linux.")
 	}
 	fmt.Println("[5/5] Revisão")
@@ -252,7 +255,7 @@ func (w *firstWizard) action(op string, args []string, word string) bool {
 		return true
 	}
 	argv = append(argv, "-confirm", preview.Confirm)
-	if !adminReady() {
+	if ready, err := systemAdmin().status(); err != nil || !ready {
 		fmt.Println("Somente prévia. Confira se /usr/local/bin/crias-hubctl é uma cópia idêntica protegida pelo root. Argumentos para revisão administrativa:", strings.Join(argv, " "))
 		return true
 	}
@@ -270,40 +273,4 @@ func (w *firstWizard) confirmAction(op string, argv []string, word string) bool 
 		}
 	}
 	return true
-}
-
-// Require a root-owned, non-writable path and the exact running build.
-func adminReady() bool {
-	for path := adminController; ; path = filepath.Dir(path) {
-		st, e := os.Lstat(path)
-		if e != nil || st.Sys().(*syscall.Stat_t).Uid != 0 || st.Mode().Perm()&0022 != 0 {
-			return false
-		}
-		if path == adminController {
-			if !st.Mode().IsRegular() || st.Mode().Perm()&0100 == 0 {
-				return false
-			}
-		} else if !st.IsDir() {
-			return false
-		}
-		if path == "/" {
-			break
-		}
-	}
-	digest := func(path string) (string, error) {
-		f, e := os.Open(path)
-		if e != nil {
-			return "", e
-		}
-		defer f.Close()
-		hash := sha256.New()
-		_, e = io.Copy(hash, f)
-		return string(hash.Sum(nil)), e
-	}
-	self, e := digest("/proc/self/exe")
-	if e != nil {
-		return false
-	}
-	admin, e := digest(adminController)
-	return e == nil && self == admin
 }

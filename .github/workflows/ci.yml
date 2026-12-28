@@ -283,6 +283,7 @@ jobs:
       - name: Verify Hub installer evidence
         run: |
           grep -Fx 'PASS' "$RUNNER_TEMP/crias-qemu-artifacts/hub-instances.log"
+          grep -Fx 'PASS: guided admin preparation, skip and reuse' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: quick installer and cgroup tuning' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"

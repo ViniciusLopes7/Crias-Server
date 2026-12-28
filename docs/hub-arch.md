@@ -53,7 +53,13 @@ Escolha **0** no menu ou abra diretamente com `./crias-install -guided`. Para vo
 4. Confira os pacotes ausentes. Digitar `instalar` permite ao Hub pedir sudo para o pacman interativo. Se houver suporte, revise também CPU, disco e ZRAM. A configuração de ZRAM só vale no próximo boot. Os ajustes de CPU e disco são temporários.
 5. Digite `continuar` para abrir o fluxo do jogo. Em Minecraft, informe o ID. O rascunho desse ID tem prioridade sobre a sugestão inicial. Confira a origem, o Java e o perfil antes de aceitar a EULA. Em Terraria, uma instalação existente abre o painel.
 
-Fora do Arch, o assistente pula a administração do host. Para aplicar limpeza ou ajustes dentro do assistente, o administrador precisa ter instalado a mesma compilação de `crias-hubctl` em `/usr/local/bin/crias-hubctl`, com arquivo e diretórios pertencentes ao root e sem escrita de grupo ou outros. Em uma máquina limpa, essas ações ficam em prévia até essa preparação. O Hub nunca executa a cópia da pasta pessoal com sudo. Cada remoção pede `remover` e cada ajuste pede `aplicar`. O controlador recalcula o plano antes de alterar o host. Sair com `q` durante o assistente preserva ações já confirmadas.
+### Preparação administrativa opcional
+
+No Arch, após a auditoria, confira o destino e o SHA-256 da compilação em execução. Use um instalador de confiança. Digite `preparar` para permitir que o assistente use sudo para copiar o controlador para `/usr/local/bin/crias-hubctl`. Enter pula a cópia. Fora do Arch, o assistente pula a administração do host.
+
+A cópia fica sob controle do root, com modo 0755. O assistente verifica o arquivo temporário e publica sem substituir arquivos existentes. Reabrir com a mesma compilação reutiliza a cópia. Se o diretório estiver ausente, houver um link, permissões inseguras ou outra versão instalada, o assistente mantém a limpeza e os ajustes em prévia. Nesse caso, confira o caminho e a versão com o administrador, inclusive depois de atualizar o Hub na conta pessoal.
+
+Preparar o controlador não instala dependências nem altera serviços. Cada remoção pede `remover` e cada ajuste pede `aplicar`. O controlador recalcula o plano antes de alterar o host. O pacman continua com confirmação própria. Sair com `q` preserva ações já confirmadas.
 
 ## Java local na versão de desenvolvimento após a RC3
 

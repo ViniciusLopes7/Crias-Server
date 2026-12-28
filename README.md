@@ -18,7 +18,7 @@ O instalador contém os dois executáveis e funciona sem Go, Git ou unzip. Usa `
 "$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome
 ```
 
-Na versão de desenvolvimento, escolha **0 · Primeira instalação guiada** ou execute `./crias-install -guided`. Se já instalou o Hub, use `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome -guided`. O [assistente](docs/hub-arch.md#primeira-instalação-guiada) revisa o host e encaminha para Minecraft ou Terraria. As alterações administrativas são opcionais.
+Na versão de desenvolvimento, escolha **0 · Primeira instalação guiada** ou execute `./crias-install -guided`. Se já instalou o Hub, use `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome -guided`. O [assistente](docs/hub-arch.md#primeira-instalação-guiada) revisa o host e encaminha para Minecraft ou Terraria. No Arch, digite `preparar` para instalar a cópia administrativa com sudo ou pressione Enter para pular. A limpeza e os ajustes pedem confirmações separadas.
 
 ## Começar
 

@@ -16,6 +16,33 @@ for pass in 1 2; do
         cmp "/tmp/$tool" "$quick/native/bin/$tool"
     done
 done
+# Exercise the real installer on a PTY under the cloud-init account. No
+# package, cleaning or tuning action is confirmed in these three runs.
+admin=/usr/local/bin/crias-hubctl
+[[ ! -e "$admin" && ! -L "$admin" ]]
+pacman -Q > "$lab/guided-before"
+guided() {
+    printf '%s' "$1" | runuser -u ci -- env QUICK_ROOT="$quick" SHELL=/bin/sh \
+        timeout 120 script -qefc 'exec /tmp/crias-install -root "$QUICK_ROOT" -guided' /dev/null \
+        | tee "$lab/guided-$2"
+    echo
+}
+guided $'3\n\n\nq\n' skip
+grep -Fq 'Digite preparar' "$lab/guided-skip"
+[[ ! -e "$admin" && ! -L "$admin" ]]
+guided $'3\n\npreparar\nq\n' install
+grep -Fq 'Controlador administrativo instalado e verificado.' "$lab/guided-install"
+test ! -L "$admin"
+test "$(stat -c '%u:%g:%a' "$admin")" = '0:0:755'
+cmp "$ctl" "$admin"
+inode=$(stat -c '%d:%i' "$admin")
+guided $'3\n\nq\n' repeat
+grep -Fq 'Controlador administrativo já verificado.' "$lab/guided-repeat"
+test "$(stat -c '%d:%i' "$admin")" = "$inode"
+test -z "$(find /usr/local/bin -maxdepth 1 -name '.crias-hubctl-*' -print -quit)"
+pacman -Q > "$lab/guided-after"
+cmp "$lab/guided-before" "$lab/guided-after"
+echo 'PASS: guided admin preparation, skip and reuse'
 for size in 1536 2048; do
     cpu=75
     if [[ "$size" == 2048 ]]; then cpu=150; fi

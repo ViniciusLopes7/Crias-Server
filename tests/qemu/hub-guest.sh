@@ -44,7 +44,7 @@ for state in active inactive; do
 done
 bash /tmp/hub-install.sh "${2:?}"
 install -m 700 "$0" /root/hub-guest.sh
-install -Dm755 /tmp/crias-hubctl "$ctl"
+cmp /tmp/crias-hubctl "$ctl"
 runuser -u ci -- env CRIAS_DEPLOY_GUEST=1 /tmp/hub-instances.test -test.v -test.run '^TestArchHostDeployment$' -test.timeout=4m | tee /tmp/hub-deployment.log
 grep -Fq -- '--- PASS: TestArchHostDeployment (' /tmp/hub-deployment.log
 useradd -r -U -M terraria
