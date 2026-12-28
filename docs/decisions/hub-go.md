@@ -4,6 +4,8 @@
 - Épico e requisitos detalhados: [#22](https://github.com/ViniciusLopes7/Crias-Server/issues/22).
 - Sequência: [roadmap](../../ROADMAP.md). Evidências pré-migração: [C00](../hub-c00-baseline.md).
 
+> **Atualização da RC5.** A decisão original abaixo descreve a transição. O instalador e o gerenciamento atuais são em Go. Consulte a [arquitetura implementada](../architecture.md).
+
 ## Contexto e decisão
 
 O Hub é o centro administrativo de um host Arch minimalista, operado localmente ou por SSH/Tailscale. O objetivo é ampliar a capacidade administrativa sem prejudicar jogos, acesso remoto ou recuperação. Go foi escolhido em vez de Rust por já integrar o ecossistema do projeto (agente); ambos eram tecnicamente candidatos. Bubble Tea e Lip Gloss são candidatos prioritários, sujeitos ao protótipo C01. Não há obrigação de protótipo Rust. Bash continua como backend/instalador e fallback; não reescrever managers nem depender do agente para executar a TUI.

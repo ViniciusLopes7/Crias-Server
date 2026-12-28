@@ -1,5 +1,7 @@
 # Hub Go C03 RC4 para Arch Linux x86-64
 
+Este guia cobre a pré-release RC4. Para usar `hub` e Tab, veja [como obter a RC5](hub-arch.md#pelo-repositório).
+
 Esta candidata é destinada a testes no hardware real. Faça backup dos mundos e use uma conta comum. A publicação mantém o canal estável do Crias-Server.
 
 ## Instalação rápida da RC4

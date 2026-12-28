@@ -1,70 +1,46 @@
 # Crias-Server
 
-O Hub Go C03 RC4 administra servidores Minecraft e Terraria no Arch Linux x86-64. O painel e o controlador são os dois executáveis do produto. Java é necessário para Minecraft. O tModLoader requer .NET compatível.
+O **Crias Hub** é um painel de terminal para administrar Minecraft e Terraria em Arch Linux x86-64. Você pode usar o painel no próprio servidor ou por SSH. O Hub inclui um controlador e uma interface em Go. Os jogos e seus runtimes são instalados separadamente.
 
-A [C03 RC5 em validação](docs/hub-rc5-audit.md) inclui a [CLI unificada em Go](docs/hub-cli.md). Em builds com essa mudança, digite `hub` para abrir o painel e use Tab para completar ações e nomes de instâncias. A pré-release abaixo é anterior à CLI.
+## Qual versão usar?
 
-## Instalação rápida
+| Quero… | Caminho | Como reabrir |
+| --- | --- | --- |
+| Instalar por download, sem Git ou Go | [Pré-release C03 RC4](docs/hub-rc.md) | `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome` |
+| Usar o comando `hub` e completar nomes com Tab | [Compilar a RC5 homologada](docs/hub-arch.md#pelo-repositório) | `hub` em um terminal novo |
 
-Use uma conta comum no Arch Linux x86-64 com `curl` e `sha256sum`. O comando baixa a [pré-release C03 RC4](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc4) em uma pasta nova, confere o SHA-256 e abre o assistente. Execute sem sudo.
+A [RC5 passou no Arch em QEMU](docs/hub-rc5-audit.md). O download abaixo continua na **RC4**. Para testar a RC5 em outra pasta, escolha uma raiz separada e veja como [isolar o atalho](docs/hub-arch.md#pelo-repositório).
 
-```sh
-(cd "$(mktemp -d "$HOME/crias-XXXXXXXX")" && curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc4/crias-install{,.sha256}' && sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install -guided)
-```
+## Instalar a RC4 por download
 
-O instalador contém os dois executáveis e funciona sem Go, Git ou unzip. Usa `~/.local/share/crias-hub` e mantém o catálogo em `instances`. A instalação do Hub não instala Java, não cria contas e não inicia jogos. Para atualizar com outro instalador conferido, use `./crias-install -update`. A opção `-no-open` encerra após a instalação. Reabra o menu com
-
-```sh
-"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome
-```
-
-No menu, escolha **0 · Primeira instalação guiada** ou execute `./crias-install -guided`. Se já instalou o Hub, use `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome -guided`. O [assistente](docs/hub-arch.md#primeira-instalação-guiada) revisa o host e encaminha para Minecraft ou Terraria. No Arch, digite `preparar` para instalar a cópia administrativa com sudo ou pressione Enter para pular. A limpeza e os ajustes pedem confirmações separadas.
-
-A [auditoria da RC4](docs/hub-rc4-audit.md) registra as verificações locais e a homologação em QEMU. Para atualizar pelo assistente, use `./crias-install -update -guided` e confira os hashes antes de confirmar a troca do controlador do sistema.
-
-## Começar
-
-Use o [guia da RC4](docs/hub-rc.md) para instalar em uma pasta privada ou [compile a partir de um checkout limpo](docs/hub-arch.md#pelo-repositório). Confira o commit dos dois binários antes de operar um servidor. Dentro da pasta extraída, como usuário comum, execute
+Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu diretório pessoal, baixa o instalador e confere a soma antes de abrir o assistente. Se já usa o Hub, consulte [atualização e reversão](docs/updates.md) primeiro.
 
 ```sh
-./bin/crias-hubctl --version
-./bin/crias-tui-next --version
-./bin/crias-hubctl arch-validate
-./bin/crias-tui-next --telemetry
+(
+  set -eu
+  pasta=$(mktemp -d "$HOME/crias-XXXXXXXX")
+  cd "$pasta"
+  printf 'Instalador em %s\n' "$pasta"
+  curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc4/crias-install{,.sha256}'
+  sha256sum -c crias-install.sha256
+  chmod 700 crias-install
+  ./crias-install -guided
+)
 ```
 
-## Instalar um servidor
+O destino padrão é `~/.local/share/crias-hub`. No assistente, escolha **1** para Minecraft ou **3** para Terraria. As alterações administrativas pedem confirmação própria. [Acompanhe a primeira instalação](docs/tutorial.md).
 
-Na RC4, o [instalador unificado em Go](docs/hub-arch.md#instalador-unificado) reúne a prévia, as dependências opcionais do Arch, a instalação e a verificação de partida. Compile a branch para usar o novo comando. O ZIP da RC2 continua com os comandos separados.
+## O que você quer fazer agora?
 
-```sh
-./bin/crias-hubctl setup -game minecraft -version 1.21.1 -official -output "$HOME/lab-minecraft"
-```
+| Tarefa | Guia |
+| --- | --- |
+| Criar um servidor ou importar um modpack | [Minecraft](docs/minecraft/README.md) · [MRPack e Modrinth](docs/minecraft/modpacks.md) |
+| Jogar com amigos e manter o servidor após sair do SSH | [Instâncias locais e systemd](docs/hub-minecraft-instances.md) · [Rede privada](docs/Tailscale.md) |
+| Administrar um mundo Terraria | [Terraria](docs/terraria/README.md) · [tModLoader](docs/tmodloader.md) |
+| Localizar uma opção ou um comando | [Teclas do painel](docs/tui.md) · [CLI da RC5](docs/hub-cli.md) |
+| Proteger o progresso antes de atualizar | [Backup e recuperação](docs/restore.md) · [Atualizações](docs/updates.md) |
+| Investigar falhas ou falta de memória | [Diagnóstico](docs/tutorial.md#quando-algo-falhar) · [RAM, CPU e disco](docs/hardware-tuning.md) |
 
-Para gerenciar várias instâncias pelo painel, use o fluxo abaixo. Os servidores independentes criados por `crias-hubctl setup` ficam fora do cadastro da TUI.
+**Onde está o mundo ativo?** Ao fechar o painel de jogo local, o Hub encerra as JVMs da sessão. Um serviço systemd opera outra cópia do mundo. O backup do catálogo local só protege a cópia local.
 
-## Configurar Minecraft
-
-Confira as dependências com `./bin/crias-hubctl host-plan -game minecraft -version 1.20.1`. Ajuste a versão para o seu pacote. A instalação de pacotes e o provisionamento no host exigem privilégios administrativos. Use a conta comum para o painel e os jogos. Confira a lista antes de autorizar o pacman.
-
-Para uma sessão local de exemplo, reserve um diretório privado e use o orçamento automático ou especifique o limite em MiB.
-
-```sh
-./bin/crias-tui-next --instances "$HOME/crias-lab" setup auto
-```
-
-O [assistente de instâncias](docs/hub-arch.md#assistente-de-instâncias) da branch cria a pasta se necessário. Escolha um servidor limpo com as setas ou informe um MRPack local ou projeto como `modrinth:adrenaline`. Para abrir o painel sem entrar no assistente, substitua `setup` por `live`. Na RC2 original, use `live` e pressione `i` para instalar um pacote. Revise versão, loader, Java e hashes antes de aceitar a EULA. Em atualizações use `d` para comparar arquivos. Teste em uma cópia antes de usar um mundo existente.
-
-Para a primeira instalação no systemd do Arch, siga o [roteiro de provisionamento, cópia e partida supervisionada](docs/hub-arch.md#conta-e-serviço-no-arch). O serviço usa uma cópia independente do mundo.
-
-## Operação
-
-- [Modpacks, servidores limpos, Terraria e serviços](docs/hub-arch.md)
-- [Perfis, backups, atualização e rollback](docs/hub-offline.md)
-- [Cobertura administrativa e limitações](docs/hub-paridade.md)
-- [Validação em Arch com QEMU](docs/testing-qemu.md)
-- [Agente Discord](discord-agent/README.md) e [bot Discord](discord-bot/README.md)
-
-A RC2 retira o bootstrap e os gerenciadores Bash. A instalação do Hub, a preparação do host e a configuração de serviços são etapas separadas. O ZIP nativo não cria contas nem ativa serviços. As ferramentas de teste da VM ficam em `tests/qemu` e não são instaladas no servidor.
-
-Para desenvolvimento use `make test-hub`. O histórico anterior à migração permanece no [changelog](CHANGELOG.md).
+[Documentação completa](docs/README.md) · [Arquitetura](docs/architecture.md) · [Como contribuir](CONTRIBUTING.md) · [Próximas etapas](ROADMAP.md) · [Histórico](CHANGELOG.md)

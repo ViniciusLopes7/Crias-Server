@@ -2,6 +2,8 @@
 
 **Referência imutável:** `main@9496a5f04e3c2f093926f21f69b38251c11af8fe`, anterior ao PR de política. Objetivo: permitir comparar mudanças futuras sem confundir aumento de testes/documentação com inchaço de produção.
 
+> **Como comparar com a RC5.** Esta página registra o projeto antes da migração para Go. Em `94653ae`, os seis arquivos Shell ficam em `tests/qemu/`. O teste `test_cli_json_and_markdown` de `tests/quality-report-test.py` ainda exige mais de 50. Essa asserção antiga falha mesmo quando o inventário reflete a árvore atual.
+
 ## Inventário inicial (GitHub tree)
 
 | Medida | Valor | Método/limite |

@@ -1,32 +1,17 @@
-# Hub de instâncias em Go · prévia local Linux AMD64
+# Referência avançada dos executáveis do Hub
 
-O executável inclui catálogo, importação, backup, restauração, planejamento e supervisão local. Use uma conta de teste comum sem sudo. Java continua necessário para jogar. O painel e os comandos de instâncias instalam MRPack em Go. A distribuição não inclui Python, jogos, Java ou o instalador externo. O repositório mantém scripts de validação e o instalador legado.
+Use esta página para trabalhar com pastas explícitas, consultar relatórios ou recuperar uma instalação. Para o dia a dia da RC5, use a [CLI unificada](hub-cli.md).
 
-## Instalar e atualizar o próprio Hub em Go
+Os exemplos com `./crias-hubctl` e `./crias-tui-next` partem da pasta dos binários. Nos exemplos com `./bin/`, use a pasta pai. Substitua os caminhos, IDs, hashes e códigos pelos valores da sua instalação. Arquivos como `mini.mrpack` e `alpha.json` representam entradas do operador. O ZIP nativo contém apenas os dois executáveis.
 
-Na pasta extraída e com uma conta comum, confira o SHA-256 do binário por uma fonte confiável. O manifesto local detecta corrupção, mas não autentica o pacote. Substitua HASH pelo valor confirmado.
-
-```bash
-chmod +x crias-hubctl
-./crias-hubctl install -file ./crias-tui-next -sha256 HASH
-./crias-hubctl status
-~/.local/bin/crias-tui-next --version
-```
-
-Se já copiou manualmente um binário C03 para esse destino, use `./crias-hubctl adopt -sha256 HASH_ATUAL` com o hash da versão instalada. Links externos são recusados. Para isolar um teste, acrescente `-prefix "$HOME/hub-lab"` a cada comando do gerenciador.
-
-Na pasta da nova versão, compare e depois ative. A comparação usa o conteúdo. Commits não indicam ordem cronológica, portanto confira a revisão antes de trocar.
-
-```bash
-./crias-hubctl check -file ./crias-tui-next -sha256 NOVO_HASH
-./crias-hubctl update -file ./crias-tui-next -sha256 NOVO_HASH
-```
-
-Para desfazer, execute `./crias-hubctl rollback`. A troca vale na próxima abertura. O gerenciador mantém as imagens em ~/.local/bin/.crias-hub e alterna entre a atual e a anterior. Não há limpeza automática. O rollback recupera uma imagem ativa danificada se o link de controle e a imagem anterior estiverem íntegros.
-
-Para uma prévia publicada hub-test, substitua `-file ./crias-tui-next -sha256 NOVO_HASH` por `-release COMMIT_COMPLETO -sha256 HASH_DO_TAR_GZ`. Para o mesmo pacote offline, acrescente `-file ./pacote.tar.gz`. O gerenciador verifica o manifesto interno, a origem e a revisão do executável. Aceita builds Go Linux AMD64 com metadados Git de árvore limpa. O gerenciador é portátil e separado do Hub. Guarde-o para recuperação.
-
-Para instalar o painel e o controlador juntos, use o ZIP nativo descrito no guia da candidata.
+| Assunto | Seção |
+| --- | --- |
+| Verificar ou trocar o par de binários | [Distribuição nativa](#distribuição-nativa-do-hub-para-linux-amd64) |
+| Preparar um conjunto de serviços | [Provisionamento](#provisionar-pelo-painel) |
+| Operar a sessão por texto | [Console](#console-e-recuperação) |
+| Trocar o pacote da instância | [MRPack](#gerenciar-mrpack-pelo-terminal-interativo) |
+| Preservar os arquivos da instância | [ZIP externo](#zip-externo-e-retenção-manual) |
+| Copiar um mundo ativo com RCON | [Backup de mundo](#backup-de-mundo-minecraft-com-o-servidor-ativo) |
 
 ## Preparar o host
 
@@ -44,11 +29,11 @@ A consulta arch-check usa checkupdates ou, na ausência dele, o banco local do p
 
 ## Dependências Arch em VM descartável
 
-O comando experimental `host-install -apply` altera pacotes reais. Valide primeiro em uma VM Arch atualizada, em janela de manutenção, com um binário de origem conferida. Use as mesmas opções em host-plan e host-install. O segundo comando requer administrador e a confirmação do pacman.
+O comando `host-install -apply` altera pacotes reais. Valide primeiro em uma VM Arch atualizada, em janela de manutenção, com um binário de origem conferida. Use as mesmas opções em host-plan e host-install. O segundo comando requer o controlador administrativo instalado, acesso de administrador e a confirmação do pacman.
 
 ```bash
 ./crias-hubctl host-plan -game minecraft -version 1.20.1 -monitor
-sudo ./crias-hubctl host-install -apply -game minecraft -version 1.20.1 -monitor
+sudo /usr/local/bin/crias-hubctl host-install -apply -game minecraft -version 1.20.1 -monitor
 ```
 
 O instalador consulta pacman -Qq, resolve os nomes ausentes com -Sp e consulta as unidades de sistema minecraft, terraria e suas instâncias @ antes de chamar -S --needed. Se a consulta falhar, o processo interrompe a instalação. O bloqueio verifica um instante, sem impedir partidas posteriores ou detectar processos Java avulsos. Mantenha os jogos parados até concluir. A ferramenta repete o inventário após instalar. Não sincroniza bases, não atualiza a distribuição e não habilita serviços. Pacotes alterados exigem gestão pelo pacman.
@@ -162,43 +147,23 @@ A consulta tenta abrir e fechar as portas de jogo TCP e voz UDP em 127.0.0.1. A 
 
 A aplicação e a sincronização exigem diretórios privados 0700 e arquivos gerados 0600 pertencentes à conta atual. Links simbólicos e arquivos com múltiplos links físicos são recusados. A lista Unsafe indica caminhos a conferir. O Hub não altera permissões automaticamente. Verifique a propriedade e o caminho indicado antes de fazer ajustes pontuais. Não aplique mudanças recursivas nos mundos e backups.
 
-## Escopo do CI
-
-O CI verifica o Hub Go, a interface em terminal e o fluxo administrativo em uma VM de teste.
-
 ## Experimente sem iniciar um servidor
 
-Na pasta extraída, execute os comandos no mesmo terminal.
-
-```bash
-sha256sum -c SHA256SUMS
-chmod +x crias-tui-next
-./crias-tui-next --instances-demo
-```
-
-A demonstração e --catalog REGISTRO simulam as operações. Para importar os exemplos de dados sem JVM, use uma pasta exclusiva.
-
-```bash
-dados=$(mktemp -d)
-./crias-tui-next --instances "$dados" import alpha.json exemplos/alpha
-./crias-tui-next --instances "$dados" import beta.json exemplos/beta
-./crias-tui-next --catalog "$dados/registry.json"
-```
+Na pasta dos binários, execute `./crias-tui-next --instances-demo`. Para consultar um cadastro existente em modo de demonstração, use `./crias-tui-next --catalog "$dados/registry.json"` com `dados` apontando para o catálogo escolhido.
 
 ## Servidores reais
 
-Use outra pasta para o teste real. O mini.mrpack contém apenas o índice da versão 1.20.1 e uma configuração de prova. O download do servidor acontece durante a instalação. Use Java 21 como no ensaio. Os comandos abaixo pressupõem que você aceita o EULA do Minecraft. Faça a [prévia de cada pacote](hub-arch.md#mrpack-no-gerenciador-local-em-go) e defina HASH_PACK e HASH_BASE com os dois hashes conferidos.
+Para experimentar sem tocar no catálogo habitual, crie uma área privada na conta atual. Guarde o caminho para reabrir a mesma área.
 
-```bash
-area=$(mktemp -d)
-./crias-tui-next --instances "$area" install -mrpack mini.mrpack -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -accept-eula alpha.json
-./crias-tui-next --instances "$area" install -mrpack mini.mrpack -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -accept-eula beta.json
-./crias-tui-next --instances "$area" live 4096
+```sh
+area=$(mktemp -d "$HOME/instancias-XXXXXXXX")
+printf 'Catálogo em %s\n' "$area"
+./crias-tui-next --instances "$area" setup auto
 ```
 
-A área temporária é descartável. Para persistir, escolha uma pasta privada 0700 fora de /tmp e guarde o caminho. Não reutilize a instalação de produção. Registros schema 1 da versão anterior podem ser abertos após encerrar o painel antigo. Teste sempre em uma cópia completa.
+Reabra com `./crias-tui-next --instances "$area" live auto`. Consulte o [assistente](hub-arch.md#assistente-de-instâncias) para escolher Java e loader.
 
-Use terminal de pelo menos 64×17. Confira o título CONTROLE REAL. Selecione com ↑ ↓ e use Enter duas vezes para iniciar, parar ou trocar. Esc cancela a confirmação. A tecla m alterna entre execução exclusiva e simultânea. A tecla b propõe um backup da instância selecionada, inclusive com a JVM local ativa. Para sair, q e Enter se houver processos ativos. O encerramento aguarda as JVMs. Durante a operação, aguarde o resultado antes de outra ação. Os números são MiB reservados. A CPU e a RAM total são limites de planejamento. Xmx é aplicado na JVM.
+Use terminal de pelo menos 64×17. Selecione com ↑ ↓ e use Enter duas vezes para iniciar, parar ou trocar. Esc cancela a confirmação. A tecla m alterna entre execução exclusiva e simultânea. A tecla b propõe um backup da instância selecionada, inclusive com a JVM local ativa. Para sair, q e Enter se houver processos ativos. O encerramento aguarda as JVMs. Durante a operação, aguarde o resultado antes de outra ação. Os números são MiB reservados. A CPU e a RAM total são limites de planejamento. Xmx é aplicado na JVM.
 
 ## Console e recuperação
 
@@ -226,7 +191,7 @@ A restauração valida o hash antes de publicar uma nova geração e preserva a 
 
 Use somente arquivos e pacotes confiáveis, sem outros escritores. Todos os processos locais compartilham a conta e permissões do operador. O lock coordena as ferramentas da mesma área. Não há sandbox para mods. O endereço de jogo é 127.0.0.1 com RCON e Query desativados. Configure voz e portas de mods separadamente. Para importar servidor preparado, confira as propriedades simples, o mundo, o arquivo eula.txt e o suporte a java -jar server.jar nogui. Outras formas de inicialização de loaders ainda precisam de validação. O teste de prontidão procura Done no log e conexão TCP. Não comprova autenticação de jogadores.
 
-A sessão funciona em primeiro plano. Não dependa dela para recuperação automática após reboot, encerramento forçado ou desconexão SSH. Se faltar confirmação de parada, confira as JVMs e portas. Para recuperar os commits, use git bundle verify Instancias.bundle em clone com b613a6953061788b1e72af2a485762b420dfaa3e e busque refs/heads/feat/instances-lab no bundle.
+A sessão funciona em primeiro plano. Não dependa dela para recuperação automática após reboot, encerramento forçado ou desconexão SSH. Se faltar confirmação de parada, confira as JVMs e portas.
 
 ## Painel de instâncias em Go
 
@@ -238,7 +203,7 @@ Para acrescentar beta a uma área que já contém alpha, abra uma sessão com a 
 ./crias-tui-next --instances "$area" live 4096 beta.json mini.mrpack
 ```
 
-Use **s** para consultar a unidade selecionada ou, fora da sessão, execute `./crias-tui-next --instances "$area" services`. A consulta é somente leitura e requer acesso ao barramento de sistema do systemd. O controle local das JVMs continua independente.
+Use **s** para consultar a unidade selecionada ou, fora da sessão, execute `./crias-tui-next --instances "$area" services`. A consulta inicial é somente leitura e requer acesso ao barramento de sistema do systemd. O painel também permite solicitar ações com confirmação. O controle local das JVMs continua independente.
 
 ## Controle opcional de serviços já provisionados
 
@@ -259,7 +224,7 @@ Iniciar e reiniciar repetem a conferência imediatamente antes do pedido. Além 
 
 O teste cobre a configuração carregada. Ele não inspeciona o conteúdo do JAR, não comprova a versão efetiva de /usr/bin/java e não impede edições concorrentes depois da consulta. Use provision-doctor para revisar a imagem local separadamente.
 
-Restart também pode iniciar uma unidade parada. O Hub verifica identidade, estado de carregamento, conta, grupo e diretório. Solicita o trabalho sem substituir operações conflitantes, aguarda o resultado por até 150 segundos e consulta o estado final. Se interrompido, consulte services antes de repetir. O processo pode continuar no systemd. O estado active/running não garante que o Minecraft terminou de carregar.
+Com folga de recursos, reiniciar pode iniciar uma unidade parada. Sob pressão de memória e dentro das cotas, a RC5 usa `TryRestartUnit` para atuar somente em uma unidade ativa. O Hub verifica identidade, estado de carregamento, conta, grupo e diretório. Solicita o trabalho sem substituir operações conflitantes, aguarda o resultado por até 150 segundos e consulta o estado final. Se interrompido, consulte services antes de repetir. O processo pode continuar no systemd. O estado active/running não garante que o Minecraft terminou de carregar.
 
 O modelo emitido por unit inclui limites de CPU e memória e permite habilitação externa para multi-user.target. Exige uma instalação independente, com permissões, EULA, mundo e portas revisados pelo administrador. Backups e restaurações da área local não abrangem esse diretório. A compatibilidade das restrições com cada modpack e a inicialização após reboot ainda precisam de teste em host real.
 
@@ -282,7 +247,7 @@ Encerre a sessão local. Faça uma cópia externa e reserve espaço para a insta
 ./crias-tui-next --instances "$area" update -mrpack novo.mrpack -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -confirm GERACAO_ATUAL -accept-eula alpha
 ```
 
-Revise os hashes do novo pacote antes de atualizar. Substitua GERACAO_ATUAL pelo campo current exibido na consulta. Use a opção de aceite somente se concordar com o EULA. O Hub instala o pacote em área temporária, cria um backup e copia o mundo, server.properties, operadores, permissões de entrada e banimentos. Se o pacote já trouxer uma pasta que conflite com o mundo existente, a operação para. Configurações próprias de mods fora desses caminhos ficam na versão anterior. Revise-as antes de reabrir o servidor aos jogadores.
+Revise os hashes do novo pacote antes de atualizar. Substitua GERACAO_ATUAL pelo campo current exibido na consulta. Use a opção de aceite somente se concordar com o EULA. O Hub instala o pacote em área temporária, cria um backup e copia o mundo, server.properties, operadores, permissões de entrada e banimentos. Se o pacote já trouxer uma pasta que conflite com o mundo existente, a operação para. A RC5 também compara `config/`, `defaultconfigs/`, `serverconfig/` e `kubejs/config/` com os padrões registrados. Confira ajustes de outras pastas no backup antes de reabrir o servidor aos jogadores.
 
 O teste exige Java, inicialização pelo launcher do perfil, indicação Done, conexão TCP, encerramento bem-sucedido e level.dat não vazio. Só então o Hub publica uma nova geração. Uma falha de inicialização mantém a anterior selecionada. O teste não comprova compatibilidade de todos os mods, itens ou dimensões.
 
@@ -310,7 +275,7 @@ Com as JVMs locais paradas, pressione **d** para medir o espaço da instância s
 
 ## Remover apenas gerações duplicadas
 
-Na versão de desenvolvimento após a RC3, pare as JVMs locais, selecione a instância e use **p** e depois **F4**. A busca independe das quantidades digitadas na retenção normal. O Hub compara as gerações antigas com os backups, valida os hashes dos arquivos e protege a geração atual, a última anterior e todos os backups. Uma geração que contenha arquivos diferentes fica de fora. Se um backup estiver corrompido, a operação é bloqueada.
+Pare as JVMs locais, selecione a instância e use **p** e depois **F4**. A busca independe das quantidades digitadas na retenção normal. O Hub compara as gerações antigas com os backups, valida os hashes dos arquivos e protege a geração atual, a última anterior e todos os backups. Uma geração que contenha arquivos diferentes fica de fora. Se um backup estiver corrompido, a operação é bloqueada.
 
 Revise os alvos e o espaço lógico. **Esc** cancela. Para excluir, digite **EXCLUIR** e pressione Enter. Pelo terminal, com o painel fechado, confira a prévia e só então use o código retornado em `confirmation`.
 
@@ -395,13 +360,7 @@ Defina nova_area como uma pasta privada fora da cópia, e substitua SHA256_GUARD
 
 ## Matriz de validação C03
 
-| Fluxo | Evidência local | Validação pendente |
-|---|---|---|
-| Exportação e recuperação | Instância isolada, arquivo adulterado, recusa de sobrescrita e retorno da JVM | Segundo dispositivo físico e interrupção de energia |
-| Gestão de instâncias | Terminal, perfil, retenção, métricas e Minecraft 1.20.1 | Pack Forge completo, inclusive portas de voz |
-| Serviços | Modelo de unidade e testes com respostas simuladas | Permissões, ciclo real e reboot em Linux com systemd |
-| Backup em execução | Cópia local coordenada com a JVM e temporizador de sessão | Forge, jogadores conectados e arquivos legados |
-| Instalação e atualização do host | Inventário de dependências | Migração do bootstrap e recuperação de falhas no host |
+Consulte a [auditoria RC5](hub-rc5-audit.md) para os resultados em laboratório e o [roteiro físico](hub-c03-host-validation.md) para os testes com jogadores.
 
 ## Backup com a JVM local ligada
 
@@ -497,10 +456,10 @@ Em um terminal interativo, digite list, time query daytime ou save-all flush. Us
 
 ### Backup de mundo Minecraft com o servidor ativo
 
-Use o RCON local configurado acima e um diretório de destino privado (0700) fora do servidor, pertencente ao mesmo usuário. Os exemplos usam o perfil alpha. Confirme que a porta pertence à JVM correta. O protocolo RCON não identifica a pasta da JVM. Reserve senha e porta exclusivas por instância. Não sobreponha o agendamento ao cron legado.
+Use o RCON local configurado acima e um diretório de destino privado (0700) fora do servidor, pertencente ao mesmo usuário. Os exemplos usam o perfil alpha e pressupõem que `$HOME/cofre-minecraft` existe na conta do jogo. Confirme que a porta pertence à JVM correta. O protocolo RCON não identifica a pasta da JVM. Reserve senha e porta exclusivas por instância. Não sobreponha o agendamento ao cron legado.
 
 ```sh
-./crias-hubctl backup -dir /srv/crias/minecraft/alpha -port 25575 -output /var/backups/crias/minecraft/alpha -keep 7
+./crias-hubctl backup -dir /srv/crias/minecraft/alpha -port 25575 -output "$HOME/cofre-minecraft" -keep 7
 ./crias-hubctl backup-resume -dir /srv/crias/minecraft/alpha -port 25575
 ```
 
@@ -562,6 +521,7 @@ O link native aponta para uma geração completa em .crias-native. A troca vale 
 Para empacotar em uma máquina de desenvolvimento, compile ambos a partir do mesmo commit Git limpo no diretório crias-hub e use uma pasta de saída própria fora do checkout.
 
 ```sh
+dir=$(mktemp -d)
 CGO_ENABLED=0 go build -trimpath -buildvcs=true -o "$dir/crias-tui-next" ./cmd/crias-tui-next
 CGO_ENABLED=0 go build -tags hub_native -trimpath -buildvcs=true -o "$dir/crias-hubctl" ./cmd/crias-hubctl
 "$dir/crias-hubctl" native-pack -dir "$dir" -output "$dir/hub-native.zip"
@@ -628,7 +588,7 @@ O relatório inclui `AvailableMiB` (MemAvailable limitado pela folga de cada cgr
 
 No painel `live`, use **o** com as JVMs locais paradas. Confira os valores e use Enter para aplicar ou Esc para cancelar. O modo exclusivo considera apenas o perfil selecionado. O modo simultâneo leva em conta os demais perfis do catálogo. O painel respeita também o orçamento da sessão e a memória disponível na revisão. Pressionar **t** alterna a telemetria.
 
-A proposta de linha de comando `tune` para Minecraft reserva 10% da RAM com mínimo de 512 MiB e divide o restante igualmente entre todos os perfis da área, inclusive os parados. Desconta os limites dos demais perfis quando a divisão ultrapassaria a capacidade. Limita cada proposta a 16384 MiB e 400% de CPU. Para a JVM, reserva o maior valor entre 512 MiB e um quarto do limite para uso fora do heap. Não contabiliza outros aplicativos ou cadastros. Confira Before e After, especialmente se definiu limites manuais. A confirmação altera apenas heap, limite de memória e CPU no cadastro selecionado. Para serviços do host, revise e sincronize o provisionamento separadamente. A JVM local usa o heap configurado, sem impor quotas de cgroup por conta própria.
+A proposta de linha de comando `tune` para Minecraft reserva 10% da RAM com mínimo de 512 MiB e teto de 1024 MiB e divide o restante igualmente entre todos os perfis da área, inclusive os parados. Desconta os limites dos demais perfis quando a divisão ultrapassaria a capacidade. Limita cada proposta a 16384 MiB e 400% de CPU. Para a JVM, reserva o maior valor entre 512 MiB e um quarto do limite para uso fora do heap. Não contabiliza outros aplicativos ou cadastros. Confira Before e After, especialmente se definiu limites manuais. A confirmação altera apenas heap, limite de memória e CPU no cadastro selecionado. Para serviços do host, revise e sincronize o provisionamento separadamente. A JVM local usa o heap configurado, sem impor quotas de cgroup por conta própria.
 
 ### Administração de Terraria e tModLoader
 

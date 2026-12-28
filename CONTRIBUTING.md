@@ -40,10 +40,13 @@ A classificação depende do impacto, não do número de linhas. Alterações P0
 
 ## Testes e medições
 
-- `bash tests/run-all.sh`: executor local Shell, com resumo PASS/FAIL/SKIP e exit code confiável. Desde o ciclo 2, inclui todas as chamadas Shell diretas do job `test-shell`, com proteção contra divergência em `tests/run-all-contract-test.sh`. **Não executa** por si só os jobs Go, Python, Java, migração, Arch/QEMU; o CI completo continua obrigatório.
+- Documentação — execute `python3 tests/docs-links-test.py` e confira os exemplos contra a ajuda da versão retratada. O teste verifica caminhos locais e ignora âncoras e URLs externas.
+- Hub — execute `make test-hub` na raiz com Go, Python e as dependências de compilação. Para verificar o controlador distribuído, rode `go test -tags hub_native ./cmd/crias-hubctl` dentro de `crias-hub/`.
+- Agente — [gere o protocolo Go](discord-agent/README.md#compilar-no-linux-x86-64) antes de `make test-go` na raiz.
+- Bot — [prepare o ambiente Python](discord-bot/README.md#preparar-o-ambiente-local) e as dependências de teste antes de `PYTHONPATH=src make test-python` na raiz.
+- CI — teste o classificador com `python3 tests/ci-scope-test.py`. Consulte o [escopo](docs/ci-scope.md) e o [roteiro de QEMU](docs/testing-qemu.md) conforme o impacto.
 - `python3 tools/quality-report.py --format markdown`: inventário reprodutível de tamanho e candidatos de complexidade, sem limites cegos.
 - `python3 tools/quality-report.py --compare-ref 9496a5f --format markdown`: comparação com a linha de base em clone com histórico Git disponível (ou use `--compare baseline.json`).
-- `python3 tests/docs-links-test.py`: links Markdown locais.
 - GitHub Actions: executar a matriz completa, inclusive QEMU, quando requerida pelo impacto.
 
 Registrar na descrição do PR o comando executado, ambiente, resultado e limitações. Não substituir evidência de execução por lista de arquivos de teste existentes.

@@ -1,82 +1,39 @@
-> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+# O que você quer atualizar?
 
-# Atualizações pelo Hub do Crias-Server
+| Alvo | Onde atualizar | Como voltar |
+| --- | --- | --- |
+| Programa Hub | Instalador conferido ou `hub update ZIP SHA256` | `hub revert` se houver imagem anterior |
+| Modpack Minecraft local | **u** em `hub play` | **v** ou `hub rollback ID GERAÇÃO` |
+| Mundo de um backup local | [Restauração](restore.md) | Escolha o token do estado desejado |
+| Cópia no systemd | Planeje a troca dos dados do serviço separadamente | Use o backup daquela cópia |
+| Arch, Java ou .NET | Administração de pacotes do host | Planeje a recuperação do host antes da intervenção |
 
-O sistema de atualização distingue o **gerenciador Crias-Server**, o **Arch Linux** e os **jogos/modpacks**. O Hub (`crias-tui`) oferece um menu `Atualizações` com confirmações explícitas. Nenhuma tarefa de atualização é agendada automaticamente.
+## Trocar o Hub
 
-## 1. Atualizar o Crias-Server sem reinstalar o mundo
+Feche as sessões locais e guarde uma cópia externa do catálogo. Use a mesma conta e a mesma raiz da instalação original. Baixe os arquivos da versão escolhida em uma pasta nova. Para passar da RC4 à RC5, use o [pacote da RC5](hub-rc5.md) ou [compile a revisão testada](hub-arch.md#pelo-repositório).
 
-No Hub: `Atualizações → Verificar release Crias-Server`, depois `Atualizar Hub e ferramentas Crias-Server`. Também existem comandos equivalentes:
+Na pasta que contém o novo instalador e sua soma, execute apenas se confiar na origem.
 
-```bash
-crias-update check
-sudo crias-update apply
+```sh
+sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install -update -guided
 ```
 
-Este fluxo:
+Se a instalação usou `-root`, acrescente a mesma opção com o caminho absoluto. O assistente pode oferecer a atualização de `/usr/local/bin/crias-hubctl`. Confira os dois hashes. A troca administrativa é separada e requer confirmação. Verifique `hub version` e `hub info` em outra sessão da RC5.
 
-1. Consulta a **release oficial publicada** de [ViniciusLopes7/Crias-Server](https://github.com/ViniciusLopes7/Crias-Server/releases). **Não** executa código de commits da `main` que ainda não passaram pelo processo de release.
-2. Baixa `crias-server-slim.zip` e `sha256sums.txt` por HTTPS, compara o SHA-256 e verifica scripts obrigatórios e sua sintaxe antes da publicação.
-3. Usa **publicação versionada própria**, independente das rotinas de limpeza de versões do bootstrap antigo: prepara uma nova pasta em `/opt/crias-server.releases/release.*`, troca atomicamente o link `/opt/crias-server` e preserva a versão anterior para recuperação.
-4. **Preserva o `config.env` local**, sem carregá-lo como shell ou imprimi-lo. O arquivo é instalado com permissão `0600`.
-5. Atualiza `/usr/local/bin/crias-tui`, `/usr/local/bin/crias-update`, os managers e bibliotecas em `/usr/local/libexec/crias`; cada arquivo administrativo é instalado com propriedade `root:root` e permissão controlada.
-6. Antes de alterar arquivos administrativos, grava snapshots privados e um **journal persistente em disco**, sincronizando-os antes de publicar a nova versão. Se houver falha, restaura os scripts anteriores e o link da versão anterior. Após um encerramento abrupto, a próxima tentativa recupera a transação pendente antes de consultar a rede.
+`hub revert` reativa a imagem anterior da instalação pessoal. Se ela for RC4, reabra pelo [caminho completo](tutorial.md). Confira a cópia administrativa à parte. Se o controlador ativo estiver danificado, use o [controlador externo](hub-offline.md#distribuição-nativa-do-hub-para-linux-amd64).
 
-**Não altera:** `/opt/minecraft-server`, `/opt/terraria-server`, mundos, mods, modpacks, loaders, `server.properties`, `runtime.env`, units systemd, quantidade de RAM, Java, Tailscale, SSH ou regras de firewall. O Minecraft/Terraria **não é interrompido nem reiniciado** por este comando.
+## Trocar o modpack
 
-O procedimento exige que `/opt/crias-server` seja um **symlink versionado gerenciado pelo bootstrap**. Se você instalou a partir de uma pasta Git comum, o atualizador recusa a troca e informa como procurar uma instalação compatível; ele não transforma arbitrariamente uma árvore desconhecida em instalação gerenciada.
+Siga o [roteiro de atualização](minecraft/modpacks.md#quero-atualizar-o-mesmo-mundo). A nova geração recebe o mundo, `server.properties`, operadores, lista de acesso e banimentos. Os mods e scripts vêm da nova distribuição.
 
-### Primeira atualização de um servidor já instalado
+Em `config/`, `defaultconfigs/`, `serverconfig/` e `kubejs/config/`, o Hub compara o original registrado, a cópia local e a nova distribuição.
 
-Se a versão instalada ainda não possui `crias-update`, **não execute uma reinstalação completa do Minecraft** para apenas atualizar o Hub. A partir da primeira release que inclua este recurso, o bootstrap terá a opção `--update-tools`:
+| O que mudou | Resultado esperado |
+| --- | --- |
+| Você manteve o original | Entra a versão do pacote, inclusive uma remoção. |
+| Só você editou ou excluiu | O ajuste ou a exclusão permanece. |
+| O pacote retirou um arquivo que você personalizou | A cópia personalizada permanece. |
+| Há mudanças incompatíveis no mesmo caminho | A operação para. Guarde a edição e resolva o conflito antes de repetir. |
+| A importação não tem histórico de padrões | Os arquivos locais existentes têm prioridade. Revise a compatibilidade manualmente. |
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/ViniciusLopes7/Crias-Server/main/crias-bootstrap.sh | sudo bash -s -- --update-tools
-```
-
-Essa opção baixa a release oficial, verifica seu SHA-256 e executa o updater contido no pacote já verificado, **sem chamar `install.sh`**. O updater consulta e valida novamente a release antes de substituir as ferramentas administrativas. Esse caminho exige que a instalação já use o symlink versionado do bootstrap. Quando a atualização terminar, reabra `crias-tui` e use a seção **Atualizações** normalmente.
-
-**Importante:** este comando só deve ser usado quando a versão que inclui a opção já estiver na `main` e publicada em release. Enquanto o PR estiver pendente de aprovação, ele não modifica o seu servidor atual.
-
-
-
-### Segurança e limites
-
-A checagem SHA-256 é contra o manifesto da *mesma release do GitHub*, portanto confirma integridade do pacote mas **não prova autenticidade de forma independente** caso um invasor controle a release e seu checksum. Confira a origem oficial, as notas da release e o CI antes de atualizar. Falha de rede/checksum aborta antes de tocar na versão instalada. Execute o procedimento somente com privilégios de administrador.
-
-O rollback protege os scripts administrativos dentro de uma mesma atualização; **não** é um snapshot do sistema operacional ou dos mundos. Se o processo cair por SIGKILL ou faltar energia, reinicie o computador normalmente e execute `sudo crias-update recover` (ou tente `sudo crias-update apply`, que recupera antes de baixar). O journal permanece no disco até a confirmação. Se o armazenamento estiver corrompido ou a versão anterior tiver sido removida manualmente, a recuperação pode exigir intervenção. Não substitui backups dos mundos.
-
-## 2. Atualizar pacotes Arch Linux
-
-No Hub: `Atualizações → Verificar pacotes Arch`, depois `Atualizar pacotes Arch (manutenção)`, quando apropriado.
-
-```bash
-crias-update arch-check
-sudo crias-update arch-apply
-```
-
-A consulta usa `checkupdates` do `pacman-contrib` quando disponível, sem alterar o banco de pacotes do sistema. Sem ele, mostra a lista local de `pacman -Qu` e avisa que ela pode estar desatualizada.
-
-A aplicação usa `pacman -Syu`, **não uma atualização parcial**. Requer TTY, servidor Minecraft/Terraria **parado** e digitar literalmente `ATUALIZAR ARCH` para confirmar. O pacman **também exibe os pacotes e solicita confirmação**; não usa `--noconfirm`. Leia os [avisos oficiais do Arch](https://archlinux.org/news/) antes de atualizar, especialmente alterações que exijam intervenção manual. **Não** para o jogo, não reinicia o host e não reinicia serviços por conta própria. Planeje a manutenção e verifique se kernel/Java/systemd exigem reboot antes de iniciar o jogo. Depois, verifique arquivos `.pacnew` e serviços que precisem ser reiniciados conforme a [documentação do Arch](https://wiki.archlinux.org/title/System_maintenance).
-
-Para instalar `checkupdates`, se desejar:
-
-```bash
-sudo pacman -S --needed pacman-contrib
-```
-
-## 3. Minecraft, Terraria, mods e modpacks
-
-**As atualizações do jogo ficam separadas deste mecanismo.** Um simples `pacman -Syu` não atualiza automaticamente um modpack; e baixar a última versão do Forge, NeoForge ou Simple Voice Chat sem verificar compatibilidade pode quebrar mundos ou impedir a inicialização.
-
-Antes de trocar o pacote/loader, faça um backup verificável, registre as versões instaladas, revise dependências e faça a mudança em uma manutenção separada. Esta primeira versão do Hub não oferece atualização automática de mods nem migração automática de mundo.
-
-## Validação
-
-O CI valida o checksum, preservação de `config.env`, idempotência, falha parcial e SIGKILL seguido de recuperação em outro processo. Essa bateria também roda em Arch/QEMU.
-
-Além disso, `tests/real-release-migration-test.sh` **baixa os ZIPs oficiais e imutáveis das releases históricas `v2026.11.21-6674985` e `v2026.11.22-8877a39`**, valida checksums publicados e digests fixados, executa a primeira migração real e repete o cenário com o atualizador candidato sobre o pacote publicado. O teste roda tanto no Ubuntu quanto em container Arch, e bloqueia releases futuras em caso de falha. Nenhum teste substitui completamente a execução no notebook físico do operador.
-
-Se a atualização falhar, execute `sudo crias-tui --doctor` e confira `readlink -f /opt/crias-server`. Não execute uma reinstalação completa de Minecraft como forma de atualizar o Hub.
-
-> **Escopo da regressão:** a migração histórica acima não comprova, sozinha, atualização a partir da release imediatamente anterior. Essa matriz é um refinamento prioritário documentado em [qualidade](quality-baseline.md).
+Para voltar, feche o painel, consulte `hub versions aventura` e use `hub rollback aventura GERAÇÃO` com o valor atual de `current`. Digite `rollback` quando solicitado. **O mundo volta ao ponto anterior à atualização.** Guarde o progresso posterior antes de confirmar. Para escolher outra data, use um [token de backup](restore.md).

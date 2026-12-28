@@ -1,6 +1,6 @@
 # Pacote experimental do Hub Go — Linux AMD64
 
-Pré-release experimental, **não** release estável do Crias-Server.
+Este guia trata do pacote de testes com ferramentas Python. Para o artefato de instalação da RC5, use o README incluído com `crias-install` e `hub-native.zip`.
 A distribuição nativa contém dois executáveis Go. A prévia não muda serviços durante a extração.
 
 O empacotamento é manual. O padrão gera apenas o artefato. A opção publish_preview fica restrita à branch feat/hub-go-c03-metrics. O pacote inclui bin/crias-hubctl e o guia reference/docs/hub-offline.md. O teste de instalação usa um prefixo temporário sem sudo.
@@ -53,30 +53,27 @@ Na pasta hub-test, execute:
 ./bin/crias-tui-next --telemetry
 ~~~
 
-Após sair do TUI, execute o modo rápido, como usuário normal:
+Após fechar o painel, rode o teste rápido do Hub Go com uma conta comum.
 
 ~~~bash
-python3 reference/tools/hub-vm-validation.py --package --mode quick
+python3 reference/tools/hub-vm-validation.py --package --go-only --mode quick
 ~~~
 
 O executor confere o manifesto e rejeita arquivos extras, links simbólicos e divergências; confere o SHA de
 origem e o binário, registra a identidade do pacote no report.json e
 verifica a integridade novamente ao final. Não inventa um checkout VCS.
-Não precisa de Git ou Go nem consulta a rede. O padrão compara com
-/usr/local/bin/crias-tui; use --legacy para outro caminho confiável ou
---go-only somente se não existir instalação legada de teste. Não use
+Não precisa de Git ou Go nem consulta a rede. Sem `--go-only`, a ferramenta tenta comparar com o antigo `/usr/local/bin/crias-tui`. Essa comparação exige o ambiente legado. Não use
 --build, --source-audit ou --check-updates em modo --package; esses
 parâmetros exigem checkout completo. O resultado inclui logs privados
 no HOME, e report.json; mantenha-os fora da árvore do pacote e envie o relatório após revisar dados sensíveis. O candidato original 9316aac não contém as correções da auditoria #49: não use sua comparação como homologação definitiva.
 
-Após quick aprovado, execute:
+Para uma rodada longa de telemetria Go, execute
 
 ~~~bash
-python3 reference/tools/hub-vm-validation.py --package --mode full
+python3 reference/tools/hub-vm-validation.py --package --go-only --mode full
 ~~~
 
-São 30 sessões, 600s de repouso por perfil Go mais 600s do Gum (cerca de
-50 minutos só de idle). Teste também navegação, sensores, bateria,
+Cada perfil medido em modo completo inclui uma janela de repouso. O exemplo com `--go-only` pula o Gum. Teste também navegação, sensores, bateria,
 temperatura e SSH real, sem alterar serviços. Ver reference/docs/hub-c03-host-validation.md
 para roteiro manual e critérios. evidence/ contém observações do CI, não
 do notebook. Hardware físico, desempenho controlado e M2 seguem abertos.

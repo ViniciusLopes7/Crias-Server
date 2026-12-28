@@ -1,39 +1,15 @@
-> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+# Quais testes o CI seleciona?
 
-# CI seletivo — bot e agente
+O [workflow principal](../.github/workflows/ci.yml) roda em pull requests para `main`, pushes em `main`, tags previstas no workflow e disparos manuais. O [classificador](../tools/ci-scope.py) usa a diferença completa entre revisões. Se faltar histórico, amplia a cobertura.
 
-O workflow permanece disparado em PR para main, push main, tags e execução
-manual. Um job curto classifica o diff Git completo: PR usa merge-base entre
-base e head do evento; push usa before/after, inclusive múltiplos commits.
-Não usar lista de arquivos truncada do payload. Renomes contam ambos os
-caminhos. Se o histórico não puder ser determinado, executar ambos.
+| Alteração isolada | Testes de execução do Hub | Agente | Bot |
+| --- | --- | --- | --- |
+| `README.md` da raiz ou Markdown em `docs/` | Não | Não | Não |
+| Código em `crias-hub/` | Sim | Não | Não |
+| `discord-agent/` fora de `proto/` | Sim | Sim | Não |
+| `discord-bot/` ou `.dockerignore` | Sim | Não | Sim |
+| `discord-agent/proto/`, workflows ou classificador | Sim | Sim | Sim |
 
-| Alteração | Agente | Bot |
-|---|---|---|
-| Hub, Minecraft, Terraria ou docs gerais | não | não |
-| discord-agent/ fora de proto/ | sim | não |
-| discord-bot/ ou .dockerignore | não | sim |
-| discord-agent/proto/ | sim | sim |
-| workflows, actions locais ou classificador/teste | sim | sim |
-| tag, [release] na main, execução manual | sim | sim |
+Arquivos como `ROADMAP.md`, `CONTRIBUTING.md` e os READMEs dos componentes ficam fora da exceção para documentação geral. A seleção de um componente não implica publicação. O job de classificação e os verificadores independentes têm suas próprias condições.
 
-O bot depende do proto do agente no Dockerfile e nos testes. Hooks Shell de
-instalação/integração continuam na suíte geral, independentemente do filtro.
-Lint, testes e build de cada componente compartilham a mesma decisão.
-O Hub Go agora tem job próprio, sem protoc nem dependência do agente.
-O release consolidado exige o Hub e todos os gates anteriores; tags,
-dispatch e pushes [release] forçam ambos os componentes, sem reutilizar
-artefatos de outra execução. Não alteramos permissões nem publicação.
-Os jobs omitidos não criam artefatos; retenções de builds executados
-permanecem iguais. Nenhum teste essencial do núcleo é desativado.
-
-Testar localmente: python3 tests/ci-scope-test.py.
-O PR que altera o próprio workflow executa ambos por segurança. O job de classificação e o novo job independente Hub foram aprovados no run 45669875941; o log confirmou agent=True, bot=True. A integração completa deve ser verificada separadamente. A economia
-real será verificada em um PR subsequente sem mudanças de bot/agente/CI.
-Se checks obrigatórios de branch protection dependerem de nomes específicos,
-manter os nomes existentes e avaliar o novo check Test Hub Go antes da
-integração. Não alterar branch protection automaticamente.
-
-Refs #22. C01 permanece experimental; release/merge não autorizado.
-
-O run 45672307862 confirmou integração completa (15 jobs, incluindo QEMU); a mudança de workflow ainda exige bot/agente neste PR. Rebuild frio do Hub e comparação Gum, já comprovados no C01, ficam reservados a dispatch/releases; os testes PTY Go e a varredura detalhada de vulnerabilidades permanecem em toda execução do Hub. Validação desse ajuste pendente. A economia de seis jobs Discord só será demonstrável em um diff sem alteração de CI após sua integração; não criar PR extra nem publicar release para simular o cenário.
+O disparo manual padrão cobre a matriz integral. Para uma [homologação isolada do Hub](testing-qemu.md), selecione `validate_hub_install` e deixe `create_release` desativado. Para testar as regras sem consumir Actions, execute `python3 tests/ci-scope-test.py` na raiz.

@@ -1,7 +1,25 @@
-# Validação do Hub no Arch Linux
+# Homologação em Arch Linux com QEMU
 
-O job test-arch-vm compila os executáveis Go e os testes de integração antes de iniciar uma VM descartável. Para isolar o Hub, selecione validate_hub_install e deixe create_release desativado. A validação usa pacman, systemd, reinicialização e restauração de dados sintéticos. O teste de inicialização do Minecraft com Java roda em job separado e usa uma classe de prova.
+A [execução #405](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52364905556) aprovou a [RC5](hub-rc5-audit.md) com um único job. O workflow isolado conferiu o código do commit `94653ae` em uma VM Arch Cloud de 3 GiB e duas vCPUs.
 
-Os scripts em tests/qemu são ferramentas do runner e da VM descartável. Nunca os execute no servidor. Consulte o [roteiro](hub-arch.md).
+## O que os logs comprovam
 
-A VM da RC3 usa 3 GiB e duas vCPUs. O usuário ci executa o instalador autocontido duas vezes sem ferramentas no PATH. Os dois executáveis instalados devem coincidir byte a byte com os compilados. Duas unidades transitórias executam o controlador instalado sob limites de 1536 MiB e 75% de CPU e de 2048 MiB e 150% de CPU. O teste confere a reserva de 512 MiB, rejeita sobrecarga e aplica o plano exclusivo sem alterar a segunda instância. O log hub-install.log registra os valores obtidos. A prova de implantação usa uma classe Java local com resposta de status, sem baixar o Minecraft.
+| Arquivo em `qemu-arch-logs` | Evidência |
+| --- | --- |
+| `arch-report.json` | Revisão do binário e verificações do host. |
+| `hub-instances.log` | Perfis, conflitos, prévia, integridade, atualização interrompida e recuperação. |
+| `hub-install.log` | Assistente, pacman, permissões, cotas, journal, implantação e recuperação de falha da JVM de teste. |
+| `reboot.log` | Mudança de boot, resposta da JVM, atalho, catálogo, mundos sintéticos, configurações, backup e restauração Terraria. |
+| `serial.log` | Saída da VM para investigar falhas de inicialização. |
+
+## Repetir em outra revisão
+
+Uma execução consome minutos do Actions. Na branch que contém o [workflow](../.github/workflows/ci.yml), use a opção manual `validate_hub_install=true` com `create_release=false`. O fluxo manual inclui a classificação do escopo e o job da VM. A combinação com publicação é rejeitada.
+
+```sh
+gh workflow run ci.yml --ref feat/instances-lab -f validate_hub_install=true -f create_release=false
+```
+
+Esse comando testa a ponta da branch no momento do disparo. Compare o SHA com o relatório antes de associar o resultado à sua revisão. Os scripts de [tests/qemu](../tests/qemu) são exclusivos do ambiente descartável e alteram pacotes, serviços e a inicialização da VM.
+
+O teste usa uma classe Java que responde ao protocolo de status e um mundo sintético Terraria. A imagem Cloud já tem infraestrutura de inicialização e acesso remoto. Para medir o jogo com carga real, siga o [roteiro físico](hub-c03-host-validation.md).

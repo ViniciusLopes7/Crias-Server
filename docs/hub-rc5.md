@@ -1,20 +1,37 @@
-# Hub Go C03 RC5 para Arch Linux x86-64
+# Instalar um pacote do Hub C03 RC5
 
-Use uma conta comum. Antes de atualizar, guarde uma cópia dos mundos fora do servidor. Na pasta extraída do artefato, confira os dois arquivos e a revisão de origem.
+Este roteiro acompanha o artefato para Arch Linux x86-64. Use uma conta comum. A revisão homologada no QEMU é `94653ae16082e070161de9ac43c45731122c5b8f`. Compare o commit completo para distinguir pacotes com a mesma versão.
 
-~~~sh
-sha256sum -c SHA256SUMS && cat SOURCE_COMMIT
-~~~
+## Antes de executar
 
-Se as duas somas conferirem e a revisão for a esperada, execute o instalador fornecido.
+Extraia o artefato em uma pasta nova. Dentro dela, confira a revisão e as somas. Se estiver atualizando, pare as sessões e guarde uma cópia externa dos mundos e do catálogo.
 
-~~~sh
-chmod 700 crias-install
-./crias-install -guided
-~~~
+```sh
+cat SOURCE_COMMIT
+sha256sum -c SHA256SUMS
+```
 
-Para atualizar uma instalação, substitua o último comando por `./crias-install -update -guided`. Se usou uma raiz personalizada, informe a mesma pasta com -root. A preparação administrativa é opcional e afeta todo o host.
+Confira se `crias-install` e `hub-native.zip` passaram. Se a origem ou a revisão não for a esperada, interrompa a instalação.
 
-Abra um novo Bash. Compare a saída de hub version com SOURCE_COMMIT. Digite hub para abrir o painel ou hub doctor para diagnosticar o host. O Tab completa comandos e instâncias. O catálogo local e os serviços systemd usam cópias separadas dos mundos.
+## Escolha uma opção
 
-Para investigar uma falha da unidade alpha, use hub status alpha e hub logs alpha boot. Confira a causa e as cotas antes de iniciar de novo. A unidade gerada usa Restart=no. Habilitar a partida no boot é uma decisão separada do administrador.
+Dê permissão de execução com `chmod 700 crias-install`. Use **um** dos comandos abaixo.
+
+| Objetivo | Comando |
+| --- | --- |
+| Instalar e abrir o assistente | `./crias-install -guided` |
+| Atualizar na raiz padrão | `./crias-install -update -guided` |
+| Testar sem alterar o atalho do terminal | `./crias-install -root "$HOME/crias-rc5-lab" -no-shell -no-open` |
+
+Se o Hub já usava uma raiz personalizada, acrescente `-root` com o mesmo caminho absoluto ao atualizar. A cópia administrativa em `/usr/local/bin/crias-hubctl` é opcional e compartilhada pelo host.
+
+## Conferir o resultado
+
+Na instalação padrão, abra um novo Bash. Confira `hub version` contra `SOURCE_COMMIT`, execute `hub doctor` e abra `hub`. Use Tab para completar comandos e IDs. Se escolheu o teste isolado, use o controlador diretamente.
+
+```sh
+raiz="$HOME/crias-rc5-lab"
+"$raiz/native/bin/crias-hubctl" welcome -root "$raiz"
+```
+
+O catálogo local e o serviço systemd mantêm mundos independentes. Confira a cópia em uso antes de criar um backup ou restaurar uma geração.

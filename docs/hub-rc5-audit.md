@@ -1,4 +1,4 @@
-# C03 RC5 em validação
+# C03 RC5 homologada no Arch em QEMU
 
 A pré-release pública continua na RC4. O instalador da [branch de desenvolvimento](hub-cli.md) registra o atalho e a conclusão de comandos. Em um novo Bash, abra o painel com `hub` ou digite `hub backup ` e pressione Tab para listar as instâncias.
 
@@ -15,18 +15,18 @@ A pré-release pública continua na RC4. O instalador da [branch de desenvolvime
 - Instalação sem ferramentas no PATH, repetição da instalação e atualização a partir da revisão de desenvolvimento anterior à RC5. O teste usou dois mundos sintéticos, arquivos de configuração distintos e um backup arquivado e verificado por SHA-256. O instalador público da tag RC4 não participou do teste.
 - Terminal interativo com menus, troca de seleção, ajuda, cancelamento, redimensionamento e modo texto. Verificação estática da unidade gerada com `systemd-analyze verify` e dos dois workflows com `actionlint`.
 
-## Homologação pendente
+## Homologação de 28 de dezembro de 2026
 
-Na branch `feat/instances-lab`, executar o workflow CI manualmente uma vez com `validate_hub_install=true` e `create_release=false` após autorização. Conferir os registros de instalação, cotas e reinicialização.
+A [execução #405](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52364905556) concluiu o job Arch VM com sucesso em 8 min 29 s. A branch de validação usou o [código 94653ae](https://github.com/ViniciusLopes7/Crias-Server/commit/94653ae16082e070161de9ac43c45731122c5b8f). Os [logs da VM](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52364905556/artifacts/18079587986) têm retenção de 14 dias.
 
-| Teste | Evidência esperada |
+| Teste | Resultado verificado |
 | --- | --- |
 | TestArchGuided | Preparação opcional, atualização e reutilização do controlador |
 | TestArchHostDeployment | Implantação, falha induzida e recuperação confirmada por host-start |
 | TestRealSystemdReadOnly | Leitura de estados ativo e inativo |
 | TestArchTuning | Perfis com 1536 e 2048 MiB e cotas de CPU de 75% e 150% |
 
-Exigir mudança do identificador de boot, resposta da JVM sintética habilitada apenas na VM, acesso ao catálogo e ao backup pelo atalho instalado, temporizador ativo e restauração do mundo sintético do Terraria. Medir a carga com o modpack real no hardware de destino antes de definir a capacidade de produção.
+O teste confirmou a mudança do identificador de boot, a resposta da JVM sintética habilitada apenas na VM, acesso ao catálogo e ao backup pelo atalho instalado, temporizador ativo e restauração do mundo sintético do Terraria. Ainda falta [medir a carga com o modpack real](hub-c03-host-validation.md) antes de definir a capacidade de produção.
 
 ## Como interpretar falhas
 

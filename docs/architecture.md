@@ -1,39 +1,38 @@
-> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+# Como o Hub organiza os servidores
 
-# Arquitetura atual do Crias-Server
+O instalador entrega dois executáveis. `crias-hubctl` administra a instalação, a integração do terminal e operações do host. `crias-tui-next` mantém o painel de instâncias e a telemetria. O comando `hub` da RC5 é um atalho para o controlador instalado.
 
-**Referência de código:** `main` no commit `9496a5f` (2026-11-23). Este texto documenta o estado observado, não uma arquitetura futura.
+## Três formas de operar
 
-## Fluxos e fronteiras
+| Entrada | Destino | Ciclo de vida |
+| --- | --- | --- |
+| `hub install` e `hub play` | Catálogo Minecraft da conta | A sessão supervisiona os processos locais. |
+| `hub ctl setup` | Pasta independente informada com `-output` | Não cria entrada no catálogo. `hub terraria` usa esse fluxo na pasta Terraria da raiz. |
+| `hub services` | Unidades do systemd | O sistema opera a cópia implantada. Preparar arquivos de uma unidade não transfere mundos. |
 
-| Fluxo | Entrada | Componentes responsáveis | Limite de responsabilidade |
-|---|---|---|---|
-| Bootstrap e instalação | `crias-bootstrap.sh`, `install.sh` | `shared/lib/stack-installer.sh`, `minecraft/install.sh`, `terraria/install.sh` | instalar e configurar serviços; reconfiguração com efeitos explícitos |
-| Administração local | `crias-tui.sh` | `mc-manager.sh`, `tt-manager.sh`, `shared/lib/manager-common.sh` | menus chamam ações CLI; não devem implementar regras de jogo duplicadas |
-| Hardware e JVM | `shared/lib/hardware-profile.sh`, `shared/lib/minecraft-tuning.sh` | `runtime.env`, drop-in systemd, `start-server.sh` | calcular limites coerentes e impedir início inseguro |
-| Backup | `minecraft/backup-cron.sh`, `terraria/backup-cron.sh` | `shared/lib/backup-engine.sh`, timer systemd | consistência de salvamento, retenção e restauração |
-| Atualização de ferramentas | `crias-update.sh`, `crias-bootstrap.sh --update-tools` | releases versionadas e journal persistente | atualiza apenas ferramentas/scripts, não mundos/modpack/systemd |
-| Administração remota opcional | `discord-bot/` → `discord-agent/` | gRPC, systemd, RCON | autenticação e permissões separadas do Hub |
+## Mapa da instalação
 
-## Fronteiras de confiança
+A raiz padrão é `~/.local/share/crias-hub`. A opção `-root` muda a raiz pessoal.
 
-- `/usr/local/libexec/crias/`: ferramentas administrativas root-owned; gerenciadores validam bibliotecas antes de executá-las com privilégios.
-- `/opt/minecraft-server/` e equivalente do Terraria: dados controlados pelo usuário do serviço, nunca origem confiável para scripts root.
-- `/opt/crias-server`: referência versionada para a release administrativa; atualizador mantém um alvo anterior para recuperação.
-- `runtime.env` e `server.properties` podem conter segredos ou parâmetros que mudam o comportamento; evitar expor valores completos em logs.
-- O **cliente RCON do Hub conecta a `127.0.0.1`**, mas o servidor Minecraft pode escutar em interfaces de rede adicionais. RCON não cifra comandos nem senha: restringir a porta TCP administrativa no firewall, inclusive na tailnet; SSH/Tailscale por si só não fecham essa porta.
-- `systemd` é autoridade para cota de processo e estado da unit; `-Xmx` limita apenas o heap Java, não memória nativa.
+| Caminho | Conteúdo |
+| --- | --- |
+| `native/bin/` | Par de executáveis ativo. |
+| `.crias-native/` | Imagens instaladas. O link `native` seleciona uma imagem. |
+| `instances/registry.json` | Cadastro dos IDs e referências às gerações e aos backups. |
+| `terraria/` | Instalação gerida pela opção Terraria. |
+| `~/.local/bin/hub` | Atalho do usuário. Pode apontar para uma raiz personalizada. |
+| `/usr/local/bin/crias-hubctl` | Controlador administrativo opcional, atualizado separadamente. |
+| `/srv/crias/minecraft/ID` | Arquivos da cópia implantada para o serviço. |
 
-## Fluxo de alteração segura
+A sessão mantém o catálogo bloqueado para coordenar alterações. O autocompletar lê os IDs do registro publicado. Uma atualização de modpack prepara e testa uma geração antes de trocar a referência ativa. A atualização do próprio Hub troca a imagem de executáveis. [Veja como reverter cada operação](updates.md).
 
-Para cada ação de escrita: entrada validada → cálculo sem efeitos → preparação e snapshot → aplicação coordenada → validação efetiva → sucesso ou recuperação. O código atual ainda precisa de revisão de transação conjunta em `cmd_reconfigure_hardware()`; não declarar que essa propriedade já está totalmente atendida.
+## Onde alterar o código
 
-## Lacunas reconhecidas
-
-- `crias-tui.sh` concentra a navegação principal numa função longa.
-- Instalação de mods extras e QoL repete alguma lógica de detecção.
-- `tests/run-all.sh` e a lista do CI não representam exatamente a mesma suíte.
-- O QEMU inicia servidores reais até o prompt de EULA, **sem mundo ativo**; testes RCON/Chunky também usam mocks.
-- Algumas descrições de versões antigas em ROADMAP/CHANGELOG e guias precisam de revisão editorial incremental.
-
-Consulte [qualidade](engineering-quality.md), [linha de base](quality-baseline.md), [QEMU](testing-qemu.md), [atualizações](updates.md) e [segurança](security.md).
+| Área | Ponto de entrada |
+| --- | --- |
+| Ações, ajuda e menus | [Controlador](../crias-hub/cmd/crias-hubctl/cli.go) e [instalador](../crias-hub/cmd/crias-hubctl/quick.go) |
+| Sessão e atalhos | [Painel](../crias-hub/cmd/crias-tui-next/live.go) e [comandos](../crias-hub/cmd/crias-tui-next/manage.go) |
+| Catálogo, cópias e cotas | [Instâncias](../crias-hub/internal/instances) |
+| Instalação dos jogos | [Provisionamento](../crias-hub/internal/provision) e [administração](../crias-hub/internal/gameadmin) |
+| Serviços | [D-Bus](../crias-hub/internal/systembus) |
+| Discord opcional | [Bot Python](../discord-bot/README.md), [protocolo gRPC](../discord-agent/proto/crias.proto) e [agente Go](../discord-agent/README.md) |

@@ -1,238 +1,64 @@
 # Bot Discord do Crias-Server
 
-Bot em Python (`discord.py`) para consultar e controlar servidores Crias-Server por meio do agente Go. A publicação do agente via HTTPS exige configuração, autenticação e permissões independentes do bot.
+O bot recebe comandos `/mc` e consulta o [agente Go](../discord-agent/README.md) por gRPC. Configure o agente e o serviço do jogo antes de testar o controle remoto. O bot não inicia sessões locais do Hub.
 
-## Pré-requisitos e segurança
+## Comandos registrados
 
-É necessário configurar o token do bot, o endereço do agente e a credencial de acesso. Não publique tokens em issues, logs ou repositórios. **Ter o bot online não prova que um comando chega ao serviço systemd ou ao servidor Minecraft/Terraria.** Faça um teste autorizado de cada operação no ambiente de destino.
+| Acesso no bot | Comandos |
+| --- | --- |
+| Consulta | `/mc status` e `/mc players` |
+| Moderação ou administração | `/mc say` para enviar uma mensagem pelo RCON |
+| Administração | `/mc start`, `/mc stop`, `/mc restart`, `/mc health` e `/mc console` |
 
-## Como funciona
+O [código de permissões](src/crias_bot/bot.py) reconhece administradores do servidor Discord e os cargos configurados. Use um canal restrito para a saída do console.
 
-```
-┌──────────────────────┐
-│   Usuário no Discord  │
-│   /mc start           │
-└──────────┬───────────┘
-           │ slash command
-           ▼
-┌──────────────────────┐
-│   discord-bot (Py)   │  Railway (Python 3.12, container serverless)
-│   discord.py 2.x     │  ~50MB RAM idle
-└──────────┬───────────┘
-           │ gRPC over HTTPS
-           │ (metadata: x-api-token)
-           ▼
-┌──────────────────────┐
-│  Tailscale Funnel    │  HTTPS proxy público
-│  https://host.ts.net │  (sem VPN no bot)
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│  crias-agent (Go)    │  localhost:8473 no notebook
-└──────────────────────┘
-```
+## Preparar o ambiente local
 
-## Slash Commands
+Dentro de `discord-bot`, use Python 3.12 e um ambiente virtual. O protocolo fica no diretório irmão `discord-agent`.
 
-| Comando | Permissão | Descrição |
-|---------|-----------|-----------|
-| `/mc start` | Admin | Liga o servidor |
-| `/mc stop` | Admin | Desliga graceful |
-| `/mc restart` | Admin | Reinicia |
-| `/mc status` | Todos | Online/offline, players, RAM, tier |
-| `/mc players` | Todos | Lista quem está online |
-| `/mc say <msg>` | Mod+ | Manda mensagem no chat do jogo via RCON |
-| `/mc logs [n]` | Admin | (planejado — ver ROADMAP.md) Últimas N linhas do journalctl |
-| `/mc console` | Admin | Ativa/desativa stream de console no canal #console |
-| `/mc health` | Admin | Health check passivo |
-
-## Canais Discord sugeridos
-
-- `#controle` — notificações automáticas (server start/stop, player join/leave, health warnings)
-- `#chat-minecraft` — bridge Discord ↔ Minecraft (via `/mc say` e eventos)
-- `#console` — stream de logs (opcional, ativável via `/mc console`)
-
-## Deploy no Railway
-
-### 1. Configurar variáveis de ambiente
-
-No painel do Railway, defina (vide `.env.example`):
-
-```
-DISCORD_TOKEN=<bot_token_do_discord_dev_portal>
-DISCORD_GUILD_ID=<guild_id_opcional>
-DISCORD_ADMIN_ROLE_IDS=<role_id_1>,<role_id_2>
-DISCORD_MODERATOR_ROLE_IDS=<role_id_3>
-DISCORD_CONTROLE_CHANNEL_ID=<channel_id>
-CRIAS_AGENT_HOST=https://<seu-host>.<seu-tailnet>.ts.net
-CRIAS_AGENT_TOKEN=<64_hex_chars_gerados_pelo_install_sh>
-```
-
-### 2. Deploy
-
-```bash
-# Opção A: conectar repo do GitHub no painel do Railway
-# Railway detecta o Dockerfile automaticamente.
-```
-
-### 3. Sincronizar slash commands
-
-> **Importante (DOC-04)**: a sincronização NÃO é automática por padrão. Ela
-> ocorre apenas na primeira execução **com `FORCE_SYNC_COMMANDS=true`** no
-> ambiente (chave ausente do `.env.example`; agora documentada aqui).
-> Sem essa chave, comandos podem não aparecer — veja o log do bot.
-
-```bash
-# Exemplo: forçar o sync no próximo boot (Railway: variável de ambiente)
-FORCE_SYNC_COMMANDS=true
-```
-
-- Se `DISCORD_GUILD_ID` estiver definido: sync imediato no guild (1-2s).
-- Caso contrário: sync global (pode levar até 1h para aparecer no Discord).
-
-#### Primeiro deploy (checklist)
-
-1. No **primeiro deploy** (ou sempre que adicionar/alterar comandos), defina
-   `FORCE_SYNC_COMMANDS=true` junto com as demais variáveis.
-2. Reinicie o bot e confira no log a linha `Sincronizados N slash commands ...`.
-3. Depois **remova/desative** `FORCE_SYNC_COMMANDS` — o re-sync a cada boot
-   desperdiça rate limit do Discord e não é necessário.
-4. Propagação: com `DISCORD_GUILD_ID` definido o sync no guild é instantâneo
-   (1-2s); sem guild, o sync global pode levar **até ~1h** para aparecer no
-   cliente do Discord.
-
-Sem o sync, o bot fica online mas responde apenas com "comando não
-encontrado" — o log `on_ready` avisa quantos comandos estão registrados
-localmente e como forçar a sincronização.
-
-## Desenvolvimento local
-
-### Pré-requisitos
-
-- Python 3.12+
-- [Poetry](https://python-poetry.org/) (recomendado) OU pip + venv
-
-### Setup
-
-```bash
-cd discord-bot/
-
-# Opção A: Poetry (recomendado)
-poetry install
-poetry shell
-
-# Opção B: pip + venv
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pip install -e .
-```
-
-### Gerar código protobuf
-
-```bash
-# Requer grpcio-tools (já instalado via requirements.txt)
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
 mkdir -p src/crias_bot/grpc_gen
 python -m grpc_tools.protoc \
-    -I ../discord-agent/proto \
-    --python_out=src/crias_bot/grpc_gen \
-    --grpc_python_out=src/crias_bot/grpc_gen \
-    ../discord-agent/proto/crias.proto
-
-# Fix import path (protoc gera import absoluto; precisamos relativo ao pacote).
-sed -i 's/^import crias_pb2 as crias__pb2/from crias_bot.grpc_gen import crias_pb2 as crias__pb2/' \
-    src/crias_bot/grpc_gen/crias_pb2_grpc.py
-
-# Criar __init__.py
+  -I ../discord-agent/proto \
+  --python_out=src/crias_bot/grpc_gen \
+  --grpc_python_out=src/crias_bot/grpc_gen \
+  ../discord-agent/proto/crias.proto
+sed -i 's/^import crias_pb2 as crias__pb2/from crias_bot.grpc_gen import crias_pb2 as crias__pb2/' src/crias_bot/grpc_gen/crias_pb2_grpc.py
 touch src/crias_bot/grpc_gen/__init__.py
 ```
 
-> **Atenção:** O `sed` acima é necessário porque `protoc` gera `import crias_pb2`
-> (absoluto), mas o pacote está dentro de `crias_bot.grpc_gen`. Sem o fix,
-> o `from crias_bot.agent_client import AgentClient` falha com
-> `ModuleNotFoundError: No module named 'crias_pb2'`.
+O ajuste do import segue o [Dockerfile](Dockerfile). Se usar Docker, execute `docker build -f discord-bot/Dockerfile -t crias-bot .` na **raiz do repositório** para incluir o protocolo no contexto.
 
-### Configurar .env
+## Conectar ao Discord e ao agente
 
-```bash
-cp .env.example .env
-# Editar .env com seus valores
+Para desenvolvimento, copie [.env.example](.env.example) para `.env` apenas se ainda não tiver configuração. Em hospedagem, use as variáveis privadas da aplicação. Remova os valores fictícios e deixe vazios os campos opcionais que não usa.
+
+| Variável | Valor esperado |
+| --- | --- |
+| `DISCORD_TOKEN` | Credencial do bot Discord. |
+| `CRIAS_AGENT_HOST` | Endereço alcançável pelo processo do bot. Dentro de um contêiner, `localhost` aponta para o próprio contêiner. |
+| `CRIAS_AGENT_TOKEN` | Mesmo segredo de 64 caracteres hexadecimais configurado no agente. |
+| `CRIAS_AGENT_USE_TLS` e `CRIAS_AGENT_TLS_CA_PATH` | TLS para endereço sem esquema e caminho opcional da autoridade certificadora. O cliente exige TLS fora de loopback. |
+| `DISCORD_GUILD_ID` | ID do servidor para sincronização específica. Sem esse valor a sincronização é global. |
+| `DISCORD_ADMIN_ROLE_IDS` e `DISCORD_MODERATOR_ROLE_IDS` | IDs separados por vírgulas. |
+| `DISCORD_CONTROLE_CHANNEL_ID` e `DISCORD_CONSOLE_CHANNEL_ID` | Canais para eventos e console. |
+
+Na primeira execução, defina `FORCE_SYNC_COMMANDS=true` para sincronizar os comandos. Após conferir o log, volte a `false` para as próximas partidas. Repita ao mudar os comandos ou o escopo.
+
+```sh
+PYTHONPATH=src python -m crias_bot
 ```
 
-### Rodar
+Confira `/mc status` antes de qualquer ação administrativa. Se os comandos não aparecerem, confira a sincronização e o ID do servidor. Se aparecerem mas falharem, revise endereço, TLS, token e a unidade atendida pelo agente.
 
-```bash
-python -m crias_bot
-# ou
-poetry run crias-bot
+## Testar sem iniciar o bot
+
+```sh
+python -m pip install pytest==8.0.2 pytest-asyncio==0.23.5 pytest-cov==4.1.0
+PYTHONPATH=src python -m pytest tests/ -q
 ```
 
-### Testes
-
-```bash
-pytest -v
-```
-
-## Reconexão com backoff exponencial
-
-O `AgentClient` reconecta automaticamente quando o agente fica indisponível:
-
-```python
-# Em src/crias_bot/agent_client.py
-delay = 1.0
-while True:
-    try:
-        await self._channel.channel_ready()
-        return
-    except (grpc.RpcError, asyncio.TimeoutError, OSError):
-        await asyncio.sleep(min(delay, self.max_reconnect_delay))  # até 60s
-        delay *= 2  # 1s → 2s → 4s → 8s → 16s → 32s → 60s
-```
-
-Logs esperados durante outage do agente:
-```
-[WARNING] crias-bot.agent_client: conexão falhou (tentativa 3); tentando novamente em 4s
-[INFO] crias-bot.agent_client: conectado ao agente em https://host.ts.net
-```
-
-## Cache de status
-
-Para evitar spamar o agente com `GetStatus` a cada `/mc status`, o cliente cacheia a resposta por `STATUS_CACHE_SECONDS` (default 15s). Em guilds ativos com 50+ membros usando `/mc status` simultaneamente, isso reduz a carga no agente em ~95%.
-
-Para desabilitar cache em um comando específico:
-```python
-status = await agent.get_status(use_cache=False)
-```
-
-## Estrutura do projeto
-
-```
-discord-bot/
-├── pyproject.toml           # Poetry config + deps
-├── requirements.txt          # pip fallback
-├── Dockerfile                # Railway build (healthcheck via crias_bot.healthcheck)
-├── .env.example              # template de env vars
-├── src/crias_bot/
-│   ├── __init__.py
-│   ├── __main__.py           # entry point (python -m crias_bot)
-│   ├── config.py             # carrega .env e valida
-│   ├── agent_client.py       # cliente gRPC async com cache + reconnect
-│   ├── bot.py                # CriasBot (discord.py) + MinecraftCog
-│   ├── healthcheck.py        # healthcheck do container (CR-22)
-│   └── grpc_gen/             # código protobuf gerado (não commitado)
-└── tests/
-    └── test_config.py        # testes de parsing de config
-```
-
-## Roadmap
-
-- [x] MVP: Start/Stop/Restart/Status/Players/Say/Health
-- [x] Reconexão com backoff exponencial
-- [x] Cache de GetStatus (15s)
-- [x] Bridge de eventos (ServerStarted/Stopped, PlayerJoined/Left, HealthWarning)
-- [ ] `/mc console` stream no canal #console
-- [ ] `/mc logs [n]` via StreamConsole tail
-- [ ] `/mc autoshutdown on/off` (ativa feature do agente)
-- [ ] Bridge chat Discord ↔ Minecraft (mensagens do Discord aparecem no jogo)
-- [ ] Métricas (latência gRPC, cache hit rate)
+Consulte [config.py](src/crias_bot/config.py) para os campos lidos e [agent_client.py](src/crias_bot/agent_client.py) para conexão, cache e reconexão.

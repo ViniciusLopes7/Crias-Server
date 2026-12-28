@@ -1,6 +1,17 @@
-# Validação do Hub Go C03 no Arch Linux x86-64
+# Instalação e administração no Arch Linux x86-64
 
-Use uma conta comum. O primeiro teste não instala pacotes, não reinicia serviços e não usa seus mundos. O painel e o controlador precisam estar juntos na pasta bin. Guarde o relatório JSON e o código de saída.
+Para usar o instalador publicado, consulte o [guia da RC4](hub-rc.md). Esta referência acompanha a RC5. Os exemplos com `./bin/` partem da pasta extraída ou compilada. Se você já instalou o Hub, a pasta equivalente é `~/.local/share/crias-hub/native` na raiz padrão.
+
+| Objetivo | Seção |
+| --- | --- |
+| Gerar o instalador da RC5 homologada | [Pelo repositório](#pelo-repositório) |
+| Preparar dependências e permissões | [Assistente](#primeira-instalação-guiada) |
+| Criar um Minecraft no catálogo | [Instâncias](#assistente-de-instâncias) |
+| Transferir para o systemd | [Conta e serviço](#conta-e-serviço-no-arch) |
+| Criar uma pasta de jogo independente | [Instalador unificado](#instalador-unificado) |
+| Trabalhar com comandos de MRPack | [Gerenciador local](#mrpack-no-gerenciador-local-em-go) |
+
+Os exemplos com `sudo /usr/local/bin/crias-hubctl` pressupõem que você já concluiu a [preparação administrativa](#preparação-administrativa-opcional). As ações afetam todo o host.
 
 ## Com o ZIP nativo
 
@@ -17,31 +28,39 @@ O resultado 0 indica que passaram as verificações listadas. Se falhar, procure
 
 ## Pelo repositório
 
-Requer Git, Go compatível com go.mod e acesso às dependências. Compile em checkout limpo. A saída fica fora da árvore Git, sem substituir a instalação existente.
+Para reproduzir a RC5 que passou no QEMU, use Git, Go 1.27.5 e acesso às dependências. Inicie em uma pasta sem outro checkout chamado `Crias-Server`. O bloco cria um instalador fora do repositório e imprime a pasta de saída. Ainda não altera sua instalação.
 
 ```sh
-git clone --branch feat/instances-lab --single-branch https://github.com/ViniciusLopes7/Crias-Server.git
-cd Crias-Server/crias-hub
-destino=$(mktemp -d "$HOME/hub-arch-XXXXXXXX")
-CGO_ENABLED=0 go build -trimpath -mod=readonly -buildvcs=true -o "$destino/bin/crias-tui-next" ./cmd/crias-tui-next
-CGO_ENABLED=0 go build -trimpath -mod=readonly -tags hub_native -buildvcs=true -o "$destino/bin/crias-hubctl" ./cmd/crias-hubctl
-cd "$destino"
-./bin/crias-hubctl arch-validate > arch-report.json
-echo $?
-cat arch-report.json
+(
+  set -eu
+  git clone --branch feat/instances-lab --single-branch https://github.com/ViniciusLopes7/Crias-Server.git
+  cd Crias-Server
+  git switch --detach 94653ae16082e070161de9ac43c45731122c5b8f
+  test -z "$(git status --porcelain)"
+  destino=$(mktemp -d "$HOME/hub-arch-XXXXXXXX")
+  mkdir "$destino/bin"
+  git rev-parse HEAD > "$destino/SOURCE_COMMIT"
+  cd crias-hub
+  export CGO_ENABLED=0
+  go build -trimpath -mod=readonly -buildvcs=true -o "$destino/bin/crias-tui-next" ./cmd/crias-tui-next
+  go build -trimpath -mod=readonly -tags hub_native -buildvcs=true -o "$destino/bin/crias-hubctl" ./cmd/crias-hubctl
+  cd "$destino"
+  ./bin/crias-hubctl native-pack -dir "$PWD/bin" -output "$PWD/hub-native.zip"
+  ./bin/crias-hubctl quick-pack -file "$PWD/hub-native.zip" -output "$PWD/crias-install"
+  sha256sum crias-install > crias-install.sha256
+  sha256sum hub-native.zip crias-install > SHA256SUMS
+  printf 'Pacote pronto em %s\n' "$destino"
+)
 ```
 
-Para gerar e testar o instalador autônomo na pasta de saída, já com o par de binários compilado, use
+Entre na pasta exibida. Confira `cat SOURCE_COMMIT` e `sha256sum -c SHA256SUMS`. Para instalar na conta atual, use `./crias-install -guided`. Para atualizar, siga o [roteiro de troca](updates.md).
+
+Para um teste separado, use o bloco abaixo **em vez** da instalação padrão. A opção `-no-shell` preserva o atalho existente. A raiz isolada separa os dados pessoais, mas não isola mudanças administrativas no host. Pule essas mudanças se quiser apenas avaliar o painel.
 
 ```sh
-./bin/crias-hubctl native-pack -dir "$PWD/bin" -output "$PWD/hub-native.zip"
-./bin/crias-hubctl quick-pack -file "$PWD/hub-native.zip" -output "$PWD/crias-install"
-sha256sum crias-install > crias-install.sha256
-./crias-install -root "$PWD/lab" -no-open
-./lab/native/bin/crias-hubctl welcome -root "$PWD/lab"
+./crias-install -root "$PWD/lab" -no-open -no-shell &&
+  ./lab/native/bin/crias-hubctl welcome -root "$PWD/lab"
 ```
-
-O menu oferece nova instância Minecraft, painel e Terraria dedicado. No Terraria, informe a build oficial, confira o SHA-256 e confirme a instalação. Voltar à opção do Terraria abre o painel da instalação existente. As opções completas de dependências e origens ficam em `setup` do controlador.
 
 ## Primeira instalação guiada
 
@@ -65,7 +84,7 @@ A troca só é oferecida se o controlador do sistema corresponder à imagem ante
 
 Preparar o controlador não instala dependências nem altera serviços. Cada remoção pede `remover` e cada ajuste pede `aplicar`. O controlador recalcula o plano antes de alterar o host. O pacman continua com confirmação própria. Sair com `q` preserva ações já confirmadas.
 
-## Java local na versão de desenvolvimento após a RC3
+## Java local e downloads
 
 O instalador prefere o OpenJDK compatível dos diretórios conhecidos. Na conta comum, também reconhece o Java do PATH quando o caminho é absoluto e o arquivo `release` do JDK confirma a versão recomendada. Confira `JavaPath` na prévia de `setup`. Um perfil com seleção automática depende do PATH da sessão a cada partida. O diagnóstico mostra a versão detectada. As unidades systemd continuam com caminhos fixos.
 
@@ -73,7 +92,7 @@ Se o servidor de downloads de um mod responder HTTP 502, 503 ou 504, o instalado
 
 ### Recursos do host e de cada instância
 
-Na versão de desenvolvimento, execute `./bin/crias-hubctl host-tuning` como usuário comum. O relatório mostra a RAM disponível, o orçamento dos jogos, os limites visíveis de CPU e memória, a capacidade de swap ativa (incluindo ZRAM), swappiness, pressão do cache VFS, políticas de CPU e escalonadores de disco. Valores nulos ou mapas vazios indicam dados indisponíveis ou nenhum dispositivo visível. Swap não entra no orçamento de RAM.
+Execute `./bin/crias-hubctl host-tuning` como usuário comum. O relatório mostra a RAM disponível, o orçamento dos jogos, os limites visíveis de CPU e memória, a capacidade de swap ativa (incluindo ZRAM), swappiness, pressão do cache VFS, políticas de CPU e escalonadores de disco. Valores nulos ou mapas vazios indicam dados indisponíveis ou nenhum dispositivo visível. Swap não entra no orçamento de RAM.
 
 A instalação de `cpupower` e `zram-generator` não ativa uma política de CPU nem configura ZRAM. Por padrão, o Hub mantém os parâmetros globais do kernel e do disco. As novas unidades de Minecraft definem `LimitNOFILE=65536`, além de `MemoryMax` e `CPUQuota`. Compare a prévia com a unidade existente antes de iniciar um serviço antigo. O Hub pode recusar uma unidade divergente. A sessão local herda o limite do processo e aplica o heap da JVM, sem impor essas cotas de serviço.
 
@@ -131,7 +150,7 @@ Para impressão, a prévia exige acesso aos estados atuais e de inicialização 
 Se aparecerem processos ou unidades em `Active`, confira a sessão responsável e encerre o uso local antes de repetir. Confira `Packages` e guarde `Reinstall`. Pare os jogos e repita as mesmas opções com o token da prévia, em um terminal interativo.
 
 ```sh
-sudo ./bin/crias-hubctl host-clean -bluetooth -audio -confirm TOKEN_DA_PREVIA
+sudo /usr/local/bin/crias-hubctl host-clean -bluetooth -audio -confirm TOKEN_DA_PREVIA
 ```
 
 O Hub rejeita um inventário alterado ou serviços de jogos ativos no systemd. A confirmação final é do pacman. A remoção usa apenas `-R`, sem remover órfãos nem ignorar dependências. O Hub confere se todos os pacotes escolhidos saíram e se o restante do inventário manteve as mesmas versões.
@@ -146,14 +165,14 @@ Em Arch sem swap ativa e sem configuração prévia do gerador, confira o plano 
 
 ```sh
 ./bin/crias-hubctl host-plan -game minecraft -version 1.20.1 -zram
-sudo ./bin/crias-hubctl host-install -apply -game minecraft -version 1.20.1 -zram
+sudo /usr/local/bin/crias-hubctl host-install -apply -game minecraft -version 1.20.1 -zram
 ./bin/crias-hubctl host-zram
-sudo ./bin/crias-hubctl host-zram -confirm TOKEN_DA_PREVIA
+sudo /usr/local/bin/crias-hubctl host-zram -confirm TOKEN_DA_PREVIA
 ```
 
 O arquivo `/etc/systemd/zram-generator.conf.d/80-crias-hub.conf` define metade da RAM até 2048 MiB. O Hub não reinicia, não desliga swap em uso e não sobrescreve configurações locais. Após reiniciar, confira `ZramSwapMiB` em `host-tuning`. Para desfazer, use `host-zram -remove` e repita com sudo e `-confirm` usando o token da remoção. A remoção exige o conteúdo original e entra em vigor no próximo boot.
 
-### Ajuste temporário do host após a RC3
+### Ajuste temporário do host
 
 O Hub calcula uma reserva base de 10% da RAM visível, com piso de 512 MiB e teto de 1024 MiB. A folga na partida (`StartMarginMiB`) é 1/32 da RAM visível, entre 256 e 512 MiB. O teto de partida (`StartBudgetMiB`) é o menor valor entre o orçamento dos jogos e a RAM disponível menos essa folga, nunca abaixo de zero. Em 16 GiB, o orçamento é 15 GiB. Com 5600 MiB disponíveis no momento da partida, sobram até 5088 MiB para a nova instância. O perfil salvo não aumenta sozinho. Para os serviços Minecraft, o Hub consulta o systemd antes de iniciar ou reiniciar e soma as cotas das outras unidades identificadas pela conta e pelo diretório do Hub. O reinício desconta a própria unidade do cálculo das cotas. A consulta é uma fotografia do momento. Evite iniciar serviços ao mesmo tempo em terminais diferentes.
 
@@ -173,16 +192,16 @@ Comece com o diagnóstico. As outras linhas abaixo são prévias independentes. 
 Para aplicar, revise `Before`, `After` e `Device`. Repita exatamente as opções da prévia com privilégios administrativos e o valor de `Confirm`. Use um binário confiável. Pode combinar opções na mesma prévia. Há um único ajuste ativo por vez.
 
 ```sh
-sudo ./bin/crias-hubctl host-tuning -cpu schedutil -confirm TOKEN_DA_PREVIA
-sudo ./bin/crias-hubctl host-tuning -rollback
-sudo ./bin/crias-hubctl host-tuning -rollback -confirm TOKEN_DA_REVERSAO
+sudo /usr/local/bin/crias-hubctl host-tuning -cpu schedutil -confirm TOKEN_DA_PREVIA
+sudo /usr/local/bin/crias-hubctl host-tuning -rollback
+sudo /usr/local/bin/crias-hubctl host-tuning -rollback -confirm TOKEN_DA_REVERSAO
 ```
 
 Com `Rollback` verdadeiro, o objetivo é voltar a `Before`. O registro em `/run/crias-hub-tuning.json` permite retomar a reversão após interrupção. Em caso de erro durante a aplicação, o Hub tenta desfazer as mudanças. Se encontrar um dispositivo substituído ou valor externo, confira o estado antes de tentar novamente. O Hub não grava esses ajustes em arquivos de inicialização. Após reiniciar a máquina, valem as políticas configuradas no sistema.
 
 ## Assistente de instâncias
 
-Para gerenciar servidores Minecraft pelo painel, use a RC4. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. O menu aceita `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.
+Na RC5 instalada, use `hub install`. Para usar os executáveis diretamente, o exemplo abaixo cria um catálogo de laboratório separado. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. Na tela de instâncias, use `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.
 
 ```sh
 ./bin/crias-tui-next --instances "$HOME/crias-lab" setup auto
@@ -198,7 +217,7 @@ Após a confirmação, um rascunho privado em `.setup-ID.json` guarda os parâme
 
 ### Conta e serviço no Arch
 
-Etapa opcional para um host novo. Pare o servidor e saia do painel antes de exportar o perfil. Substitua `aventura` pelo ID instalado e use um arquivo de perfil novo.
+Etapa opcional para um host novo. As instruções desta seção usam o laboratório `$HOME/crias-lab`. Se criou a instância com `hub install`, substitua `./bin/crias-tui-next --instances "$HOME/crias-lab"` por `hub mc` nas chamadas ao catálogo. Para chamar o controlador pessoal, substitua `./bin/crias-hubctl` por `hub ctl`. Mantenha o caminho absoluto da cópia administrativa nas chamadas com sudo. Pare o servidor e saia do painel antes de exportar o perfil. Substitua `aventura` pelo ID instalado e use um arquivo de perfil novo.
 
 ```sh
 ./bin/crias-tui-next --instances "$HOME/crias-lab" unit-profile aventura > aventura.json
@@ -252,7 +271,7 @@ O Hub confere as definições e os parâmetros efetivos do systemd antes de soli
 
 ## Instalador unificado
 
-Disponível na RC4. Execute como usuário do jogo em uma pasta privada. Escolha uma origem confiável e um destino absoluto novo. O diretório pai precisa existir, pertencer ao usuário e impedir escrita por terceiros. Para cada servidor adicional, escolha outra pasta e outra porta com `-port`.
+Este fluxo cria uma pasta independente do catálogo. Execute como usuário do jogo em uma pasta privada. Escolha uma origem confiável e um destino absoluto novo. O diretório pai precisa existir, pertencer ao usuário e impedir escrita por terceiros. Para cada servidor adicional, escolha outra pasta e outra porta com `-port`.
 
 ### 1. Conferir o plano
 
@@ -296,15 +315,7 @@ Em VM descartável, valide adicionalmente o controle de cada serviço, o retorno
 
 ## CI manual em QEMU
 
-Na raiz do repositório, com GitHub CLI autenticada, o comando abaixo consome minutos do Actions. Use uma branch confiável. O modo dedicado executa apenas a seleção de escopo e uma VM Arch descartável, sem publicar release.
-
-```sh
-gh workflow run ci.yml --ref feat/instances-lab -f validate_hub_install=true -f create_release=false
-```
-
-O job usa KVM quando disponível e aceita emulação por software. Baixa a imagem Arch cloud e confere o SHA-256 fornecido pelo espelho. Compila o par nativo e o teste de métricas, confere os hashes transferidos e executa arch-validate como ci. Testa leitura de estados ativo e inativo, bloqueio da instalação com instância ativa, pacman, journal e divergência do perfil. Em seguida habilita o timer de um minuto, reinicia a VM, exige mudança de boot_id e compara o mundo sintético restaurado com o original. Verifica também se parar a unidade interrompe o timer.
-
-Baixe qemu-arch-logs e confira arch-report.json, hub-install.log, reboot.log e serial.log. Uma falha inicial pode impedir a criação dos logs seguintes. O teste TestArchHostDeployment usa uma JVM de teste com resposta de status sintética para verificar a conta, a cópia, as permissões e a partida. Os serviços usam processos substitutos. A suíte dedicada não inicializa jogos, não verifica modpacks, não executa o restante do CI e não substitui a validação da interface no terminal. Não execute os scripts internos da VM em um host instalado.
+Consulte [o roteiro e os logs da homologação](testing-qemu.md). Os scripts de teste só devem ser executados na infraestrutura descartável.
 
 ## Inicializador Go do Terraria em laboratório
 
@@ -406,26 +417,25 @@ Use `install-native` e `update-native` com Vanilla, Fabric, Quilt, Forge ou NeoF
 
 No painel `live`, use **i** para instalar ou **u** para atualizar. A prévia baixa e valida o JAR inicial sem executar o instalador. Confira os dois hashes, a versão e o destino. O painel usa o instalador Fabric 1.0.3 ou Quilt 0.9.2 e deixa downloads opcionais de fora. Use **e** para aceitar a EULA se concordar, **Enter** para confirmar ou **Esc** para cancelar a revisão. Se a verificação falhar, o Hub interrompe a operação sem recorrer ao instalador externo.
 
-Na linha de comando, `install` e `update` são aliases de `install-native` e `update-native`. A sintaxe posicional antiga foi desativada. Para outros instaladores compatíveis ou para incluir opcionais, use os parâmetros na linha de comando. Faça a prévia com `game-install` acima para cada versão. No exemplo Fabric, defina PACK com o caminho do arquivo, HASH_PACK com Pack.SHA256 e HASH_BASE com SHA256. Mantenha a mesma seleção de opcionais e versão do instalador. Para Vanilla, Forge e NeoForge, omita -installer-version tanto na prévia quanto na aplicação. Use -accept-eula apenas se concordar com a EULA do Minecraft.
+Somente dentro de `crias-tui-next --instances`, `install` e `update` são aliases de `install-native` e `update-native`. A sintaxe posicional antiga foi desativada. Para outros instaladores compatíveis ou para incluir opcionais, use os parâmetros na linha de comando. Faça a prévia com `game-install` acima para cada versão. Os exemplos a seguir usam o catálogo da RC5 instalada e exigem o atalho `hub`. No exemplo Fabric, defina PACK com o caminho do arquivo, HASH_PACK com Pack.SHA256 e HASH_BASE com SHA256. Mantenha a mesma seleção de opcionais e versão do instalador. Para Vanilla, Forge e NeoForge, omita -installer-version tanto na prévia quanto na aplicação. Use -accept-eula apenas se concordar com a EULA do Minecraft.
 
 ```bash
-hub() { ./bin/crias-tui-next --instances "$HOME/instancias" "$@"; }
 hub profile alpha > alpha.json
-hub install-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula alpha.json
+hub mc install-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula alpha.json
 hub versions alpha
 ```
 
 Para atualizar, confira o campo current em `versions` e defina ATUAL com esse valor. Revise o novo arquivo e atualize PACK e os dois hashes antes de executar.
 
 ```bash
-hub update-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula -confirm "$ATUAL" alpha
+hub mc update-native -mrpack "$PACK" -pack-sha256 "$HASH_PACK" -sha256 "$HASH_BASE" -installer-version 1.0.3 -accept-eula -confirm "$ATUAL" alpha
 ```
 
 Na revisão de uma atualização na TUI, pressione `d` para comparar versões, Java recomendado, configurações e JARs. Use as setas ou PgUp/PgDown para navegar e Esc para voltar. A comparação usa caminho e SHA-512 dos JARs. Uma renomeação só é indicada quando o conteúdo é idêntico e existe um par único entre os JARs removidos e adicionados. Se nome e conteúdo mudarem juntos, confira a remoção e a adição separadamente. Para configurações externas cujo conteúdo depende de download, a confirmação de conflitos ocorre durante o preparo. A estimativa de pico inclui backup, nova geração, arquivos preservados e cópias temporárias. O Hub usa a base e as bibliotecas atuais como referência. Quando a pasta temporária está em outro volume, a tela separa as duas estimativas. Deixe margem para variações do instalador, crescimento do mundo e blocos do sistema de arquivos. Antes de copiar uma geração, o Hub compara o tamanho lógico dos arquivos com o espaço disponível no destino.
 
 O Hub prepara o pacote, cria um backup e copia o mundo, server.properties, operadores, lista de acesso e banimentos para teste. A nova geração recebe os mods e scripts do pacote novo. JARs antigos e mods avulsos ficam no backup.
 
-Para `config/` e `defaultconfigs/`, a atualização nativa compara cada arquivo local com o original da instalação e com a versão nova antes de iniciar a JVM de teste.
+Para `config/`, `defaultconfigs/`, `serverconfig/` e `kubejs/config/`, a atualização nativa compara cada arquivo local com o original da instalação e com a versão nova antes de iniciar a JVM de teste.
 
 - Se o arquivo local está intacto, o Hub aplica a mudança ou remoção do pacote.
 - Se apenas você editou ou excluiu o arquivo, a alteração local permanece. Arquivos locais adicionais e arquivos personalizados retirados pelo pacote também permanecem.
@@ -434,24 +444,24 @@ Para `config/` e `defaultconfigs/`, a atualização nativa compara cada arquivo 
 
 Antes de publicar a nova geração, o Hub relê a geração ativa e o backup de retorno e compara os dois com o registro de integridade do backup. Isso acrescenta duas leituras completas. Mantenha o servidor parado e evite edições externas até o fim. Se a verificação falhar, investigue a alteração antes de tentar de novo. Um encerramento abrupto pode deixar cópias sem referência no disco. Ao reabrir, o Hub usa a geração indicada no registro e não promove essas cópias automaticamente.
 
-A reversão restaura os arquivos e o registro dos padrões da geração anterior. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha --confirm "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
+A reversão restaura os arquivos e o registro dos padrões da geração anterior. A geração anterior permanece ativa se o teste falhar. Após sucesso, para voltar ao backup anterior, consulte novamente `hub versions alpha` e use `hub rollback alpha "$NOVA_GERACAO"`. A reversão recupera o estado anterior à atualização e descarta da geração ativa o progresso posterior.
 
 
 #### Limpeza após interrupções
 
-Com a instância parada e a sessão interativa fechada, use `hub clean-temp alpha` para listar pastas temporárias. Confira `Paths` e só então execute `hub clean-temp alpha --confirm "$CODIGO"` com o valor de `Confirmation`. A segunda chamada recalcula a lista e os hashes. Mudanças exigem uma nova prévia. Se houver interrupção durante a remoção, repita a consulta.
+Com a instância parada e a sessão interativa fechada, use `hub clean-temp alpha` para listar pastas temporárias. Confira `Paths` e só então execute `hub clean-temp alpha "$CODIGO"` com o valor de `Confirmation`. A segunda chamada recalcula a lista e os hashes. Mudanças exigem uma nova prévia. Se houver interrupção durante a remoção, repita a consulta.
 
 A limpeza se limita a diretórios privados `.copy-<número>` de `data` e `backups` da instância cadastrada. Reserve esse padrão de nome ao Hub. Gerações completas sem referência podem conter mundos recuperáveis e permanecem no disco. O comando não varre o diretório temporário global nem remove diretórios de JVMs de teste.
 
 #### Quilt, Forge e NeoForge locais
 
-Para Minecraft 1.20.1 com Forge 47.4.28, instale o OpenJDK 17 e confirme que o perfil seleciona essa versão. Com Java automático, confira também o Java no PATH. O instalador exige um JDK reconhecido no layout do sistema. Para Minecraft 1.21.1, use Java 21. Execute `hub diagnose alpha` antes da primeira sessão local.
+Para Minecraft 1.20.1 com Forge 47.4.28, instale o OpenJDK 17 e confirme que o perfil seleciona essa versão. Com Java automático, confira também o Java no PATH. O instalador exige um JDK reconhecido no layout do sistema. Para Minecraft 1.21.1, use Java 21. Execute `hub doctor alpha` antes da primeira sessão local.
 
 Para Quilt, use a mesma versão do instalador nas duas etapas, por exemplo `-installer-version 0.9.2` para o pacote de teste Minecraft 1.21 com Quilt Loader 0.27.1. O gerenciador confere a biblioteca da versão declarada no índice, o servidor e o launcher. A JVM inicia `quilt-server-launch.jar`. Se o launcher estiver ausente ou corrompido, a inicialização é interrompida para evitar abrir o mundo em Vanilla.
 
 #### Unidades systemd por instância
 
-Use `hub unit alpha` para revisar a unidade da geração selecionada. O painel também prepara lotes mistos em `provision/`. O catálogo de provisionamento registra o carregador em `unitLoader`, por exemplo `forge:1.20.1:47.4.28`. Os perfis antigos sem identificação nativa continuam usando o launcher original `server.jar`.
+Use `hub mc unit alpha` para revisar a unidade da geração selecionada. O painel também prepara lotes mistos em `provision/`. O catálogo de provisionamento registra o carregador em `unitLoader`, por exemplo `forge:1.20.1:47.4.28`. Os perfis antigos sem identificação nativa continuam usando o launcher original `server.jar`.
 
 | Perfil | Inicialização pelo systemd |
 | --- | --- |

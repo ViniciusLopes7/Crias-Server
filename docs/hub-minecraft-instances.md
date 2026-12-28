@@ -1,40 +1,29 @@
-> **Histórico anterior à RC2.** Os comandos de instalação e administração antigos foram retirados. Use o [guia atual](hub-rc.md) e a [operação em Go](hub-arch.md).
+# Mais de um Minecraft no mesmo host
 
-# Proposta para C04–C05 · instâncias Minecraft
+Uma **instância** reúne um ID, um perfil, os arquivos do jogo e um mundo. Uma **geração** é uma versão desses arquivos. Uma **unidade systemd** é um serviço do sistema que pode usar uma cópia independente.
 
-C03 permanece somente leitura. O instalador seleciona uma fonte por execução (incluindo MRPack local, URL ou Modrinth) e usa MINECRAFT_SERVER_DIR. O manager fixa SERVICE_NAME=minecraft, o ajuste de memória usa minecraft.service.d e o Hub consulta minecraft.service. Trocar somente o caminho não separa os serviços.
+| Decisão | Sessão local | Serviço systemd |
+| --- | --- | --- |
+| Onde iniciar | `hub play` ou `hub switch aventura` | `hub services` ou `hub start aventura` após implantação |
+| Onde ficam os dados | Consulte `hub path aventura` | `/srv/crias/minecraft/aventura` |
+| Onde ver logs | **l** no painel local | `hub logs aventura boot` |
+| Ao fechar o painel | Encerra as JVMs locais | O serviço continua sob o systemd |
+| Depois de reiniciar o host | Abra uma nova sessão | Depende de habilitação no host |
+| Qual cópia proteger | Backup da instância local | Backup do mundo do serviço |
 
-## Dois usos
+## Alternar ou jogar em paralelo
 
-- Alternância em máquina limitada. CriasRealms e The Nest permanecem instalados. Só um processo roda por vez e pode reutilizar a porta de jogo após a liberação comprovada pelo anterior.
-- Execução simultânea opcional. Exigir orçamento de memória incluindo folga da JVM e do host, reservas independentes de portas por protocolo e endereço, limites de CPU e memória por unidade.
+Crie cada instância com `hub install` e um ID diferente. Em `hub play`, **m** alterna os modos. No exclusivo, iniciar outra instância pode parar a atual. No simultâneo, o Hub confere os recursos e as portas dos servidores. Evite iniciar dois processos sobre o mesmo mundo.
 
-## Contrato proposto
+Para operar por texto, abra `hub session`. Use `start aventura` para iniciar ou trocar e `parallel criativo` para solicitar uma segunda JVM. A sessão mantém o catálogo bloqueado. Para sair, use `quit` e acompanhe o encerramento.
 
-Um registro administrativo fora das pastas graváveis do jogo mapeia ID imutável a unidade minecraft@ID.service, conta de serviço, raiz exclusiva e destino de backup independente. Nome de exibição é separado do ID. Validar caminhos canônicos e proibir sobreposição, links para outra instância e IDs desconhecidos. Cada instância possui Java, loader, versão e hash do pack, heap, mundo, mods, configurações, logs, permissões, lista de jogadores, RCON, voz, timers e retenção próprios. Não sobrepor packs no mesmo mundo.
+## Passar para o systemd
 
-O Hub deve exibir instância e mundo em cada confirmação. Console, arquivos, Discord, status, logs, atualizador e restaurador recebem o mesmo ID validado. Registrar a instalação legada inicialmente em modo de consulta e manter sua unidade até migração aprovada.
+Pare os jogos locais e faça um backup. O fluxo abaixo descreve uma **primeira implantação** no Arch. Para uma unidade existente, confira seu estado antes de qualquer alteração.
 
-## Aceitação antes de habilitar escrita
+1. [Gerar o perfil e revisar a unidade](hub-arch.md#conta-e-serviço-no-arch). A instalação cria a conta e as definições, deixando o serviço parado.
+2. [Transferir a primeira cópia](hub-arch.md#transferir-a-primeira-cópia) para o destino vazio. Use o mesmo perfil e confira o hash do ZIP.
+3. [Confirmar a primeira partida](hub-arch.md#primeira-partida-supervisionada). Confira `hub status aventura`, teste a entrada e valide o mundo.
+4. Decida separadamente se deseja habilitar o serviço no boot. O perfil gerado usa `Restart=no`. Confira o estado com `systemctl is-enabled minecraft@aventura.service`.
 
-1. Criar duas instalações de teste e comparar inventários e hashes antes e depois de alternar A → B → A.
-2. Bloquear operações concorrentes. Validar destino antes de parar A, confirmar gravação e parada, verificar portas e iniciar B somente quando liberadas. Se falhar, confirmar B parado antes de oferecer retorno a A.
-3. Tentar colisões de diretório, backup, porta de jogo, consulta, voz e RCON. Recusar recursos incompatíveis antes de modificar qualquer instalação.
-4. Restaurar em área temporária da própria instância. Rejeitar manifesto de outro ID por padrão. Confirmar que a outra instância manteve arquivos, serviço e console intactos.
-5. Simular queda durante troca, reinício do host, falta de espaço e memória insuficiente. Validar recuperação e ausência de dois processos no modo exclusivo.
-
-## Laboratório opt-in
-
-Execute em Linux AMD64 como usuário comum, com terminal de pelo menos 60×20.
-
-```bash
-./crias-tui-next --instances-demo
-```
-
-A aba Servidores abre em modo exclusivo com dados de exemplo em memória. Use ↑ e ↓ para escolher, Enter para propor e novamente para confirmar, Esc para cancelar e M para alternar o modo. Q encerra a sessão e descarta o estado. A simulação reserva 10 GiB para limites de memória, 400% de CPU e exige pelo menos 1 GiB livre em disco. Valores ilustrativos, sem leitura do host.
-
-- Selecione The Nest e confirme a troca. Volte para CriasRealms.
-- Com CriasRealms ativo, pressione M e inicie The Nest. Tentar voltar ao exclusivo com os dois ativos deve ser recusado.
-- Tente iniciar Vanilla enquanto CriasRealms estiver ativo no modo simultâneo. Os dois compartilham a porta de jogo 25565. A recusa preserva a sessão.
-
-O planejador trata portas de mesmo protocolo como compartilhando o mesmo endereço. A fronteira Runtime é exercitada com doubles de teste. Ainda faltam registro persistente, verificação de caminhos e links reais, contas, integração com systemd, backup e restauração, exclusão entre processos e recuperação após reboot. O laboratório não abre portas, não instala packs e não altera o legado.
+O nome da unidade é global. Dois catálogos com o mesmo ID apontam para o mesmo serviço. Quando o Hub detecta a unidade carregada, a partida local desse ID fica bloqueada mesmo se o serviço estiver parado. **O catálogo e o serviço não sincronizam os mundos.**

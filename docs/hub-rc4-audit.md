@@ -1,4 +1,4 @@
-# Auditoria da C03 RC4 em desenvolvimento
+# Auditoria da C03 RC4
 
 Em 27 de dezembro de 2026, a auditoria local cobriu o instalador, os ajustes do host e as instâncias. A segunda execução aprovou a candidata no escopo do teste de Arch Linux com QEMU. A [homologação da RC3](hub-rc3-validation.md) pertence à revisão anterior.
 
