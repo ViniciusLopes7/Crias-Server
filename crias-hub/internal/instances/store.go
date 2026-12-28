@@ -574,6 +574,7 @@ Group=%[3]s
 WorkingDirectory=%[2]s
 ExecStart=%[6]s
 KillSignal=SIGINT
+SuccessExitStatus=130
 TimeoutStopSec=120
 Restart=no
 LimitNOFILE=%[8]d

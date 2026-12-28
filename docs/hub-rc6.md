@@ -39,3 +39,7 @@ Se a preparação parar no meio, escolha **Retomar instalação interrompida** c
 A publicação deixa o serviço parado. Boot e recuperação são opções independentes. Ao habilitar o boot, o Hub verifica os limites e as portas dos serviços Minecraft habilitados com perfil conhecido. Uma unidade anterior sem registro pode impedir a validação conjunta.
 
 A recuperação usa `Restart=on-failure`, espera 15 segundos e limita a três partidas em cinco minutos. Uma parada solicitada mantém o serviço parado. Se esgotar o limite, leia **Logs recentes**, corrija a causa, escolha **Limpar falha** e inicie de novo. Uma JVM travada que continua em execução exige diagnóstico manual. Se a rede demorar a subir no boot, verifique se o endereço já está disponível.
+
+### Serviço criado com a RC5
+
+Para uma unidade gerada pela RC5, escolha **Gerenciar serviço instalado → Compatibilidade RC5**. O Hub verifica a definição antiga antes de adicionar um complemento do systemd. A unidade original fica intacta. A JVM pode sair com código 130 ao receber o SIGINT de uma parada normal. O systemd passa a aceitar esse código. Uma queda por SIGKILL continua sendo uma falha.

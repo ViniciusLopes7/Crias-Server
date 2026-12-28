@@ -96,6 +96,12 @@ func TestArchHostDeployment(t *testing.T) {
 		t.Fatalf("ownership: %s", got)
 	}
 	defer func() {
+		if t.Failed() {
+			for _, a := range [][]string{{"systemctl", "show", s.Unit(), "-p", "Result,ExecMainCode,ExecMainStatus,Restart,NRestarts,ActiveState,SubState"}, {"journalctl", "-u", s.Unit(), "-b", "-n", "32", "--no-pager"}} {
+				out, _ := exec.Command("sudo", append([]string{"-n"}, a...)...).CombinedOutput()
+				t.Logf("service diagnostics: %s", out)
+			}
+		}
 		if e := exec.Command("sudo", "-n", "systemctl", "stop", s.Unit()).Run(); e != nil {
 			t.Error(e)
 		}
@@ -123,6 +129,10 @@ func TestArchHostDeployment(t *testing.T) {
 		run(raw, "sudo", "-n", ctl, "host-policy", op, plan.Confirm)
 	}
 	policy("stop", s)
+	if result := strings.TrimSpace(string(run(nil, "systemctl", "show", "-p", "Result", "--value", s.Unit()))); result != "success" {
+		t.Fatal(result)
+	}
+	t.Log("PASS: clean Java shutdown via Hub")
 	endpoints, err := Endpoints()
 	if err != nil {
 		t.Fatal(err)

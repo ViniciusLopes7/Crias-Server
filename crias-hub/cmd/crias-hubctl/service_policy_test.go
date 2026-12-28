@@ -50,3 +50,36 @@ func TestRecoveryPolicy(t *testing.T) {
 		t.Fatal("deleted custom policy")
 	}
 }
+
+func TestPreviousJavaUnit(t *testing.T) {
+	root := t.TempDir()
+	p, err := readUnitPlan(strings.NewReader(labProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/etc/systemd/system/" + p.Profile.Unit()
+	body := p.Files[path]
+	file := filepath.Join(root, path)
+	old := strings.Replace(body, "SuccessExitStatus=130\n", "", 1)
+	if err = publishDefinition(file, old); err != nil {
+		t.Fatal(err)
+	}
+	if checkManagedDefinition(root, file, body, false) == nil {
+		t.Fatal("missing migration")
+	}
+	if err = checkManagedDefinition(root, file, body, true); err != nil {
+		t.Fatal(err)
+	}
+	if err = checkManagedDefinition(root, file, body, false); err != nil {
+		t.Fatal(err)
+	}
+	if err = checkDefinition(root, file, old); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(file, []byte(old+"# local\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if checkManagedDefinition(root, file, body, true) == nil {
+		t.Fatal("accepted local change")
+	}
+}

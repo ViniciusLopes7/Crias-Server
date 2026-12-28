@@ -88,7 +88,7 @@ func stoppedService(ctx context.Context, p unitPlan) (int, int, error) {
 		return 0, 0, errors.New("conclua host-unit antes de transferir ou iniciar")
 	}
 	for path, body := range p.Files {
-		if err := checkDefinition("/", path, body); err != nil {
+		if err := checkManagedDefinition("/", path, body, false); err != nil {
 			return 0, 0, err
 		}
 	}

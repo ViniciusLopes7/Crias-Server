@@ -11,7 +11,7 @@ func TestServiceProfile(t *testing.T) {
 	if e != nil || target.MemoryBytes != 2147483648 || target.CPUQuotaUSec != 1500000 || target.Args[0] != "/usr/lib/jvm/java-21-openjdk-amd64/bin/java" {
 		t.Fatal(target, e)
 	}
-	for _, want := range []string{"ExecStart=" + strings.Join(target.Args, " ") + "\n", "LimitNOFILE=65536", "MemoryMax=2048M", "CPUQuota=150%", "-Xmx1024M"} {
+	for _, want := range []string{"ExecStart=" + strings.Join(target.Args, " ") + "\n", "KillSignal=SIGINT\nSuccessExitStatus=130\n", "LimitNOFILE=65536", "MemoryMax=2048M", "CPUQuota=150%", "-Xmx1024M"} {
 		if !strings.Contains(s.UnitText(), want) {
 			t.Fatal(want, s.UnitText())
 		}

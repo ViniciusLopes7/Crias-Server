@@ -155,17 +155,27 @@ func servicePolicy(args []string) error {
 	}
 	defer lock.Close()
 	s := p.Profile
+	if _, err = os.Lstat("/etc/systemd/system/.crias-" + s.ID + ".pending"); !os.IsNotExist(err) {
+		return errors.New("conclua a instalação da unidade")
+	}
 	for path, body := range p.Files {
+		if strings.HasSuffix(path, ".service") {
+			continue
+		}
 		if err = checkDefinition("/", path, body); err != nil {
 			return err
 		}
 	}
-	if _, err = os.Lstat("/etc/systemd/system/.crias-" + s.ID + ".pending"); !os.IsNotExist(err) {
-		return errors.New("conclua a instalação da unidade")
+	unitPath := "/etc/systemd/system/" + s.Unit()
+	if err = checkManagedDefinition("/", unitPath, p.Files[unitPath], args[0] == "adapt"); err != nil {
+		return err
 	}
 	ctx := context.Background()
 	op := args[0]
 	switch op {
+	case "adapt":
+		_, err = runHost(false, systemctl, "daemon-reload")
+		return err
 	case "boot-off":
 		_, err = runHost(false, systemctl, "disable", s.Unit())
 		return err
@@ -244,7 +254,7 @@ func bootBudget(s instances.Server, run hostCommand) error {
 			return errors.New("perfil de boot divergente")
 		}
 		for path, body := range p.Files {
-			if err = checkDefinition("/", path, body); err != nil {
+			if err = checkManagedDefinition("/", path, body, false); err != nil {
 				return err
 			}
 		}
@@ -252,5 +262,32 @@ func bootBudget(s instances.Server, run hostCommand) error {
 		fleet.Running[id] = true
 	}
 	_, err = fleet.Switch(s.ID)
+	return err
+}
+
+// Older generated units have identical launch settings but lack the Java exit
+// status. Only accept that exact variant with the reviewed compatibility file.
+const javaExitPolicy = "[Service]\nSuccessExitStatus=130\n"
+
+func checkManagedDefinition(root, path, body string, adapt bool) error {
+	err := checkDefinition(root, path, body)
+	if err == nil || !strings.HasSuffix(path, ".service") || !strings.Contains(body, "SuccessExitStatus=130\n") {
+		return err
+	}
+	old := strings.Replace(body, "SuccessExitStatus=130\n", "", 1)
+	if checkDefinition(root, path, old) != nil {
+		return err
+	}
+	file := filepath.Join(path+".d", "50-crias-java-exit.conf")
+	err = checkDefinition(root, file, javaExitPolicy)
+	if os.IsNotExist(err) {
+		if !adapt {
+			return errors.New("unidade anterior. Use Gerenciar serviço instalado → Compatibilidade RC5")
+		}
+		if e := trustedParents(root, file); e != nil {
+			return e
+		}
+		return publishDefinition(file, javaExitPolicy)
+	}
 	return err
 }

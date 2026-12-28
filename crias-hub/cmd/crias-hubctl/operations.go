@@ -273,6 +273,7 @@ func manageService(root string, st *instances.Store, s instances.Server, ask fun
 		{"copy", "Concluir cópia", "Somente para destino vazio"},
 		{"return", "Copiar de volta ao catálogo", "Criar outro ID com o serviço parado"},
 		{"logs", "Logs recentes", "Consultar o diário da unidade"},
+		{"adapt", "Compatibilidade RC5", "Aceitar a parada normal do Java em uma unidade anterior do Hub"},
 	}
 	var choices []option
 	for i, opt := range opts {
