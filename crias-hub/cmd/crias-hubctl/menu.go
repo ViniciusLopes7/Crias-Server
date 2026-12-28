@@ -1,0 +1,236 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"unicode"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"golang.org/x/term"
+)
+
+type option struct{ key, label, hint string }
+type picker struct {
+	title, summary       string
+	items                []option
+	index, width, height int
+	input, answer        string
+	help, color          bool
+}
+
+func interactiveMenu() bool {
+	t := os.Getenv("TERM")
+	return t != "" && t != "dumb" && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
+}
+
+func (m picker) Init() tea.Cmd { return nil }
+func (m picker) find(s string) int {
+	for i, o := range m.items {
+		if o.key == s {
+			return i
+		}
+	}
+	for i, o := range m.items {
+		if strings.HasPrefix(strings.TrimSpace(o.label), s+"  ") {
+			return i
+		}
+	}
+	for i, o := range m.items {
+		if strings.HasPrefix(o.key, s) || strings.HasPrefix(strings.ToLower(o.label), strings.ToLower(s)) {
+			return i
+		}
+	}
+	return -1
+}
+func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch k := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = k.Width, k.Height
+	case tea.KeyPressMsg:
+		key := k.String()
+		if key == "ctrl+c" {
+			return m, tea.Quit
+		}
+		if key == "?" || key == "f1" {
+			m.help = !m.help
+			return m, nil
+		}
+		if m.help {
+			m.help = false
+			return m, nil
+		}
+		if key == "esc" || key == "q" && m.input == "" && m.find("q") < 0 {
+			return m, tea.Quit
+		}
+		if m.width < 30 || m.height < 8 {
+			return m, nil
+		}
+		n := len(m.items)
+		switch key {
+		case "up", "shift+tab":
+			m.index = (m.index + n - 1) % n
+		case "down", "tab":
+			m.index = (m.index + 1) % n
+		case "home":
+			m.index = 0
+		case "end":
+			m.index = n - 1
+		case "pgup":
+			m.index = max(0, m.index-m.rows())
+		case "pgdown":
+			m.index = min(n-1, m.index+m.rows())
+		case "enter":
+			if m.title == "Ferramentas" {
+				if _, ok := findAction(m.input); ok {
+					m.answer = m.input
+					return m, tea.Quit
+				}
+			}
+			if m.input != "" && m.find(m.input) < 0 {
+				return m, nil
+			}
+			m.answer = m.items[m.index].key
+			return m, tea.Quit
+		default:
+			if key == "backspace" {
+				if m.input != "" {
+					r := []rune(m.input)
+					m.input = string(r[:len(r)-1])
+				}
+			} else if k.Text != "" && len(m.input) < 64 {
+				m.input += k.Text
+			} else {
+				return m, nil
+			}
+			if i := m.find(m.input); i >= 0 {
+				m.index = i
+			}
+			return m, nil
+		}
+		m.input = ""
+	}
+	return m, nil
+}
+func (m picker) rows() int { return max(1, m.height-7) }
+func cleanText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+func (m picker) View() tea.View {
+	w := max(0, m.width-1)
+	var lines []string
+	add := func(s string, active bool) {
+		s = ansi.Truncate(cleanText(s), w, "…")
+		if active && m.color {
+			s = "\x1b[1;32m" + s + "\x1b[0m"
+		}
+		lines = append(lines, s)
+	}
+	if m.width < 30 || m.height < 8 {
+		add("Amplie para 30x8 • Esc sai", false)
+	} else {
+		add("CRIAS HUB  /  "+m.title, true)
+		add(m.summary, false)
+		cur := m.items[m.index]
+		if m.help {
+			add(cur.label, true)
+			add(cur.hint, false)
+			add("Digite o atalho ou use as setas.", false)
+			add("Enter escolhe • Esc volta", false)
+			add("Qualquer tecla fecha a ajuda", false)
+		} else {
+			start := max(0, min(m.index-m.rows()/2, len(m.items)-m.rows()))
+			for i := start; i < min(start+m.rows(), len(m.items)); i++ {
+				o := m.items[i]
+				mark := "  "
+				if i == m.index {
+					mark = "› "
+				}
+				add(mark+o.label, i == m.index)
+			}
+			add("", false)
+			hint := cur.hint
+			if m.input != "" {
+				hint = "Busca • " + m.input
+				if a, ok := findAction(m.input); ok && m.title == "Ferramentas" {
+					hint = "hub " + m.input + " • " + a.label
+				} else if m.find(m.input) < 0 {
+					hint += "  • sem resultado"
+				}
+			}
+			add(fmt.Sprintf("%d/%d  %s", m.index+1, len(m.items), hint), false)
+			if w < 44 {
+				add("↑↓  Enter  Esc  ? ajuda", false)
+			} else {
+				add("↑↓ mover  Enter abrir  Esc voltar  ? ajuda", false)
+			}
+		}
+	}
+	v := tea.NewView(strings.Join(lines, "\n"))
+	v.AltScreen = true
+	return v
+}
+
+// Return to cooked mode before asking for paths, confirmations or sudo.
+func pick(title, summary string, items []option, ask func(string) string) string {
+	if len(items) == 0 {
+		return ""
+	}
+	if !interactiveMenu() {
+		fmt.Println(title, summary)
+		for _, o := range items {
+			fmt.Println(o.label)
+		}
+		return ask("Opção • Enter volta")
+	}
+	_, plain := os.LookupEnv("NO_COLOR")
+	m := picker{title: title, summary: summary, items: items, color: !plain}
+	out, err := tea.NewProgram(m).Run()
+	if err != nil {
+		fmt.Printf("Menu interrompido • %q\n", err.Error())
+		return ""
+	}
+	return out.(picker).answer
+}
+
+func numbered(labels ...string) []option {
+	items := make([]option, len(labels))
+	for i, label := range labels {
+		key := strconv.Itoa(i + 1)
+		items[i] = option{key, key + "  " + label, label}
+	}
+	return items
+}
+
+const skipField = "\x00"
+
+func chooseValue(title string, values []string, optional bool, ask func(string) string) string {
+	var items []option
+	if optional {
+		items = append(items, option{skipField, "Usar padrão", "Prosseguir sem informar este campo"})
+	}
+	for _, v := range values {
+		items = append(items, option{v, v, title})
+	}
+	return pick(title, "Selecione uma opção", items, ask)
+}
+
+var homeMenu = []option{
+	{"0", "0  Primeira instalação guiada", "Revisar o host, as dependências e o jogo"},
+	{"1", "1  Novo Minecraft ou modpack", "Vanilla, loaders, arquivo .mrpack ou Modrinth"},
+	{"2", "2  Instâncias Minecraft", "Iniciar, trocar e acompanhar servidores locais"},
+	{"3", "3  Terraria", "Instalar ou abrir o servidor dedicado"},
+	{"4", "4  Recursos e desempenho", "Conferir CPU, memória e ajustes disponíveis"},
+	{"5", "5  Limpeza do host", "Revisar pacotes e serviços antes de remover"},
+	{"6", "6  Auditoria do host", "Consultar serviços, timers e uso de disco"},
+	{"7", "7  Telemetria ao vivo", "Monitorar recursos em tempo real"},
+	{"8", "8  Serviços systemd", "Consultar e administrar serviços provisionados"},
+	{"9", "9  Todas as ferramentas", "Backups, versões, arquivos, Modrinth e manutenção"},
+}

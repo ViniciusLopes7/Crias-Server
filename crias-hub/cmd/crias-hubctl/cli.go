@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/hubversion"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
@@ -102,7 +103,8 @@ func child(path string, args ...string) error {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd.Run()
 }
-func unified(root string, args []string) error {
+func unified(root string, args []string) error { return dispatch(root, args, false) }
+func dispatch(root string, args []string, pretty bool) error {
 	if os.Getuid() == 0 || os.Geteuid() != os.Getuid() {
 		return errors.New("use hub sem sudo")
 	}
@@ -112,7 +114,26 @@ func unified(root string, args []string) error {
 	name, v := args[0], args[1:]
 	area := filepath.Join(root, "instances")
 	tui := filepath.Join(root, "native/bin", binary)
-	mc := func(a ...string) error { return child(tui, append([]string{"--instances", area}, a...)...) }
+	// A direct invocation has no parent menu to resume. Hand off the
+	// terminal and signals without retaining a second Go runtime.
+	openTUI := func(argv ...string) error {
+		if pretty {
+			return child(tui, argv...)
+		}
+		return syscall.Exec(tui, append([]string{tui}, argv...), os.Environ())
+	}
+	mc := func(a ...string) error {
+		argv := append([]string{"--instances", area}, a...)
+		if pretty && len(a) > 0 {
+			switch a[0] {
+			case "diagnose", "services", "service", "versions", "profile", "tune", "clean-temp", "compact", "prune", "storage", "archive":
+				return reportChild(tui, true, argv...)
+			case "backup", "export", "restore", "import", "rollback":
+				return reportChild(tui, false, argv...)
+			}
+		}
+		return openTUI(argv...)
+	}
 	switch name {
 	case "-h", "--help", "help":
 		hubHelp()
@@ -172,6 +193,9 @@ func unified(root string, args []string) error {
 		fmt.Println(hubversion.String("hub"))
 		return nil
 	case "setup":
+		if pretty {
+			return welcome([]string{"-root", root, "-choice", "0"})
+		}
 		return welcome([]string{"-root", root, "-guided"})
 	case "terraria", "clean":
 		choice := "3"
@@ -200,6 +224,9 @@ func unified(root string, args []string) error {
 	case "status":
 		if id == "" {
 			return mc("services")
+		}
+		if pretty {
+			return reportChild(filepath.Join(root, "native/bin", controller), true, "service-status", "minecraft@"+id)
 		}
 		return run([]string{"service-status", "minecraft@" + id})
 	case "start", "stop", "restart":
@@ -242,8 +269,14 @@ func unified(root string, args []string) error {
 	case "info":
 		return nativeCommand("native-status", []string{"-root", root})
 	case "verify":
+		if pretty {
+			return reportChild(tui, true, "--instances", id, "verify-zip", v[1])
+		}
 		return child(tui, "--instances", id, "verify-zip", v[1])
 	case "recover":
+		if pretty {
+			return reportChild(tui, false, "--instances", id, "recover-zip", v[1], v[2])
+		}
 		return child(tui, "--instances", id, "recover-zip", v[1], v[2])
 	case "tune", "compact", "prune", "clean-temp":
 		if len(v) == len(fields) {
@@ -255,7 +288,7 @@ func unified(root string, args []string) error {
 		}
 		return mc("diagnose", id)
 	case "monitor":
-		return child(tui, "--telemetry")
+		return openTUI("--telemetry")
 	case "hardware":
 		return run([]string{"hardware-report"})
 	case "optimize":
@@ -299,26 +332,39 @@ func confirmHub(action, word string) bool {
 	return n == 1 && err == nil && got == word
 }
 
+var errReload = errors.New("instalação alterada")
+
 // Keep interactive actions in the same dispatch table as the CLI. Each
 // prompt supplies exactly one argument, so paths may contain spaces.
 func toolbox(root string, ask func(string) string) error {
+	var categories []option
+	for i, g := range groups {
+		key := strconv.Itoa(i + 1)
+		categories = append(categories, option{key, key + "  " + g.title, g.commands})
+	}
+	group := -1
 	for {
-		fmt.Println("\nFerramentas • escolha uma categoria ou digite uma ação")
-		for i, g := range groups {
-			fmt.Printf("%d  %s\n", i+1, g.title)
-		}
-		choice := ask("Categoria ou ação • Enter volta")
-		if choice == "" || choice == "q" {
-			return nil
-		}
-		if n, e := strconv.Atoi(choice); e == nil && n >= 1 && n <= len(groups) {
-			names := strings.Fields(groups[n-1].commands)
+		var choice string
+		if group < 0 {
+			choice = pick("Ferramentas", "Escolha uma categoria", categories, ask)
+			if choice == "" || choice == "q" {
+				return nil
+			}
+			if n, e := strconv.Atoi(choice); e == nil && n >= 1 && n <= len(groups) {
+				group = n - 1
+				continue
+			}
+		} else {
+			g := groups[group]
+			names := strings.Fields(g.commands)
+			var items []option
 			for i, name := range names {
 				a, _ := findAction(name)
-				fmt.Printf("%2d  %-12s %s\n", i+1, name, a.label)
+				items = append(items, option{name, fmt.Sprintf("%2d  %s", i+1, a.label), "hub " + name + " " + a.fields})
 			}
-			choice = ask("Ação • Enter volta")
+			choice = pick(g.title, "Digite um comando ou use as setas", items, ask)
 			if choice == "" || choice == "q" {
+				group = -1
 				continue
 			}
 			if i, e := strconv.Atoi(choice); e == nil && i >= 1 && i <= len(names) {
@@ -333,31 +379,64 @@ func toolbox(root string, ask func(string) string) error {
 		args := []string{choice}
 		cancel := false
 		for _, field := range strings.Fields(a.fields) {
-			if field == "ID" || field == "[ID]" {
-				ids := hubIDs(filepath.Join(root, "instances"))
-				if len(ids) == 0 {
+			var values []string
+			area := filepath.Join(root, "instances")
+			switch field {
+			case "ID", "[ID]":
+				values = hubIDs(area)
+				if len(values) == 0 {
 					if field == "ID" {
-						fmt.Println("Crie uma instância pela opção install.")
+						ask("Crie uma instância em Instalar • Enter volta")
 						cancel = true
 					}
 					break
 				}
-				fmt.Println("Instâncias • " + strings.Join(ids, ", "))
+			case "[PERFIL]":
+				values = []string{"balanced", "eco", "performance"}
+			case "[MODO]":
+				values = []string{"recent", "boot", "alerts", "follow"}
+			case "AÇÃO":
+				values = []string{"install", "remove"}
+			case "TOKEN", "[TOKEN]":
+				if len(args) > 1 {
+					if st, err := instances.Open(area); err == nil {
+						if e := st.Entries[args[1]]; e != nil {
+							values = slices.Clone(e.BackupOrder)
+							slices.Reverse(values)
+						}
+						st.Close()
+					}
+				}
 			}
-			val := ask(field + " (Enter pula opcional ou cancela)")
+			if cancel || field == "[ID]" && len(values) == 0 {
+				break
+			}
+			optional := strings.HasPrefix(field, "[")
+			var val string
+			if len(values) > 0 {
+				val = chooseValue(a.label+" • "+field, values, optional, ask)
+				if val == skipField {
+					break
+				}
+				if val == "" && interactiveMenu() {
+					cancel = true
+					break
+				}
+			} else {
+				val = ask(field + " (Enter pula opcional ou cancela)")
+			}
 			if val == "" {
-				cancel = !strings.HasPrefix(field, "[")
+				cancel = !optional
 				break
 			}
 			args = append(args, val)
 		}
 		if !cancel {
 			fmt.Println("Comando • hub " + choice + " " + a.fields)
-			if err := unified(root, args); err != nil {
+			if err := panelRun(root, args); err != nil {
 				fmt.Printf("Aviso: %q\n", err.Error())
-			}
-			if choice == "uninstall" || choice == "update" || choice == "revert" {
-				return nil
+			} else if choice == "uninstall" || choice == "update" || choice == "revert" {
+				return errReload
 			}
 			if ask("Enter para continuar ou q para voltar") == "q" {
 				return nil

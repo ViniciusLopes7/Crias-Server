@@ -13,9 +13,9 @@ import (
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/systembus"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type liveState struct {
@@ -25,6 +25,8 @@ type liveState struct {
 	closed    bool
 }
 type liveModel struct {
+	help                 bool
+	busyTicks            int
 	selectStart          bool
 	hostView             []string
 	tuning               instances.TunePlan
@@ -163,6 +165,11 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.msg = string(v)
 		return m, nil
 	case pulse:
+		if m.busy {
+			m.busyTicks++
+		} else {
+			m.busyTicks = 0
+		}
 		if m.hostView != nil {
 			m.hostView = instances.HostLines()
 		}
@@ -306,6 +313,10 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.selectStart = false
 	case tea.KeyPressMsg:
 		k := v.String()
+		if m.help {
+			m.help = false
+			return m, nil
+		}
 		if m.busy {
 			return m, nil
 		}
@@ -390,6 +401,10 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.perform
 		}
 		m.msg = ""
+		if k == "?" || k == "f1" {
+			m.help = true
+			return m, nil
+		}
 		if k == "f6" {
 			m.hostView = instances.HostLines()
 			return m, nil
@@ -578,11 +593,11 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 }
 func (m liveModel) View() tea.View {
 	if m.automatic != "" {
-		v := tea.NewView("Backup agendado em andamento | " + m.automatic)
+		v := tea.NewView(fmt.Sprintf("Backup agendado • %s • %ds", m.automatic, m.busyTicks))
 		v.AltScreen = true
 		return v
 	}
-	lines := []string{"CRIAS HUB  /  SERVIDORES LOCAIS  /  CONTROLE REAL"}
+	lines := []string{"CRIAS HUB  /  Instâncias locais  /  ? ajuda"}
 	if m.width < 64 || m.height < 17 {
 		lines = append(lines, "Amplie para 64x17")
 	} else if len(m.fleet.Servers) == 0 {
@@ -681,23 +696,36 @@ func (m liveModel) View() tea.View {
 	if m.hostView != nil && m.width >= 64 && m.height >= 17 {
 		lines = append(m.hostView, "Esc voltar")
 	}
+	if m.help && m.width >= 64 && m.height >= 17 {
+		lines = []string{
+			"CRIAS HUB  /  Ajuda • Instâncias locais", "",
+			"↑↓   Mover a seleção      Enter   Revisar início ou parada",
+			"m    Exclusivo ou simultâneo     i    Instalar",
+			"c    Console    l    Logs        t    Telemetria",
+			"b    Backup     r    Restaurar   a    Agenda",
+			"h    Versões    u    Atualizar   v    Reverter",
+			"e    Perfil     o    Ajustes     j    Jogo",
+			"g    Histórico  d    Disco       p    Retenção",
+			"n    Provisionar   y   Sincronizar   s   Serviços",
+			"F6   Host          w   Diagnóstico   f   Teste", "",
+			"Esc cancela a confirmação. q sai e encerra jogos locais.",
+			"Qualquer tecla volta ao painel.",
+		}
+	}
+	if m.busy && m.width >= 64 && m.height >= 17 {
+		lines = append(lines[:min(len(lines), m.height-2)], fmt.Sprintf("Em andamento  •  %ds", m.busyTicks))
+	}
+	lines = lines[:min(len(lines), max(0, m.height-1))]
 	for i, l := range lines {
 		l = strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
+			if unicode.IsControl(r) || unicode.In(r, unicode.Cf) {
 				return ' '
 			}
 			return r
 		}, l)
-		if len(l) > m.width*4 && m.width > 0 {
-			r := []rune(l)
-			l = string(r[:min(len(r), m.width)])
-		}
-		for len(l) > 0 && lipgloss.Width(l) >= m.width {
-			l = string([]rune(l)[:len([]rune(l))-1])
-		}
-		lines[i] = l
+		lines[i] = ansi.Truncate(l, max(0, m.width-1), "")
 	}
-	v := tea.NewView(strings.Join(lines[:min(len(lines), max(0, m.height-1))], "\n"))
+	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	return v
 }

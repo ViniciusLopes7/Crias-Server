@@ -6,9 +6,28 @@ Disponível nos builds da branch de desenvolvimento posteriores à pré-release 
 
 Execute o novo `./crias-install` como usuário comum. Para trocar a versão instalada, use `./crias-install -update` com a mesma raiz. Em um terminal novo, digite `hub`. No terminal da instalação, use `~/.local/bin/hub` imediatamente.
 
-Escolha **0** para o fluxo de primeira instalação, **1** para criar outro servidor, **2** para jogar e administrar instâncias locais, **3** para Terraria, **4–6** para cuidar do host, **7** para telemetria e **8** para systemd. Em **9**, escolha uma das seis categorias ou digite o nome da ação sem o prefixo hub. Cada pergunta recebe um argumento por vez. Informe caminhos absolutos sem aspas no painel. Enter volta ao menu anterior.
+Escolha **0** para o fluxo de primeira instalação, **1** para criar outro servidor, **2** para jogar e administrar instâncias locais, **3** para Terraria, **4–6** para cuidar do host, **7** para telemetria e **8** para systemd. Em **9**, escolha uma das seis categorias ou digite o nome da ação sem o prefixo hub. Cada pergunta recebe um argumento por vez. Informe caminhos absolutos sem aspas no painel. Use Esc para voltar nas listas.
 
 Sem instâncias, abrir o painel de Minecraft, a sessão ou o painel de serviços em um terminal apresenta o assistente de criação. Em automações, a sessão vazia encerra com uma orientação curta. `hub list` também funciona com o catálogo vazio.
+
+## Navegação no painel
+
+| Tecla | Nos menus de seleção |
+|---|---|
+| ↑ e ↓ ou Tab e Shift+Tab | Mover a seleção |
+| Home e End | Ir ao início ou ao fim |
+| PgUp e PgDown | Avançar ou voltar uma página |
+| Enter | Abrir a opção selecionada |
+| Esc | Voltar ou cancelar a seleção |
+| ? ou F1 | Consultar a ajuda da opção |
+
+Digite um número nos menus numerados, um comando na lista de ações ou o início do nome de uma instância. Confira a linha destacada antes de pressionar Enter. Em **9 → Backups, versões e recuperação → Restaurar backup**, escolha a instância e o token. Os backups aparecem do mais recente para o mais antigo. A restauração ainda exige confirmação escrita.
+
+No painel local, pressione **?** fora de formulários e confirmações para revisar os atalhos. Em operações demoradas, o Hub sinaliza que a tarefa continua em andamento. Os relatórios do painel exibem campos em linhas e seções. Para processar dados em scripts, continue usando a saída original dos comandos, como `hub hardware` e `hub storage alpha`.
+
+Na instalação guiada, a limpeza começa sem grupos selecionados. Marque os grupos disponíveis e escolha **Revisar seleção**. A prévia e a confirmação da remoção são etapas separadas. Em ajustes opcionais, a primeira opção mantém a configuração existente.
+
+O seletor de menus pede pelo menos 30 colunas e 8 linhas. O painel local pede 64 colunas e 17 linhas. Para usar a navegação textual em um terminal simples, execute `TERM=dumb hub`. Os painéis de telemetria e de instâncias continuam dependendo de um terminal interativo compatível.
 
 ## Acesso rápido
 

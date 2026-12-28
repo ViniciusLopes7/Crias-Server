@@ -16,11 +16,16 @@ import (
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
 )
 
+// Keep keys only. A generation may include megabytes of pack metadata.
+type skippedEntry struct{}
+
+func (*skippedEntry) UnmarshalJSON([]byte) error { return nil }
+
 // Read only the atomically published registry. Tab must not create directories,
 // take the game lock, run a server or query systemd.
 func hubIDs(area string) []string {
 	data, err := safefs.Local(filepath.Join(area, "registry.json"), 8<<20)
-	var reg struct{ Instances map[string]json.RawMessage }
+	var reg struct{ Instances map[string]skippedEntry }
 	if err != nil || json.Unmarshal(data, &reg) != nil {
 		return nil
 	}

@@ -204,29 +204,20 @@ func welcome(args []string) error {
 		return welcomeChoice(*root, *direct, *guided, h, ask, in)
 	}
 	for {
-		fmt.Println("\n0  Primeira instalação guiada")
-		fmt.Println("1  Nova instância Minecraft ou modpack")
-		fmt.Println("2  Painel de instâncias Minecraft")
-		fmt.Println("3  Terraria dedicado")
-		fmt.Println("4  Recursos e otimização do host")
-		fmt.Println("5  Otimizar o servidor dedicado")
-		fmt.Println("6  Auditar serviços, timers e espaço do host")
-		fmt.Println("7  Telemetria em tempo real")
-		fmt.Println("8  Serviços systemd")
-		fmt.Println("9  Todas as ações • backups, versões, arquivos, Modrinth e manutenção")
-		fmt.Println("Enter  Sair")
-		choice := ask("Opção")
+		summary := fmt.Sprintf("%s  •  %d MiB livres  •  jogos até %d MiB", h.Tier, h.AvailableMiB, h.GameBudgetMiB)
+		choice := pick("Início", summary, homeMenu, ask)
 		if choice == "" || choice == "q" {
 			return in.Err()
 		}
 		switch choice {
 		case "7":
-			err = unified(*root, []string{"monitor"})
+			err = panelRun(*root, []string{"monitor"})
 		case "8":
-			err = unified(*root, []string{"services"})
+			err = panelRun(*root, []string{"services"})
 		case "9":
 			err = toolbox(*root, ask)
-			if _, e := os.Lstat(filepath.Join(*root, "native")); os.IsNotExist(e) {
+			if errors.Is(err, errReload) {
+				fmt.Println("Instalação alterada. Abra novamente o Hub para usar a versão ativa.")
 				return nil
 			}
 		default:
@@ -234,6 +225,12 @@ func welcome(args []string) error {
 		}
 		if err != nil {
 			fmt.Printf("Aviso: %q\n", err.Error())
+		}
+		if interactiveMenu() && (err != nil || choice == "3" || choice == "4" || choice == "5" || choice == "6") {
+			ask("Enter para voltar ao início")
+		}
+		if current, e := instances.Resources(); e == nil {
+			h = current
 		}
 	}
 }
@@ -247,6 +244,11 @@ func welcomeChoice(root string, choice string, guided bool, h instances.Resource
 	if choice == "0" {
 		_, archErr := os.Stat("/etc/arch-release")
 		w := firstWizard{ask: ask, run: runHost, arch: archErr == nil, root: root}
+		if interactiveMenu() {
+			w.game = func() string {
+				return pick("Primeira instalação", "1/5  •  Jogo", []option{{"1", "1  Minecraft", "Servidor limpo ou modpack"}, {"3", "3  Terraria", "Servidor dedicado"}}, ask)
+			}
+		}
 		choice, seed, err = w.start(h)
 		if err != nil || in.Err() != nil {
 			return errors.Join(err, in.Err())
@@ -260,11 +262,11 @@ func welcomeChoice(root string, choice string, guided bool, h instances.Resource
 	case "4":
 		fmt.Println(strings.Join(instances.HostLines(), "\n"))
 		fmt.Println("ZRAM opcional para o próximo boot com crias-hubctl host-zram")
-		choice := ask("Perfil de CPU para prévia ou Enter para sair")
+		choice := chooseValue("Perfil de CPU para prévia", []string{"eco", "balanced", "performance"}, false, ask)
 		if choice == "" {
 			return in.Err()
 		}
-		return runtimeTuning([]string{"-profile", choice})
+		return panelRun(root, []string{"optimize", choice})
 	case "1", "2":
 		tui := filepath.Join(root, "native/bin", binary)
 		mode := "live"

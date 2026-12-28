@@ -80,6 +80,8 @@ func TestArchGuided(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/usr/bin/script", "-qefc", command, "/dev/null")
+	// This prompt-by-prompt driver uses line mode, independent of the runner TTY.
+	cmd.Env = append(os.Environ(), "TERM=dumb")
 	cmd.Stderr = os.Stderr
 	in, e := cmd.StdinPipe()
 	if e != nil {

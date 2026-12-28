@@ -32,16 +32,19 @@ func panel(args []string) error {
 		return strings.TrimSpace(in.Text())
 	}
 	for {
-		fmt.Printf("\nCRIAS | %s | %q\n1 Saúde TCP   2 Arquivos   3 Hardware   4 Configuração\n5 Backup      6 Desfazer   q Sair\n", *game, *dir)
+		labels := []string{"Saúde TCP", "Arquivos", "Hardware", "Configuração", "Backup", "Desfazer"}
 		if *game == "minecraft" {
-			fmt.Println("7 Voz         8 Chunky")
+			labels = append(labels, "Voz", "Chunky")
 		}
-		choice := ask("Opção")
+		choice := pick(*game, *dir, numbered(labels...), ask)
 		if choice == "q" || choice == "" {
 			return in.Err()
 		}
 		if e := panelAction(*game, *dir, choice, ask); e != nil {
 			fmt.Printf("Aviso: %q\n", e.Error())
+		}
+		if interactiveMenu() {
+			ask("Enter para voltar")
 		}
 	}
 }
@@ -51,17 +54,33 @@ func panelAction(game, dir, choice string, ask func(string) string) error {
 	case "1":
 		return gameCommand("health", local)
 	case "2":
-		return gameCommand("files", append(local, "-area", ask("root, world, config, mods, logs ou backups")))
+		area := chooseValue("Arquivos", strings.Fields("root world config mods logs backups"), false, ask)
+		if area == "" {
+			return nil
+		}
+		return reportChild("/proc/self/exe", true, append([]string{"files"}, append(local, "-area", area)...)...)
 	case "3":
-		return configuration("hardware-report", nil)
+		return reportChild("/proc/self/exe", true, "hardware-report")
 	case "4", "6":
 		q := gameadmin.Edit{Dir: dir, Target: game}
-		if game == "minecraft" && ask("Digite voz para Simple Voice Chat ou Enter para Minecraft") == "voz" {
+		if game == "minecraft" && interactiveMenu() {
+			q.Target = chooseValue("Configuração", []string{"minecraft", "voice"}, false, ask)
+			if q.Target == "" {
+				return nil
+			}
+		} else if game == "minecraft" && ask("Digite voz para Simple Voice Chat ou Enter para Minecraft") == "voz" {
 			q.Target = "voice"
 		}
 		if choice == "4" {
 			fields := map[string]string{"voice": "port, max_voice_distance, whisper_distance", "minecraft": "max-players, view-distance, simulation-distance, difficulty", "terraria": "maxplayers, npcstream"}
-			q.Key = ask(fields[q.Target])
+			if interactiveMenu() {
+				q.Key = chooseValue("Campo", strings.Split(fields[q.Target], ", "), false, ask)
+				if q.Key == "" {
+					return nil
+				}
+			} else {
+				q.Key = ask(fields[q.Target])
+			}
 			q.Value = ask("Novo valor")
 		} else {
 			q.Undo = ask("Referência para desfazer")
@@ -97,10 +116,10 @@ func panelAction(game, dir, choice string, ask func(string) string) error {
 		if ask("Retenção de 7 cópias. Digite BACKUP para confirmar") != "BACKUP" {
 			return nil
 		}
-		return backupCommand(action, args)
+		return reportChild("/proc/self/exe", action == "terraria-backup", append([]string{action}, args...)...)
 	case "7":
 		if game == "minecraft" {
-			return gameCommand("voice-status", []string{"-dir", dir})
+			return reportChild("/proc/self/exe", true, "voice-status", "-dir", dir)
 		}
 	case "8":
 		if game == "minecraft" {

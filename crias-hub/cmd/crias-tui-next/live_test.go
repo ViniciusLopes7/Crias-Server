@@ -128,3 +128,30 @@ func TestSwitchRequiresVisibleConfirmation(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveHelpAndProgress(t *testing.T) {
+	m := liveModel{fleet: instances.Demo().Fleet, width: 64, height: 17}
+	press := func(key rune, text string) tea.Cmd {
+		next, cmd := m.Update(tea.KeyPressMsg{Code: key, Text: text})
+		m = next.(liveModel)
+		return cmd
+	}
+	press('?', "?")
+	if !m.help || !strings.Contains(m.View().Content, "Ajuda") {
+		t.Fatal(m.View().Content)
+	}
+	if press(tea.KeyEnter, "") != nil || m.pending != "" || m.help {
+		t.Fatal("Enter leaked from help")
+	}
+	press(tea.KeyEnter, "")
+	press('?', "?")
+	if m.help || m.pending != "" {
+		t.Fatal("unexpected confirmation")
+	}
+	m.busy = true
+	next, _ := m.Update(pulse{})
+	m = next.(liveModel)
+	if !strings.Contains(m.View().Content, "Em andamento") || m.busyTicks != 1 {
+		t.Fatal(m.View().Content)
+	}
+}

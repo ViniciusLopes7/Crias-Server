@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -13,6 +15,7 @@ import (
 )
 
 type firstWizard struct {
+	game func() string
 	ask  func(string) string
 	run  hostCommand
 	arch bool
@@ -49,7 +52,12 @@ func firstGame(game, source string) (plan, []string, error) {
 
 func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error) {
 	fmt.Println("\n[1/5] Jogo  |  q sai sem desfazer ações já confirmadas")
-	game := w.ask("1 Minecraft  ·  3 Terraria  ·  Enter sai")
+	var game string
+	if w.game != nil {
+		game = w.game()
+	} else {
+		game = w.ask("1 Minecraft  ·  3 Terraria  ·  Enter sai")
+	}
 	if game == "" || game == "q" {
 		return "", nil, nil
 	}
@@ -88,14 +96,14 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 		}
 		fmt.Println("[3/5] Limpeza opcional  |  confira teclado, rede, áudio e filas antes de remover")
 		cancelled := false
-		args, e := chooseCleanup(audit, func(string) string {
+		args, e := cleanupSelection(audit, func(string) string {
 			v := w.ask("Grupos separados por espaço ou Enter para pular")
 			if v == "q" {
 				cancelled = true
 				return ""
 			}
 			return v
-		})
+		}, w.game != nil)
 		if cancelled {
 			return "", nil, nil
 		}
@@ -155,7 +163,7 @@ func (w *firstWizard) prepare(p plan, h instances.ResourceReport) bool {
 	}
 	var args []string
 	if len(hw.Governors) > 0 {
-		profile := w.ask("CPU temporária  ·  eco, balanced, performance ou Enter para manter")
+		profile := w.optionalSetting("CPU temporária  ·  eco, balanced, performance ou Enter para manter", []string{"eco", "balanced", "performance"})
 		if profile == "q" {
 			return false
 		}
@@ -170,7 +178,7 @@ func (w *firstWizard) prepare(p plan, h instances.ResourceReport) bool {
 	disks := eligibleDisks(os.DirFS("/"), hw)
 	if len(disks) > 0 {
 		fmt.Println("Discos internos e escalonadores propostos", disks)
-		disk := w.ask("Disco interno para ajuste temporário ou Enter para manter")
+		disk := w.optionalSetting("Disco interno para ajuste temporário ou Enter para manter", slices.Sorted(maps.Keys(disks)))
 		if disk == "q" {
 			return false
 		}
@@ -283,4 +291,18 @@ func (w *firstWizard) confirmAction(op string, argv []string, word string) bool 
 		}
 	}
 	return true
+}
+
+func (w *firstWizard) optionalSetting(label string, values []string) string {
+	if w.game == nil {
+		return w.ask(label)
+	}
+	value := chooseValue(label, values, true, w.ask)
+	if value == skipField {
+		return ""
+	}
+	if value == "" {
+		return "q"
+	}
+	return value
 }

@@ -115,15 +115,18 @@ func wizardOptions(input string, choices []string) ([]string, error) {
 func cleanupWizard(ask func(string) string) error {
 	fmt.Println("SERVIDOR DEDICADO  /  PRÉVIA DE LIMPEZA")
 	r := collectAudit(os.DirFS("/"), runHost)
-	args, err := chooseCleanup(r, ask)
+	args, err := cleanupSelection(r, ask, interactiveMenu())
 	if err != nil || len(args) == 0 {
 		return err
 	}
-	return hostClean(args)
+	return reportChild("/proc/self/exe", true, append([]string{"host-clean"}, args...)...)
 }
 
 func chooseCleanup(r auditReport, ask func(string) string) ([]string, error) {
-	var choices []string
+	return cleanupSelection(r, ask, false)
+}
+func cleanupSelection(r auditReport, ask func(string) string, menu bool) ([]string, error) {
+	var choices, labels []string
 	for _, g := range r.Groups {
 		option := g.option
 		if option == "" {
@@ -146,6 +149,7 @@ func chooseCleanup(r auditReport, ask func(string) string) ([]string, error) {
 			selected = option
 		}
 		choices = append(choices, selected)
+		labels = append(labels, g.Name)
 		fmt.Printf("%d  %s  |  %s\n", len(choices), g.Name, state)
 		if len(g.Packages) > 0 {
 			fmt.Println("   ", strings.Join(g.Packages, ", "))
@@ -158,6 +162,38 @@ func chooseCleanup(r auditReport, ask func(string) string) ([]string, error) {
 	if !slices.ContainsFunc(choices, func(s string) bool { return s != "" }) {
 		fmt.Println("Nenhum grupo disponível para remoção.")
 		return nil, nil
+	}
+	if menu {
+		var selected []string
+		for {
+			options := []option{{"0", "0  Pular limpeza", "Manter os componentes instalados"}}
+			for i, flag := range choices {
+				if flag == "" {
+					continue
+				}
+				key := fmt.Sprint(i + 1)
+				mark := "[ ]"
+				if slices.Contains(selected, key) {
+					mark = "[x]"
+				}
+				options = append(options, option{key, key + "  " + mark + " " + labels[i], "Enter marca ou desmarca o grupo"})
+			}
+			if len(selected) > 0 {
+				options = append(options, option{"r", "r  Revisar seleção", "Mostrar prévia sem remover pacotes"})
+			}
+			key := pick("Limpeza opcional", "Confira teclado, rede e filas de impressão", options, ask)
+			switch key {
+			case "", "0":
+				return nil, nil
+			case "r":
+				return wizardOptions(strings.Join(selected, " "), choices)
+			}
+			if i := slices.Index(selected, key); i >= 0 {
+				selected = slices.Delete(selected, i, i+1)
+			} else {
+				selected = append(selected, key)
+			}
+		}
 	}
 	return wizardOptions(ask("Grupos separados por espaço ou Enter para sair"), choices)
 }
