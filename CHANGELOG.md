@@ -8,14 +8,18 @@ O histórico de versões antigas é mantido para rastreabilidade; não interpret
 
 ## [Unreleased]
 
-### Hub Go C03 RC5
+### Após a RC5
+
+- O teste de inventário compara as contagens com o Git e verifica uma migração de Shell para Go em um repositório temporário.
+
+## [Hub C03 RC5](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc5) — 2026-12-28
 
 - O comando `hub` abre o painel e reúne as operações da conta. A integração com Bash e Zsh oferece sugestões por Tab.
 - O assistente e a CLI consideram os limites do host. A atualização de modpacks passou a incluir `serverconfig/` e `kubejs/config/` na comparação de configurações.
 - [Homologação do commit 94653ae](docs/hub-rc5-audit.md) com instalação, recuperação da JVM sintética e reboot em QEMU.
 - [Guias reorganizados por tarefa](docs/README.md), com caminhos separados para a RC4 publicada e a RC5 da branch.
 
-### Hub Go C03 RC4
+## Hub Go C03 RC4
 
 - [Pré-release](docs/hub-rc.md) com instalação guiada e preparação administrativa opcional. A [auditoria](docs/hub-rc4-audit.md) registra os testes e os limites de validação.
 

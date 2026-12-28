@@ -1,6 +1,6 @@
 # Instalação e administração no Arch Linux x86-64
 
-Para usar o instalador publicado, consulte o [guia da RC4](hub-rc.md). Esta referência acompanha a RC5. Os exemplos com `./bin/` partem da pasta extraída ou compilada. Se você já instalou o Hub, a pasta equivalente é `~/.local/share/crias-hub/native` na raiz padrão.
+Para usar o instalador publicado, consulte o [guia da RC5](hub-rc5.md). Esta referência acompanha a RC5. Os exemplos com `./bin/` partem da pasta extraída ou compilada. Se você já instalou o Hub, a pasta equivalente é `~/.local/share/crias-hub/native` na raiz padrão.
 
 | Objetivo | Seção |
 | --- | --- |

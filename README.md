@@ -2,18 +2,13 @@
 
 O **Crias Hub** é um painel de terminal para administrar Minecraft e Terraria em Arch Linux x86-64. Você pode usar o painel no próprio servidor ou por SSH. O Hub inclui um controlador e uma interface em Go. Os jogos e seus runtimes são instalados separadamente.
 
-## Qual versão usar?
+## Instalar a RC5 por download
 
-| Quero… | Caminho | Como reabrir |
-| --- | --- | --- |
-| Instalar por download, sem Git ou Go | [Pré-release C03 RC4](docs/hub-rc.md) | `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" welcome` |
-| Usar o comando `hub` e completar nomes com Tab | [Compilar a RC5 homologada](docs/hub-arch.md#pelo-repositório) | `hub` em um terminal novo |
+A [pré-release C03 RC5](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc5) oferece o comando `hub`, menus por setas e Tab. O instalador reúne os dois binários e dispensa Git e Go. A [homologação](docs/hub-rc5-audit.md) usou Arch em QEMU.
 
-A [RC5 passou no Arch em QEMU](docs/hub-rc5-audit.md). O download abaixo continua na **RC4**. Para testar a RC5 em outra pasta, escolha uma raiz separada e veja como [isolar o atalho](docs/hub-arch.md#pelo-repositório).
+**Já usa o Hub Bash?** A RC5 não migra automaticamente mundos, contas ou serviços. Faça um backup e [teste em uma pasta separada](docs/hub-rc5.md) antes de trocar. Se já usa uma versão nativa em Go, siga o [roteiro de atualização](docs/updates.md).
 
-## Instalar a RC4 por download
-
-Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu diretório pessoal, baixa o instalador e confere a soma antes de abrir o assistente. Se já usa o Hub, consulte [atualização e reversão](docs/updates.md) primeiro.
+Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu diretório pessoal, baixa o instalador e confere a soma antes de abrir o assistente.
 
 ```sh
 (
@@ -21,14 +16,14 @@ Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu di
   pasta=$(mktemp -d "$HOME/crias-XXXXXXXX")
   cd "$pasta"
   printf 'Instalador em %s\n' "$pasta"
-  curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc4/crias-install{,.sha256}'
+  curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc5/crias-install{,.sha256}'
   sha256sum -c crias-install.sha256
   chmod 700 crias-install
   ./crias-install -guided
 )
 ```
 
-O destino padrão é `~/.local/share/crias-hub`. No assistente, escolha **1** para Minecraft ou **3** para Terraria. As alterações administrativas pedem confirmação própria. [Acompanhe a primeira instalação](docs/tutorial.md).
+Abra um novo terminal e digite `hub` em minúsculas. A opção **9** reúne as ferramentas por categoria. O destino padrão é `~/.local/share/crias-hub`. No assistente, escolha **1** para Minecraft ou **3** para Terraria. As alterações administrativas pedem confirmação própria. [Acompanhe a primeira instalação](docs/tutorial.md).
 
 ## O que você quer fazer agora?
 

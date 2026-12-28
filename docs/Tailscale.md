@@ -21,7 +21,7 @@ tailscale ip -4
 ## Conferir a conexão
 
 1. Confirme que o dispositivo do jogador tem acesso ao servidor na rede privada.
-2. Verifique o endereço de escuta do jogo. Se estiver limitado a `127.0.0.1`, o IP privado da máquina por si só não permitirá entrar. Revise o modo de implantação antes de mudar a configuração.
+2. Verifique o endereço de escuta do jogo. Na RC5, a partida local de Minecraft e a primeira implantação gerenciada exigem `server-ip=127.0.0.1`, RCON e Query desligados. O IP da rede privada sozinho não permite entrar. Mudar apenas o IP no arquivo impede a validação local. Planeje o acesso de rede separadamente e teste com outro cliente antes de migrar o mundo.
 3. Confira a porta do servidor correto. Em Minecraft, consulte `hub list` para o perfil local. No Terraria, consulte `config/serverconfig.txt`.
 4. Teste a entrada de outra máquina autorizada. Se só a voz falhar, confira a [porta UDP do mod](minecraft/mods.md).
 

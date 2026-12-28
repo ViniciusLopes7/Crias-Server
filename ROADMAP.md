@@ -2,13 +2,13 @@
 
 ## Ponto de partida
 
-A [RC4](docs/hub-rc.md) é a pré-release de referência para download. A [RC5](docs/hub-rc5-audit.md) passou na homologação do Arch em QEMU. A CLI unificada, o assistente, as instâncias Minecraft e a integração com systemd já existem nesta branch.
+A [RC5](docs/hub-rc5.md) foi [publicada como pré-release](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc5) após a [homologação no Arch em QEMU](docs/hub-rc5-audit.md). A [versão estável em Bash](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/v2026.11.23-a2a3cfd) permanece disponível.
 
-## Próxima decisão de distribuição
+## Antes de promover a versão Go
 
-- Gerar o instalador, o ZIP nativo, as somas e a identificação da revisão de origem.
-- Conferir se os binários correspondem ao código homologado e testar a atualização a partir do pacote público da RC4.
-- Publicar a candidata separadamente do canal estável quando houver decisão de publicação. Atualizar o [início rápido](README.md) junto com os links.
+- Testar a atualização a partir do pacote público da RC4 e a migração de uma cópia da instalação Bash.
+- Validar a primeira implantação persistente, a ativação de timers e a partida de Terraria. Hoje esses fluxos exigem etapas externas ao painel.
+- Verificar o acesso de jogadores de outra máquina. A sessão local de Minecraft exige loopback.
 
 ## Validação que depende do servidor real
 

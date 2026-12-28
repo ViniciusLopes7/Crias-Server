@@ -6,8 +6,8 @@ Use uma conta comum, com diretório pessoal gravável e acesso à rede. No Arch 
 
 | Situação | Próximo passo |
 | --- | --- |
-| Máquina nova, quero o instalador publicado | [Baixar a RC4](../README.md#instalar-a-rc4-por-download) |
-| Quero a mesma RC5 testada na VM | [Compilar a revisão homologada](hub-arch.md#pelo-repositório) |
+| Máquina nova, quero o instalador publicado | [Baixar a RC5](../README.md#instalar-a-rc5-por-download) |
+| Quero compilar a RC5 a partir do código | [Compilar a revisão homologada](hub-arch.md#pelo-repositório) |
 | Recebi os arquivos da RC5 | [Verificar o pacote](hub-rc5.md) |
 | Já tenho o Hub | Confira a versão abaixo antes de [atualizar](updates.md) |
 

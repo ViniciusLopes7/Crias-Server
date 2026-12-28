@@ -68,19 +68,53 @@ class QualityReportTests(unittest.TestCase):
         )
         data = json.loads(result)
         self.assertEqual(data["schema_version"], 2)
-        self.assertGreater(data["tracked_files"], 100)
-        self.assertGreater(data["shell_files"], 50)
+        # Verify the inventory independently of the language mix or repo size.
+        names = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+        tracked = [ROOT / name for name in names.decode().split("\0") if name]
+        files = [path for path in tracked if path.is_file()]
+        self.assertEqual(data["tracked_files"], len(files))
+        for ext, field in ((".sh", "shell_files"), (".go", "go_files"),
+                           (".py", "python_files"), (".md", "markdown_files")):
+            with self.subTest(extension=ext):
+                self.assertEqual(data[field], sum(p.suffix == ext for p in files))
         text = subprocess.check_output(
             ["python3", str(ROOT / "tools/quality-report.py"), "--format", "markdown"],
             cwd=ROOT, text=True,
         )
         self.assertIn("Inventário de qualidade", text)
-        compare = subprocess.check_output(
-            ["python3", str(ROOT / "tools/quality-report.py"), "--format", "json",
-             "--compare-ref", "HEAD"], cwd=ROOT, text=True,
-        )
-        delta = json.loads(compare)["delta_vs_baseline"]
-        self.assertTrue(all(value == 0 for value in delta.values()))
+
+    def test_cli_delta_after_shell_migration(self) -> None:
+        # A working tree may have edits. Test HEAD comparison in a known tree.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            script = root / "tools" / "quality-report.py"
+            script.parent.mkdir()
+            script.write_bytes((ROOT / "tools" / script.name).read_bytes())
+            (root / "hub.sh").write_text("exit 0\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=CI", "-c", "user.email=ci@example.invalid",
+                            "commit", "-qm", "baseline"], cwd=root, check=True)
+
+            def compare():
+                output = subprocess.check_output(
+                    ["python3", str(script), "--format", "json", "--compare-ref", "HEAD"],
+                    cwd=root, text=True,
+                )
+                return json.loads(output)
+
+            initial = compare()
+            self.assertEqual(initial["shell_files"], 1)
+            self.assertTrue(all(v == 0 for v in initial["delta_vs_baseline"].values()))
+            (root / "hub.sh").unlink()
+            (root / "hub.go").write_text("package main\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+            (root / "untracked.sh").write_text("exit 1\n", encoding="utf-8")
+            migrated = compare()
+            self.assertEqual(migrated["shell_files"], 0)
+            self.assertEqual(migrated["delta_vs_baseline"]["shell_files"], -1)
+            self.assertEqual(migrated["delta_vs_baseline"]["go_files"], 1)
+            self.assertEqual(migrated["delta_vs_baseline"]["tracked_files"], 0)
 
     def test_policy_links_exist(self) -> None:
         for path in ("CONTRIBUTING.md", "docs/engineering-quality.md",

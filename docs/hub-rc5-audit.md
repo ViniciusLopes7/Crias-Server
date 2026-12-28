@@ -1,6 +1,6 @@
 # C03 RC5 homologada no Arch em QEMU
 
-A pré-release pública continua na RC4. O instalador da [branch de desenvolvimento](hub-cli.md) registra o atalho e a conclusão de comandos. Em um novo Bash, abra o painel com `hub` ou digite `hub backup ` e pressione Tab para listar as instâncias.
+A [pré-release RC5](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc5) usa a revisão homologada `94653ae`. A [execução de publicação](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52375801204) conferiu a instalação, a reaplicação da RC5 e os hashes dos arquivos baixados. A [CLI](hub-cli.md) inclui sugestões no terminal. Em um novo Bash, abra o painel com `hub` ou digite `hub backup ` e pressione Tab para listar as instâncias.
 
 ## O que muda
 

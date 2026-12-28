@@ -2,7 +2,7 @@
 
 **Referência imutável:** `main@9496a5f04e3c2f093926f21f69b38251c11af8fe`, anterior ao PR de política. Objetivo: permitir comparar mudanças futuras sem confundir aumento de testes/documentação com inchaço de produção.
 
-> **Como comparar com a RC5.** Esta página registra o projeto antes da migração para Go. Em `94653ae`, os seis arquivos Shell ficam em `tests/qemu/`. O teste `test_cli_json_and_markdown` de `tests/quality-report-test.py` ainda exige mais de 50. Essa asserção antiga falha mesmo quando o inventário reflete a árvore atual.
+> **Como comparar com a RC5.** Esta página registra o projeto antes da migração para Go. Em `94653ae`, os seis arquivos Shell ficam em `tests/qemu/`. Após a publicação da RC5, o teste de inventário passou a conferir as contagens contra os arquivos versionados presentes na árvore de trabalho. Um cenário isolado verifica a substituição do último script Shell por Go.
 
 ## Inventário inicial (GitHub tree)
 

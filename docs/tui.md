@@ -13,6 +13,10 @@ Digite `hub`. Nas listas, mova a seleção com as setas ou Tab, pressione Enter 
 | 8 · Serviços | `hub services` |
 | 9 · Ferramentas | Selecione uma categoria ou digite a ação sem `hub`. |
 
+## Onde o painel termina
+
+A opção **9** reúne as 46 ações da CLI curta. Você pode escolher ações, IDs e backups em listas. Para caminhos, versões, hashes e confirmações, o Hub pode pedir que você digite o valor. O assistente de serviços prepara arquivos para revisão. A implantação inicial no Arch, a habilitação no boot, o acesso externo ao Minecraft e a ativação dos timers ainda exigem ações fora do painel. O fluxo de Terraria imprime o comando de partida ao concluir a instalação.
+
 ## Dentro de Instâncias locais
 
 | Quero… | Tecla |
