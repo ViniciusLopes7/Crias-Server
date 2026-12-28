@@ -1,0 +1,98 @@
+name: Publish Hub C03 RC5 prerelease
+on:
+  push:
+    branches: [publication/hub-c03-rc5-94653ae]
+permissions:
+  contents: write
+concurrency:
+  group: publication-hub-c03-rc5
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: '94653ae16082e070161de9ac43c45731122c5b8f'
+  TAG: hub-c03-rc5
+jobs:
+  prerelease:
+    if: github.repository == 'ViniciusLopes7/Crias-Server' && github.run_attempt == '1' && github.event.before == '94653ae16082e070161de9ac43c45731122c5b8f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: '94653ae16082e070161de9ac43c45731122c5b8f'
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: crias-hub/go.sum
+      - name: Build and verify the pinned native binaries
+        working-directory: crias-hub
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+          export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+          out="$RUNNER_TEMP/candidate"
+          mkdir -m 700 "$out"
+          go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -o "$out/crias-hubctl" ./cmd/crias-hubctl
+          go build -mod=readonly -trimpath -buildvcs=true -o "$out/crias-tui-next" ./cmd/crias-tui-next
+          cd "$out"
+          ./crias-hubctl native-pack -dir "$out" -output hub-native.zip
+          ./crias-hubctl quick-pack -file hub-native.zip -output crias-install
+          echo "$SOURCE_SHA" > SOURCE_COMMIT
+          sha256sum crias-install > crias-install.sha256
+          sha256sum hub-native.zip crias-install SOURCE_COMMIT > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+          export HOME="$RUNNER_TEMP/isolated-home"
+          mkdir -m 700 "$HOME"
+          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/smoke" -no-open
+          for tool in crias-hubctl crias-tui-next; do
+            bin="$RUNNER_TEMP/smoke/native/bin/$tool"
+            cmp "$tool" "$bin"
+            PATH=/nonexistent "$bin" --version | grep -Fx "$tool C03 RC5 $SOURCE_SHA"
+          done
+          bash "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" seed
+          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/smoke" -update -no-open
+          bash "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" verify
+      - name: Publish only the RC5 prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/candidate"
+          stable=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          echo "Stable before publication: $stable"
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          cat >notes.md <<'NOTES'
+          ## Hub C03 RC5 para Arch Linux x86-64
+
+          Pré-release para testes em hardware real. Faça backup dos mundos. Use uma conta comum, sem sudo no instalador. A limpeza e os ajustes do host exigem confirmações próprias.
+
+          ### Primeira instalação
+
+          ```sh
+          (cd "$(mktemp -d "$HOME/crias-XXXXXXXX")" && curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc5/crias-install{,.sha256}' && sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install -guided)
+          ```
+
+          Se já usa o Hub Go, acrescente `-update` antes de `-guided` e mantenha a mesma raiz. Se usa o antigo Hub Bash, faça backup e teste em separado. A instalação não migra mundos automaticamente.
+
+          Em outro terminal, digite `hub`. Use as setas e Enter para navegar ou Tab para completar comandos e instâncias. O painel inclui criação de instâncias, backups, modpacks, diagnóstico e controle de serviços já provisionados. A preparação administrativa é opcional.
+
+          [Guia da RC5](https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/docs/hub-rc5.md) · [Comandos](https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/docs/hub-cli.md) · [Homologação em QEMU](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52364905556)
+
+          O teste do Arch usou uma JVM sintética. A capacidade com jogadores e modpacks reais depende do host.
+          NOTES
+          gh release create "$TAG" crias-install crias-install.sha256 hub-native.zip SHA256SUMS SOURCE_COMMIT --target "$SOURCE_SHA" --prerelease --latest=false --title 'Crias Hub C03 RC5 — Arch Linux x86-64' --notes-file notes.md
+          gh release view "$TAG" --json tagName,isPrerelease,isDraft,url,assets | jq -e '.isPrerelease and (.isDraft|not) and (.assets|length==5)'
+
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$stable"
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$SOURCE_SHA"
+          mkdir "$RUNNER_TEMP/download"
+          gh release download "$TAG" --dir "$RUNNER_TEMP/download"
+          cd "$RUNNER_TEMP/download"
+          cmp SHA256SUMS "$RUNNER_TEMP/candidate/SHA256SUMS"
+          sha256sum -c SHA256SUMS
+          sha256sum -c crias-install.sha256
+          echo "Verified prerelease $TAG from $SOURCE_SHA, stable $stable"
