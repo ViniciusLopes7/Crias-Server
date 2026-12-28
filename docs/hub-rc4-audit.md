@@ -1,6 +1,6 @@
 # Auditoria da C03 RC4 em desenvolvimento
 
-Em 27 de dezembro de 2026, a auditoria local cobriu o instalador, os ajustes do host e as instâncias. A validação da candidata no Arch Linux com QEMU ainda está pendente. A [homologação da RC3](hub-rc3-validation.md) pertence à revisão anterior.
+Em 27 de dezembro de 2026, a auditoria local cobriu o instalador, os ajustes do host e as instâncias. A segunda execução aprovou a candidata no escopo do teste de Arch Linux com QEMU. A [homologação da RC3](hub-rc3-validation.md) pertence à revisão anterior.
 
 ## Achados e correções
 
@@ -19,17 +19,25 @@ Em 27 de dezembro de 2026, a auditoria local cobriu o instalador, os ajustes do 
 - Duas cópias descartáveis do Adrenaline 26.6.0 e 26.7.0 rodaram com Minecraft 1.21.1, Fabric, Java 21 e 19 mods de servidor cada. A sessão iniciou beta, trocou para alpha no modo exclusivo e iniciou beta em paralelo. Os processos tinham PIDs e sementes diferentes. Cada console registrou apenas sua própria mensagem. Ambos salvaram os mundos. Ao parar alpha, beta manteve o PID e respondeu ao console. O catálogo permaneceu idêntico após a parada das duas instâncias.
 - O teste de jogos usou arquivos locais e bloqueou a saída HTTPS das JVMs. A consulta à chave pública do Yggdrasil falhou. Autenticação, entrada de jogadores e desempenho sob carga continuam sem validação nesta rodada.
 
-## Antes da publicação
+## Homologação no Arch Linux com QEMU
 
-Executar o fluxo de validação do Hub com `validate_hub_install=true` e `create_release=false` na revisão candidata. A VM deve confirmar instalação, atualização e reutilização do controlador com sudo, preservação dos diretórios de instâncias, inventário de pacotes, cotas de cgroup, serviços e restauração após reiniciar. O teste usa uma segunda compilação da mesma revisão apenas como origem da atualização. Ela fica fora dos artefatos de publicação.
+A [segunda execução, 52202237287](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52202237287), concluiu todas as etapas com sucesso. O checkout e os dois pacotes identificaram a revisão `2b8a62ba7c228f5e79eb01252c7d527e58e7ff80`. A branch de validação executou apenas o job da VM, sem publicar release. Os [diagnósticos da VM](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52202237287/artifacts/18013335860) têm retenção de 14 dias.
 
-O teste de VM preserva os pacotes durante o trecho guiado e não altera o hardware físico. Conferir separadamente um host representativo antes de recomendar ajustes específicos de CPU ou disco. A reserva mínima de 512 MiB destina-se ao sistema, Hub e auxiliares. O orçamento disponível para jogos é calculado à parte.
+- Passaram os 17 testes de instâncias e a leitura do systemd com serviço ativo e inativo.
+- O assistente passou nos quatro cenários de pular, preparar, atualizar e reutilizar a cópia administrativa. O teste conferiu proprietário, permissões, conteúdo, preservação dos marcadores de duas instâncias e inventário de pacotes. A atualização usou duas compilações distintas da mesma revisão.
+- Passaram a proteção contra instalação com serviço de jogo ativo, a transação do pacman, a repetição sem alterações, o provisionamento e a verificação do perfil efetivo do systemd. Após reiniciar, a VM confirmou o timer e a restauração do mundo de teste.
+
+| Limite de RAM do cgroup | Cota de CPU | RSS do controlador | Reserva do host | Teto de partida |
+|---|---|---|---|---|
+| 1536 MiB | 75% | 10,5 MiB | 512 MiB | 1024 MiB |
+| 2048 MiB | 150% | 10,5 MiB | 512 MiB | 1536 MiB |
+
+O RSS mede o processo do controlador durante o diagnóstico. A reserva cobre sistema, Hub e auxiliares. Os tetos são orçamentos calculados. Desempenho com jogadores e ajustes específicos de CPU e disco em hardware físico continuam fora do escopo desta VM.
 
 ## Primeira execução no Arch com QEMU
 
-A [execução 52199473448](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52199473448) testou a revisão `4db2da90137bdc3f8fa38de59242a6c328263c16`. **Homologação pendente.** O job terminou com código 124 após atingir o limite de 180 segundos no diálogo de instalação administrativa.
+A [execução 52199473448](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52199473448) testou a revisão `4db2da90137bdc3f8fa38de59242a6c328263c16`. **Primeira tentativa interrompida.** O job terminou com código 124 após atingir o limite de 180 segundos no diálogo de instalação administrativa.
 
 - Passaram a inicialização da VM, os 17 testes de instâncias, a leitura real do systemd com serviço ativo e inativo, a instalação rápida repetida e a opção de pular a preparação.
 - O assistente informou que instalou e verificou o controlador. A resposta de saída já havia sido enviada pelo teste antes do sudo. Na revisão final, o assistente ficou aguardando entrada. A execução não chegou à conferência externa da cópia administrativa.
 - O teste agora sincroniza as respostas com as perguntas no terminal, inclusive quando o host pula as etapas opcionais. A simulação local passou pelos quatro caminhos de pular, preparar, atualizar e reutilizar.
-- A próxima execução precisa confirmar a correção no Arch e completar a atualização administrativa, os testes sob cotas de cgroup, a transação do pacman, o provisionamento de serviços e a restauração após reiniciar. Nenhuma release foi gerada.
