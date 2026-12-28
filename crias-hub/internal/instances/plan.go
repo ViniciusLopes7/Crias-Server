@@ -132,3 +132,6 @@ func (f Fleet) Switch(id string) (Plan, error) {
 	plan.Start = id
 	return plan, nil
 }
+
+// ValidID checks the same identifier syntax used by fleet validation.
+func ValidID(id string) bool { return idPattern.MatchString(id) }

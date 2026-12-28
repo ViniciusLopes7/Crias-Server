@@ -113,3 +113,18 @@ func TestUsageToggle(t *testing.T) {
 		t.Fatal("disabled")
 	}
 }
+
+func TestSwitchRequiresVisibleConfirmation(t *testing.T) {
+	for _, width := range []int{40, 90} {
+		m := liveModel{fleet: instances.Demo().Fleet, index: 1, selectStart: true}
+		next, cmd := m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+		m = next.(liveModel)
+		if cmd != nil || m.busy || m.selectStart || (m.pending == "start") != (width == 90) {
+			t.Fatal(m.pending)
+		}
+		next, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
+		if next.(liveModel).pending != "" {
+			t.Fatal("resize must clear confirmation")
+		}
+	}
+}

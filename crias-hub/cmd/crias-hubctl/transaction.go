@@ -129,6 +129,16 @@ func imageTransaction(action, root, storeName, linkName string, apply bool, buil
 			active = "none"
 		}
 	}
+	if action == "native-detach" {
+		if err = registerHub(root, true); err != nil {
+			return err
+		}
+		if err = os.Remove(dst); err != nil {
+			return err
+		}
+		fmt.Println("Hub local desativado. Reinstale na mesma pasta para reutilizar os dados.")
+		return safefs.SyncDir(base)
+	}
 	if action == "native-verify" {
 		return nil
 	}

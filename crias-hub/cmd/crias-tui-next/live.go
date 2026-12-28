@@ -25,6 +25,7 @@ type liveState struct {
 	closed    bool
 }
 type liveModel struct {
+	selectStart          bool
 	hostView             []string
 	tuning               instances.TunePlan
 	backupPanel          backupResult
@@ -298,7 +299,11 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = v.Width, v.Height
 		if !m.busy {
 			m.pending = ""
+			if m.selectStart && m.width >= 64 && m.height >= 17 {
+				m.pending = "start"
+			}
 		}
+		m.selectStart = false
 	case tea.KeyPressMsg:
 		k := v.String()
 		if m.busy {
@@ -696,7 +701,7 @@ func (m liveModel) View() tea.View {
 	v.AltScreen = true
 	return v
 }
-func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly bool, wizard packScreen) error {
+func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly bool, wizard packScreen, selected string) error {
 	dir, err := os.MkdirTemp("", "hub-modrinth-")
 	if err != nil {
 		return err
@@ -705,6 +710,15 @@ func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *i
 	state := &liveState{java: j, downloads: dir}
 	model := liveModel{state: state, fleet: f, proposal: proposal, services: hostOnly, hostOnly: hostOnly, busy: hostOnly}
 	model.pack = wizard
+	if selected != "" {
+		for i, s := range f.Servers {
+			if s.ID == selected {
+				model.index = i
+				model.selectStart = true
+				break
+			}
+		}
+	}
 	if hostOnly {
 		model.msg = "Consultando systemd..."
 	}

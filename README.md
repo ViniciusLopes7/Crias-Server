@@ -2,6 +2,8 @@
 
 O Hub Go C03 RC4 administra servidores Minecraft e Terraria no Arch Linux x86-64. O painel e o controlador são os dois executáveis do produto. Java é necessário para Minecraft. O tModLoader requer .NET compatível.
 
+A [CLI unificada em Go](docs/hub-cli.md) está na branch de desenvolvimento. Em builds com essa mudança, digite `hub` para abrir o painel e use Tab para completar ações e nomes de instâncias. A pré-release abaixo é anterior à CLI.
+
 ## Instalação rápida
 
 Use uma conta comum no Arch Linux x86-64 com `curl` e `sha256sum`. O comando baixa a [pré-release C03 RC4](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc4) em uma pasta nova, confere o SHA-256 e abre o assistente. Execute sem sudo.

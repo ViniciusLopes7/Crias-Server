@@ -120,6 +120,7 @@ func quickInstall(args []string) error {
 	root := f.String("root", filepath.Join(home, ".local/share/crias-hub"), "pasta privada do Hub")
 	update := f.Bool("update", false, "atualizar instalação existente")
 	guided := f.Bool("guided", false, "abrir a primeira instalação guiada")
+	noShell := f.Bool("no-shell", false, "não registrar hub e Tab no terminal")
 	noOpen := f.Bool("no-open", false, "instalar sem abrir o painel")
 	if err = f.Parse(args); err != nil {
 		return err
@@ -151,6 +152,13 @@ func quickInstall(args []string) error {
 	area := filepath.Join(*root, "instances")
 	ctl := filepath.Join(*root, "native/bin", controller)
 	fmt.Printf("Hub instalado em %q\nMenu: %q welcome -root %q\nPainel: %q --instances %q live auto\n", *root, ctl, *root, tui, area)
+	if !*noShell {
+		if e := registerHub(*root, false); e != nil {
+			fmt.Fprintf(os.Stderr, "Integração do terminal incompleta: %v. Use %q welcome -root %q.\n", e, ctl, *root)
+		} else {
+			fmt.Println("Abra outro terminal e digite hub. Use Tab para completar comandos e instâncias. Agora: ~/.local/bin/hub")
+		}
+	}
 	if *noOpen || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return nil
 	}
@@ -167,6 +175,7 @@ func welcome(args []string) error {
 		return err
 	}
 	f := flag.NewFlagSet("welcome", flag.ContinueOnError)
+	direct := f.String("choice", "", "atalho de menu")
 	guided := f.Bool("guided", false, "abrir a primeira instalação guiada")
 	root := f.String("root", filepath.Join(home, ".local/share/crias-hub"), "raiz do Hub")
 	if err = f.Parse(args); err != nil {
@@ -191,22 +200,53 @@ func welcome(args []string) error {
 		}
 		return strings.TrimSpace(in.Text())
 	}
-	choice := "0"
-	var seed []string
-	if !*guided {
-		fmt.Println("0  Primeira instalação guiada")
+	if *guided || *direct != "" {
+		return welcomeChoice(*root, *direct, *guided, h, ask, in)
+	}
+	for {
+		fmt.Println("\n0  Primeira instalação guiada")
 		fmt.Println("1  Nova instância Minecraft ou modpack")
 		fmt.Println("2  Painel de instâncias Minecraft")
 		fmt.Println("3  Terraria dedicado")
 		fmt.Println("4  Recursos e otimização do host")
 		fmt.Println("5  Otimizar o servidor dedicado")
 		fmt.Println("6  Auditar serviços, timers e espaço do host")
+		fmt.Println("7  Telemetria em tempo real")
+		fmt.Println("8  Serviços systemd")
+		fmt.Println("9  Todas as ações • backups, versões, arquivos, Modrinth e manutenção")
 		fmt.Println("Enter  Sair")
-		choice = ask("Opção")
+		choice := ask("Opção")
+		if choice == "" || choice == "q" {
+			return in.Err()
+		}
+		switch choice {
+		case "7":
+			err = unified(*root, []string{"monitor"})
+		case "8":
+			err = unified(*root, []string{"services"})
+		case "9":
+			err = toolbox(*root, ask)
+			if _, e := os.Lstat(filepath.Join(*root, "native")); os.IsNotExist(e) {
+				return nil
+			}
+		default:
+			err = welcomeChoice(*root, choice, false, h, ask, in)
+		}
+		if err != nil {
+			fmt.Printf("Aviso: %q\n", err.Error())
+		}
+	}
+}
+
+func welcomeChoice(root string, choice string, guided bool, h instances.ResourceReport, ask func(string) string, in *bufio.Scanner) error {
+	var err error
+	var seed []string
+	if guided {
+		choice = "0"
 	}
 	if choice == "0" {
 		_, archErr := os.Stat("/etc/arch-release")
-		w := firstWizard{ask: ask, run: runHost, arch: archErr == nil, root: *root}
+		w := firstWizard{ask: ask, run: runHost, arch: archErr == nil, root: root}
 		choice, seed, err = w.start(h)
 		if err != nil || in.Err() != nil {
 			return errors.Join(err, in.Err())
@@ -226,14 +266,18 @@ func welcome(args []string) error {
 		}
 		return runtimeTuning([]string{"-profile", choice})
 	case "1", "2":
-		tui := filepath.Join(*root, "native/bin", binary)
+		tui := filepath.Join(root, "native/bin", binary)
 		mode := "live"
 		if choice == "1" {
 			mode = "setup"
 		}
-		return syscall.Exec(tui, append([]string{tui, "--instances", filepath.Join(*root, "instances"), mode, "auto"}, seed...), os.Environ())
+		argv := append([]string{"--instances", filepath.Join(root, "instances"), mode, "auto"}, seed...)
+		if guided {
+			return syscall.Exec(tui, append([]string{tui}, argv...), os.Environ())
+		}
+		return child(tui, argv...)
 	case "3":
-		dir := filepath.Join(*root, "terraria")
+		dir := filepath.Join(root, "terraria")
 		if _, err = os.Lstat(dir); err == nil {
 			return panel([]string{"-game", "terraria", "-dir", dir})
 		} else if !os.IsNotExist(err) {
@@ -259,7 +303,7 @@ func welcome(args []string) error {
 		if err = gameInstall("setup", append(opts, "-confirm", plan.Confirm), os.Stdout); err != nil {
 			return err
 		}
-		fmt.Printf("Para iniciar: %q terraria-launch -dir %q -exec\n", filepath.Join(*root, "native/bin", controller), dir)
+		fmt.Printf("Para iniciar: %q terraria-launch -dir %q -exec\n", filepath.Join(root, "native/bin", controller), dir)
 		return nil
 	case "", "q":
 		return in.Err()
