@@ -14,7 +14,7 @@ install -m 700 "${CRIAS_HUB_QUICK:?}" "$stage/crias-install"
 install -m 700 "$CRIAS_HUB_TUI" "$stage/crias-tui-next"
 install -m 700 "$CRIAS_HUB_SYSTEMD_TEST" "$stage/hub-systemd.test"
 install -m 700 "${CRIAS_HUB_INSTANCES_TEST:?}" "$stage/hub-instances.test"
-cp "$here"/hub-{install,guest}.sh "$stage/"
+cp "$here"/hub-{install,guest,cli}.sh "$stage/"
 cd "$stage"
 sha256sum crias-* hub-* > SHA256SUMS
 sha=$(sha256sum crias-hubctl | cut -d' ' -f1)
@@ -24,7 +24,7 @@ guest 'cd /tmp && sha256sum --quiet -c SHA256SUMS && ./crias-hubctl arch-validat
     exit 1
 }
 jq -e --arg rev "${GITHUB_SHA:?}" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$logs/arch-report.json"
-probes=(Modes Conflicts Profile SessionTuning VoiceIsolation UpdateRollback InterruptedUpdateReopen UpdatePublicationGuard PackReplacement PreviewUpdate PreviewRenames VolumePeaks Recovery ConfigRollbackRestoresBaseline ConfigureIsolation NativeConfigConflictBeforeJVM ResidualCleanup)
+probes=(Modes Conflicts Profile SessionTuning VoiceIsolation UpdateRollback InterruptedUpdateReopen UpdatePublicationGuard PackReplacement PreviewUpdate PreviewRenames VolumePeaks PreviewImportedSettings ConfigMerge ConfigNestedLink RestartUnderPressure Recovery ConfigRollbackRestoresBaseline ConfigureIsolation NativeConfigConflictBeforeJVM ResidualCleanup)
 pattern=$(IFS='|'; echo "${probes[*]}")
 guest "cd /tmp && ./hub-instances.test -test.v -test.timeout=90s -test.run '^Test($pattern)$'" 2>&1 | tee "$logs/hub-instances.log"
 for probe in "${probes[@]}"; do

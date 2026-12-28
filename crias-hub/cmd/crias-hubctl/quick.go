@@ -204,7 +204,7 @@ func welcome(args []string) error {
 		return welcomeChoice(*root, *direct, *guided, h, ask, in)
 	}
 	for {
-		summary := fmt.Sprintf("%s  •  %d MiB livres  •  jogos até %d MiB", h.Tier, h.AvailableMiB, h.GameBudgetMiB)
+		summary := fmt.Sprintf("%s  •  partida agora %d MiB  •  jogos até %d MiB", h.Tier, h.StartBudget(), h.GameBudgetMiB)
 		choice := pick("Início", summary, homeMenu, ask)
 		if choice == "" || choice == "q" {
 			return in.Err()

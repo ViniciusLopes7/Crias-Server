@@ -265,7 +265,7 @@ jobs:
           "$RUNNER_TEMP/crias-hubctl" native-pack -dir "$RUNNER_TEMP/seed" -output "$RUNNER_TEMP/seed/previous.zip"
           python3 ../tests/hub-contracts.py
           go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
-          go test -mod=readonly ./cmd/crias-tui-next ./internal/instances ./internal/provision
+          go test -mod=readonly ./cmd/crias-tui-next ./internal/...
           go test -mod=readonly -c -trimpath -o "$RUNNER_TEMP/hub-instances.test" ./internal/instances
           echo "CRIAS_HUB_INSTANCES_TEST=$RUNNER_TEMP/hub-instances.test" >> "$GITHUB_ENV"
           echo "CRIAS_HUB_TUI=$RUNNER_TEMP/crias-tui-next" >> "$GITHUB_ENV"
@@ -277,7 +277,12 @@ jobs:
           ../crias-hubctl native-pack -dir "$RUNNER_TEMP" -output hub-native.zip
           ../crias-hubctl quick-pack -file hub-native.zip -output crias-install
           sha256sum crias-install > crias-install.sha256
+          export HOME="$RUNNER_TEMP/hub-smoke-home" PATH=/usr/bin:/bin
+          mkdir -m700 "$HOME"
           PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/test-quick" -no-open
+          bash "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" seed
+          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/test-quick" -update -no-open
+          bash "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" verify
           cmp ../crias-tui-next ../test-quick/native/bin/crias-tui-next
           cmp ../crias-hubctl ../test-quick/native/bin/crias-hubctl
       - name: Boot and test Arch VM
@@ -294,6 +299,9 @@ jobs:
           grep -Fx 'PASS: quick installer and cgroup tuning' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
+          grep -F 'PASS: recovered Java probe through host-start' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
+          grep -Fx 'PASS: Minecraft probe after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
+          grep -Fx 'PASS: RC5 CLI, completion, worlds, settings and backup' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
           grep -Fx 'PASS: timer and restored world after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
           jq -e --arg rev "$GITHUB_SHA" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$RUNNER_TEMP/crias-qemu-artifacts/arch-report.json"
       - name: Retain native ZIP for release

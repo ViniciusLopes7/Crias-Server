@@ -53,3 +53,23 @@ func TestUnitLaunchMatchesDBus(t *testing.T) {
 		t.Fatal("wrong JVM")
 	}
 }
+
+func TestRestartUnderPressure(t *testing.T) {
+	r := ResourceReport{Hardware: Hardware{MemoryMiB: 2048, CPUPercent: 100}, AvailableMiB: 1100, GameBudgetMiB: 1536}
+	s := Server{Limit: 1024, CPU: 100}
+	if _, e := serviceAction("start", r, s); e == nil {
+		t.Fatal("cold start without margin")
+	}
+	if op, e := serviceAction("restart", r, s); e != nil || op != "try-restart" {
+		t.Fatal(op, e)
+	}
+	for _, bad := range []Server{{Limit: 1024, CPU: 101}, {Limit: 1537, CPU: 100}} {
+		if _, e := serviceAction("restart", r, bad); e == nil {
+			t.Fatal("restart outside host limits", bad)
+		}
+	}
+	r.AvailableMiB = 1800
+	if op, e := serviceAction("restart", r, s); e != nil || op != "restart" {
+		t.Fatal(op, e)
+	}
+}

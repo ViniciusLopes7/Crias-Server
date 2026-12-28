@@ -54,5 +54,10 @@ func (s *Store) Diagnose(id string) ([]Check, error) {
 		space = fmt.Errorf("menos de 1 GiB livre")
 	}
 	add("Espaço local", space)
+	host, err := Resources()
+	if err == nil {
+		err = host.CheckStart(spec.Limit, spec.CPU)
+	}
+	add("RAM e CPU para iniciar agora", err)
 	return checks, nil
 }

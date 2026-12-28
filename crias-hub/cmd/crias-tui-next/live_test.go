@@ -155,3 +155,12 @@ func TestLiveHelpAndProgress(t *testing.T) {
 		t.Fatal(m.View().Content)
 	}
 }
+
+func TestSmallHostProfile(t *testing.T) {
+	for _, mem := range []int{1024, 1536, 2048, 4096} {
+		s := fitProfile(instances.Server{Limit: 2048, Heap: 1024, CPU: 150}, instances.Budget{Memory: mem, CPU: 75})
+		if s.Limit != min(mem, 2048) || s.Heap < 512 || s.Limit-s.Heap < 512 || s.CPU != 75 {
+			t.Fatal(s)
+		}
+	}
+}

@@ -91,3 +91,35 @@ func TestPreviewCountsGeneratedFiles(t *testing.T) {
 		t.Fatal(lines, err)
 	}
 }
+
+func TestPreviewImportedSettings(t *testing.T) {
+	s := fixtureStore(t)
+	a := s.Entries["alpha"]
+	a.Pack = nil
+	root, err := s.Path("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"serverconfig/test.toml", "kubejs/config/test.json", "kubejs/server_scripts/test.js"} {
+		configPut(t, root, name, "custom")
+	}
+	p := &Proposal{Spec: a.Server, Current: a.Current, Minecraft: "1.21"}
+	p.Java.Recommended = 21
+	lines, err := s.PreviewUpdate(t.Context(), p, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(lines, "\n")
+	for _, want := range []string{"Origem desconhecida", "Preservar kubejs/config/test.json", "Preservar serverconfig/test.toml"} {
+		if !strings.Contains(text, want) {
+			t.Fatal(text)
+		}
+	}
+	if strings.Contains(text, "server_scripts") {
+		t.Fatal(text)
+	}
+	a.Pack = []byte("{")
+	if _, err = s.PreviewUpdate(t.Context(), p, nil, 0); err == nil {
+		t.Fatal("accepted invalid metadata")
+	}
+}

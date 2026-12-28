@@ -85,7 +85,7 @@ var reportLabels = map[string]string{
 	"title": "Título", "description": "Descrição", "version": "Versão", "Active": "Ativo", "Loaded": "Carregado", "State": "Estado",
 	"Unit": "Unidade", "Changes": "Alterações", "Applied": "Aplicado", "Confirm": "Código de confirmação", "confirm": "Código de confirmação",
 	"Before": "Antes", "After": "Depois", "Value": "Valor", "Packages": "Pacotes", "Processes": "Processos", "Archive": "Arquivo",
-	"Size": "Tamanho", "Dir": "Diretório", "File": "Arquivo", "Port": "Porta", "OK": "Verificado", "Message": "Mensagem",
+	"Size": "Tamanho", "Dir": "Diretório", "File": "Arquivo", "Port": "Porta", "OK": "Verificado", "Message": "Mensagem", "Issue": "Problema",
 }
 
 // Decode incrementally so large inventories never need a second object tree.
@@ -136,6 +136,10 @@ func renderJSON(w io.Writer, src io.Reader) error {
 			}
 			_, e = d.Token()
 			return e
+		}
+		if label == "Problema" && token == "" {
+			fmt.Fprintln(out, indent+"Estado  ·  OK")
+			return nil
 		}
 		text := fmt.Sprint(token)
 		switch token {

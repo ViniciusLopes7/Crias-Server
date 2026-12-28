@@ -32,10 +32,9 @@ func ControlService(ctx context.Context, s Server, action, confirmation string) 
 		if err != nil {
 			return systembus.UnitReport{}, err
 		}
-		if action == "start" {
-			if err = r.CheckStart(s.Limit, s.CPU); err != nil {
-				return systembus.UnitReport{}, err
-			}
+		action, err = serviceAction(action, r, s)
+		if err != nil {
+			return systembus.UnitReport{}, err
 		}
 		if err = systembus.CheckReservations(ctx, t, r.GameBudgetMiB, r.CPUPercent); err != nil {
 			return systembus.UnitReport{}, err
@@ -44,6 +43,17 @@ func ControlService(ctx context.Context, s Server, action, confirmation string) 
 	return systembus.Control(ctx, t, action)
 }
 
+// RestartUnit can also start a stopped service. If there is insufficient
+// headroom for a new JVM, let systemd restart only an already active one.
+func serviceAction(action string, r ResourceReport, s Server) (string, error) {
+	if err := r.CheckStart(s.Limit, s.CPU); err != nil {
+		if action == "restart" && s.Limit > 0 && s.Limit <= r.GameBudgetMiB && s.CPU > 0 && s.CPU <= r.CPUPercent {
+			return "try-restart", nil
+		}
+		return "", err
+	}
+	return action, nil
+}
 func (s Server) javaArgs() []string {
 	return append(s.heapArgs(), "-jar", "server.jar", "nogui")
 }

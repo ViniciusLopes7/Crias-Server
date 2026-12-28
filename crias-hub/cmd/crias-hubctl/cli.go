@@ -40,7 +40,7 @@ var actions = []hubAction{
 	{"versions", "ID", "Versões e tokens de backup"},
 	{"restore", "ID TOKEN", "Restaurar backup"},
 	{"rollback", "ID GERAÇÃO", "Reverter atualização de modpack"},
-	{"archive", "ID ZIP [TOKEN]", "Arquivar em ZIP"},
+	{"archive", "ID COFRE [TOKEN]", "Arquivar ZIP em pasta privada (0700)"},
 	{"export", "ID PASTA [TOKEN]", "Exportar instância"},
 	{"verify", "ZIP SHA256", "Verificar arquivo ZIP"},
 	{"recover", "PASTA_NOVA ZIP SHA256", "Recuperar ZIP em área separada"},

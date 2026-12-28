@@ -8,7 +8,24 @@ ctl=/usr/local/bin/crias-hubctl
 game=/opt/terraria-server
 vault=/var/lib/crias-terraria-backups
 timer=crias-terraria-backup.timer
+probe=minecraft@deploy-lab.service
+# Only the disposable guest opts into boot. Check the Java fixture's response.
+probe_ready() (
+    exec 3<>/dev/tcp/127.0.0.1/25565 || exit 1
+    printf '\x13\x00\xff\xff\xff\xff\x0f\x09127.0.0.1\x63\xdd\x01\x01\x00' >&3
+    timeout 5 tail -c +4 <&3 | jq -e '.version.name == "lab" and .version.protocol == 767'
+)
 if [[ "$1" == verify ]]; then
+    systemctl is-enabled "$probe"
+    for i in {1..60}; do
+        if probe_ready 2>/dev/null; then break; fi
+        sleep 1
+    done
+    systemctl is-active --quiet "$probe"
+    probe_ready
+    systemctl disable --now "$probe"
+    echo 'PASS: Minecraft probe after reboot'
+    runuser -u ci -- bash /usr/local/lib/crias-ci/hub-cli.sh verify
     systemctl is-enabled "$timer"
     systemctl is-active --quiet terraria.service
     systemctl is-active --quiet "$timer"
@@ -47,6 +64,7 @@ install -m 700 "$0" /root/hub-guest.sh
 cmp /tmp/crias-hubctl "$ctl"
 runuser -u ci -- env CRIAS_DEPLOY_GUEST=1 /tmp/hub-instances.test -test.v -test.run '^TestArchHostDeployment$' -test.timeout=4m | tee /tmp/hub-deployment.log
 grep -Fq -- '--- PASS: TestArchHostDeployment (' /tmp/hub-deployment.log
+systemctl enable "$probe"
 useradd -r -U -M terraria
 install -d -o terraria -g terraria -m 700 "$game" "$game/config" "$game/worlds"
 printf 'port=7777\n' > "$game/config/serverconfig.txt"

@@ -59,7 +59,7 @@ func waitJob(ctx context.Context, ch <-chan *dbus.Signal, path dbus.ObjectPath, 
 // Control uses a private connection so closing it also drops the subscription.
 func Control(parent context.Context, t Target, action string) (UnitReport, error) {
 	var zero UnitReport
-	method := map[string]string{"start": "StartUnit", "stop": "StopUnit", "restart": "RestartUnit"}[action]
+	method := map[string]string{"start": "StartUnit", "stop": "StopUnit", "restart": "RestartUnit", "try-restart": "TryRestartUnit"}[action]
 	if method == "" {
 		return zero, fmt.Errorf("ação inválida")
 	}
@@ -102,6 +102,9 @@ func dispatch(ctx context.Context, mgr caller, ch <-chan *dbus.Signal, t Target,
 	r := rows[0]
 	if method == "StopUnit" && r.Active == "inactive" || method != "StopUnit" && r.Active == "active" && r.Sub == "running" {
 		return r, nil
+	}
+	if method == "TryRestartUnit" && r.Active == "inactive" {
+		return zero, fmt.Errorf("%s inativo e sem recursos para nova partida", t.Unit)
 	}
 	return zero, fmt.Errorf("estado inesperado de %s: %s/%s", t.Unit, r.Active, r.Sub)
 }

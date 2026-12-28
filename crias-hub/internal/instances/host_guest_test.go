@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Opt-in in the disposable Arch VM only. Never start a game or contact Mojang.
@@ -99,6 +100,18 @@ func TestArchHostDeployment(t *testing.T) {
 	}()
 	run(profile, "sudo", "-n", ctl, "host-start", "-confirm", p.Confirm)
 	run(nil, "systemctl", "is-active", "--quiet", s.Unit())
+	// Only interrupt the synthetic Java service in this disposable guest.
+	run(nil, "sudo", "-n", "systemctl", "kill", "--signal=SIGKILL", s.Unit())
+	for i := 0; i < 50; i++ {
+		if strings.TrimSpace(string(run(nil, "systemctl", "show", "-p", "ActiveState", "--value", s.Unit()))) == "failed" {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	run(nil, "systemctl", "is-failed", "--quiet", s.Unit())
+	run(nil, "sudo", "-n", "systemctl", "reset-failed", s.Unit())
+	run(profile, "sudo", "-n", ctl, "host-start", "-confirm", p.Confirm)
+	t.Log("PASS: recovered Java probe through host-start")
 }
 
 const guestJava = `import java.net.*;
@@ -143,6 +156,14 @@ func TestArchTuning(t *testing.T) {
 	real, err := Resources()
 	if err != nil || real.Hardware != r.Hardware || !r.CgroupV2 || r.MemoryMiB != m || r.CPUPercent != c || r.AvailableMiB <= 0 || r.AvailableMiB > m {
 		t.Fatal(real, err)
+	}
+	raw, err = exec.CommandContext(t.Context(), ctl, "hub", "profile", "quota-probe").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var proposed Server
+	if err = json.Unmarshal(raw, &proposed); err != nil || proposed.Limit != r.GameBudgetMiB || proposed.CPU != c || proposed.Heap+512 > proposed.Limit {
+		t.Fatalf("perfil fora da cota: %s (%v)", raw, err)
 	}
 	snapshot, err := exec.CommandContext(t.Context(), ctl, "host-tuning").Output()
 	if err != nil {

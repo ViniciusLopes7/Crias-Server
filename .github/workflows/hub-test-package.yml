@@ -70,7 +70,7 @@ jobs:
           go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
           cp "$RUNNER_TEMP/hub-package/bin/crias-hubctl" "$native/"
           for tool in crias-hubctl crias-tui-next; do
-            PATH=/nonexistent "$native/$tool" --version | grep -Fx "$tool C03 RC4 $EXPECTED_SHA"
+            PATH=/nonexistent "$native/$tool" --version | grep -Fx "$tool C03 RC5 $EXPECTED_SHA"
           done
           "$native/crias-hubctl" native-pack -dir "$native" -output "$RUNNER_TEMP/hub-package/hub-native.zip"
           go version -m "$RUNNER_TEMP/hub-package/bin/crias-hubctl" > "$RUNNER_TEMP/hub-package/evidence/installer-build.txt"
@@ -136,7 +136,7 @@ jobs:
             tests/hub-gum-negative-test.py tests/hub-vm-validation-test.py \
             tests/docs-links-test.py "$package/reference/tests/"
           cp crias-hub/go.mod crias-hub/go.sum "$package/reference/crias-hub/"
-          cp docs/hub-rc.md docs/hub-offline.md docs/hub-paridade.md docs/hub-arch.md docs/hub-c03-host-validation.md docs/hub-c00-gum-protocol.md \
+          cp docs/hub-rc5.md docs/hub-offline.md docs/hub-paridade.md docs/hub-arch.md docs/hub-c03-host-validation.md docs/hub-c00-gum-protocol.md \
             docs/hub-c03-metrics.md "$package/reference/docs/"
           printf '%s\n' "$sha" > "$package/SOURCE_COMMIT"
           printf '%s\n' "$GITHUB_RUN_ID" > "$package/WORKFLOW_RUN"
@@ -230,16 +230,16 @@ jobs:
           unzip -q hub-native.zip -d extracted
           for tool in crias-hubctl crias-tui-next; do
             cmp "extracted/bin/$tool" "$RUNNER_TEMP/hub-native/$tool"
-            PATH=/nonexistent "extracted/bin/$tool" --version | grep -Fx "$tool C03 RC4 $GITHUB_SHA"
+            PATH=/nonexistent "extracted/bin/$tool" --version | grep -Fx "$tool C03 RC5 $GITHUB_SHA"
           done
           rm -r extracted
-          cp "$GITHUB_WORKSPACE/docs/hub-rc.md" README.md
+          cp "$GITHUB_WORKSPACE/docs/hub-rc5.md" README.md
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
 
       - name: Upload native candidate without publishing a release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: crias-hub-c03-rc4-linux-amd64-${{ github.sha }}
+          name: crias-hub-c03-rc5-linux-amd64-${{ github.sha }}
           path: ${{ runner.temp }}/hub-rc/
           if-no-files-found: error
           retention-days: 7

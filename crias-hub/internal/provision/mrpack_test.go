@@ -1,6 +1,7 @@
 package provision
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/json"
@@ -207,5 +208,32 @@ func TestReuseVerifiedMods(t *testing.T) {
 				t.Fatal(e, calls, p.report)
 			}
 		})
+	}
+}
+
+func TestStreamOverride(t *testing.T) {
+	body := strings.Repeat("abc", 40000)
+	data := packFixture(t, nil, nil, map[string]string{"overrides/kubejs/config/test.json": body})
+	p, err := planPack(&GameSpec{Game: "minecraft"}, data, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := p.overrides["kubejs/config/test.json"]
+	if f == nil {
+		t.Fatal("missing override")
+	}
+	var out strings.Builder
+	buf := make([]byte, 1024)
+	if err := streamOverride(t.Context(), f, &out, buf); err != nil || out.String() != body {
+		t.Fatal(err, out.Len())
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := streamOverride(ctx, f, io.Discard, buf); err != context.Canceled {
+		t.Fatal(err)
+	}
+	f.CRC32 ^= 1
+	if err := streamOverride(t.Context(), f, io.Discard, buf); err == nil {
+		t.Fatal("accepted bad CRC")
 	}
 }

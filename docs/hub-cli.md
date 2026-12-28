@@ -65,3 +65,9 @@ O instalador cria o link `~/.local/bin/hub` apontando para a instalação ativa,
 - Se houver conflito com outro executável chamado hub ou com arquivos de inicialização protegidos, confira o aviso. Use `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" hub` como alternativa.
 - `hub uninstall` desativa a instalação local mediante confirmação. Preserva os dados, as imagens instaladas, a cópia administrativa e os serviços do sistema. Reinstale na mesma raiz para recuperar o acesso.
 - Os comandos avançados continuam acessíveis por `hub ctl --help` e `hub mc`. Para consultar JSON, use `hub mc list`. Operações administrativas privilegiadas continuam usando a cópia protegida do controlador.
+
+## Perfis e arquivos na RC5
+
+Use `hub profile NOME` para sugerir um perfil com as cotas detectadas. A memória disponível para iniciar uma JVM pode cair enquanto outros serviços estiverem ativos. Confira o diagnóstico no painel antes de iniciar outra instância.
+
+Em `hub archive ID COFRE [TOKEN]`, informe o caminho de uma pasta privada existente com permissão `0700`. O Hub gera o nome do ZIP e retorna o SHA-256. Use `hub verify ZIP SHA256` com o caminho do arquivo gerado. Guarde uma cópia verificada fora do disco do servidor.

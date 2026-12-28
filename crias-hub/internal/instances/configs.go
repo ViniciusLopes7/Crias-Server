@@ -14,13 +14,44 @@ import (
 	"unicode/utf8"
 )
 
+var configRoots = [...]string{"config", "defaultconfigs", "serverconfig", "kubejs/config"}
+
+// ConfigPath limits the three-way merge to configuration trees. Loader scripts,
+// mods and other package content must come from the reviewed distribution.
+func ConfigPath(name string) bool {
+	for _, dir := range configRoots {
+		if strings.HasPrefix(name, dir+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // Record the package defaults before the JVM or a local edit changes them.
 // A nil map identifies installations made before defaults were recorded.
 func configFiles(ctx context.Context, root, world string) (map[string]string, error) {
 	files := map[string]string{}
-	for _, dir := range []string{"config", "defaultconfigs"} {
-		if dir == world {
+	buf := make([]byte, 32<<10)
+	for _, dir := range configRoots {
+		top, _, nested := strings.Cut(dir, "/")
+		if top == world {
 			continue
+		}
+		// WalkDir protects its root, but not intermediate path components.
+		if nested {
+			info, err := os.Lstat(filepath.Join(root, top))
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !info.IsDir() {
+				return nil, fmt.Errorf("diretório de configuração inválido: %s", top)
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
 		base := filepath.Join(root, dir)
 		err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
@@ -44,7 +75,7 @@ func configFiles(ctx context.Context, root, world string) (map[string]string, er
 			if err != nil {
 				return err
 			}
-			digest, err := copyFile(ctx, p, "", info)
+			digest, err := copyBuffered(ctx, p, "", info, buf)
 			if err != nil {
 				return fmt.Errorf("%q: %w", n, err)
 			}

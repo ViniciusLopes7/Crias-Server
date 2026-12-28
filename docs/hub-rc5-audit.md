@@ -1,0 +1,35 @@
+# C03 RC5 em validação
+
+A pré-release pública continua na RC4. O instalador da [branch de desenvolvimento](hub-cli.md) registra o atalho e a conclusão de comandos. Em um novo Bash, abra o painel com `hub` ou digite `hub backup ` e pressione Tab para listar as instâncias.
+
+## O que muda
+
+- O painel e `hub profile` usam o mesmo cálculo para reduzir o perfil às cotas de CPU e RAM do host. O diagnóstico confere a folga para uma nova JVM. Se faltar memória disponível, o Hub só tenta reiniciar uma unidade já ativa dentro das cotas.
+- Em um host de 1536 MiB com reserva de 512 MiB, sobram até 1024 MiB para o jogo, incluindo a memória da JVM fora do heap. A reserva é uma regra de planejamento. O consumo real depende do sistema, dos serviços e do modpack.
+- A atualização compara os valores originais, os ajustes locais e a nova distribuição em `config`, `defaultconfigs`, `serverconfig` e `kubejs/config`. Uma alteração incompatível com a base registrada bloqueia a substituição. Em importações sem histórico, revise a prévia e mantenha um backup. Scripts e mods antigos ficam fora dessa cópia de configurações.
+- A verificação e a extração dos arquivos de sobreposição do MRPack usam blocos de 32 KiB e conferem tamanho e CRC. Esse valor cobre o buffer de leitura. O pacote e os downloads ainda consomem memória adicional.
+
+## Evidências do sandbox
+
+- A suíte Go passou em 286 testes de primeiro nível. Quatro testes dependem da VM. Também foram verificados conflitos, cancelamento, recuperação de atualização interrompida, espaço em disco, limites de recursos e isolamento.
+- Instalação sem ferramentas no PATH, repetição da instalação e atualização a partir da revisão de desenvolvimento anterior à RC5. O teste usou dois mundos sintéticos, arquivos de configuração distintos e um backup arquivado e verificado por SHA-256. O instalador público da tag RC4 não participou do teste.
+- Terminal interativo com menus, troca de seleção, ajuda, cancelamento, redimensionamento e modo texto. Verificação estática da unidade gerada com `systemd-analyze verify` e dos dois workflows com `actionlint`.
+
+## Homologação pendente
+
+Na branch `feat/instances-lab`, executar o workflow CI manualmente uma vez com `validate_hub_install=true` e `create_release=false` após autorização. Conferir os registros de instalação, cotas e reinicialização.
+
+| Teste | Evidência esperada |
+| --- | --- |
+| TestArchGuided | Preparação opcional, atualização e reutilização do controlador |
+| TestArchHostDeployment | Implantação, falha induzida e recuperação confirmada por host-start |
+| TestRealSystemdReadOnly | Leitura de estados ativo e inativo |
+| TestArchTuning | Perfis com 1536 e 2048 MiB e cotas de CPU de 75% e 150% |
+
+Exigir mudança do identificador de boot, resposta da JVM sintética habilitada apenas na VM, acesso ao catálogo e ao backup pelo atalho instalado, temporizador ativo e restauração do mundo sintético do Terraria. Medir a carga com o modpack real no hardware de destino antes de definir a capacidade de produção.
+
+## Como interpretar falhas
+
+A imagem de teste é Arch Cloud com cloud-init. Ela permite validar pacman, systemd e o reboot, mas difere de um Arch Minimal instalado manualmente. O teste local sem PATH cobre o instalador autônomo. A resposta de status usa uma JVM sintética, sem carga de mundo real.
+
+A unidade Minecraft mantém `Restart=no`. Apenas o teste habilita `minecraft@deploy-lab.service` no boot. Em produção, confira `hub status alpha`, `hub logs alpha alerts` e `hub logs alpha boot`. Se a unidade estiver em falha, corrija a causa antes de limpar o estado com `sudo systemctl reset-failed minecraft@alpha.service` e usar `hub start alpha`. Substitua alpha pelo ID correto. O catálogo local não inicia servidores ao abrir um terminal.

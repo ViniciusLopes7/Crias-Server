@@ -90,6 +90,9 @@ func manage(args []string) error {
 	op := args[1]
 	a := args[2:]
 	var val string
+	if op == "switch" && len(a) == 2 && s.Entries[a[1]] == nil {
+		return fmt.Errorf("instância %q ausente • consulte hub list ou use hub install", a[1])
+	}
 	if len(s.Entries) == 0 && (op == "session" && len(a) == 1 || op == "live" && len(a) == 1 || op == "host" && len(a) == 0) {
 		if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 			return errors.New("nenhuma instância cadastrada • abra hub install em um terminal")
@@ -157,7 +160,14 @@ func manage(args []string) error {
 		if err != nil {
 			return err
 		}
-		return json.NewEncoder(os.Stdout).Encode(spec)
+		h, err := instances.DetectHardware()
+		if err != nil {
+			return err
+		}
+		if h.GameBudget() < 1024 {
+			return fmt.Errorf("Minecraft exige 1024 MiB após a reserva do host, disponíveis %d MiB", h.GameBudget())
+		}
+		return json.NewEncoder(os.Stdout).Encode(fitProfile(spec, instances.Budget{Memory: h.GameBudget(), CPU: h.CPUPercent}))
 	case (op == "clean-temp" || op == "compact") && (len(a) == 1 || len(a) == 3 && a[1] == "--confirm" && a[2] != ""):
 		confirm := ""
 		if len(a) == 3 {
@@ -264,7 +274,7 @@ func manage(args []string) error {
 			return fmt.Errorf("orçamento máximo %d MiB, use auto", h.GameBudget())
 		}
 		if err != nil || mem < 1024 {
-			return errors.New("informe orçamento MiB")
+			return fmt.Errorf("informe pelo menos 1024 MiB para Minecraft • orçamento do host %d MiB", h.GameBudget())
 		}
 		f := s.Fleet(mem)
 		f.Budget.CPU = h.CPUPercent

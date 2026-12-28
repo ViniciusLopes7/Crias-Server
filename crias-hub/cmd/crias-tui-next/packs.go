@@ -167,13 +167,7 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					m.msg = err.Error()
 					return m, nil
 				}
-				if m.fleet.Budget.Memory >= 1024 && m.fleet.Budget.Memory < spec.Limit {
-					spec.Limit = m.fleet.Budget.Memory
-					spec.Heap = max(512, spec.Limit-1024)
-				}
-				if m.fleet.Budget.CPU > 0 {
-					spec.CPU = min(spec.CPU, m.fleet.Budget.CPU)
-				}
+				spec = fitProfile(spec, m.fleet.Budget)
 				w.spec = spec
 				w.input = w.packInput
 				if w.source != 0 {
@@ -378,4 +372,16 @@ func setupScreen(args []string) (packScreen, error) {
 		return w, errors.New("use -version ou -mrpack")
 	}
 	return w, nil
+}
+
+// Keep generated profiles consistent between the wizard and hub profile.
+func fitProfile(s instances.Server, b instances.Budget) instances.Server {
+	if b.Memory >= 1024 && b.Memory < s.Limit {
+		s.Limit = b.Memory
+		s.Heap = max(512, s.Limit-1024)
+	}
+	if b.CPU > 0 {
+		s.CPU = min(s.CPU, b.CPU)
+	}
+	return s
 }

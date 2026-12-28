@@ -63,7 +63,7 @@ func TestGameReject(t *testing.T) {
 		}
 	}
 	checks, err := s.Diagnose("alpha")
-	if err != nil || len(checks) != 7 || checks[1].Issue == "" || checks[2].Issue == "" || checks[4].Issue == "" {
+	if err != nil || len(checks) != 8 || checks[7].Name != "RAM e CPU para iniciar agora" || checks[1].Issue == "" || checks[2].Issue == "" || checks[4].Issue == "" {
 		t.Fatal(checks, err)
 	}
 }

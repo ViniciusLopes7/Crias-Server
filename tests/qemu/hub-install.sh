@@ -9,7 +9,7 @@ lab="$(mktemp -d)"
 ctl="$lab/crias-hubctl"
 install -m 0700 /tmp/crias-hubctl "$ctl"
 printf '%s  %s\n' "$expected" "$ctl" | sha256sum -c -
-quick=$(runuser -u ci -- mktemp -d)
+quick=$(runuser -u ci -- sh -c 'mktemp -d "$HOME/crias-rc5.XXXXXXXX"')
 for pass in 1 2; do
     runuser -u ci -- env PATH=/nonexistent /tmp/crias-install -root "$quick" -no-open
     for tool in crias-hubctl crias-tui-next; do
@@ -34,10 +34,8 @@ grep -Fq 'Digite preparar' "$lab/guided-skip"
 # upgrade without downloading or publishing an older release.
 seed_hash=$(sha256sum /tmp/hub-seed.zip | cut -d' ' -f1)
 runuser -u ci -- /tmp/crias-hubctl native-update -root "$quick" -file /tmp/hub-seed.zip -sha256 "$seed_hash"
-runuser -u ci -- mkdir -m 700 -p "$quick/instances/alpha" "$quick/instances/beta"
-for id in alpha beta; do
-    runuser -u ci -- touch "$quick/instances/$id/$id.marker"
-done
+install -D -m755 /tmp/hub-cli.sh /usr/local/lib/crias-ci/hub-cli.sh
+runuser -u ci -- bash /usr/local/lib/crias-ci/hub-cli.sh seed
 guided install
 grep -Fq 'Controlador administrativo instalado e verificado.' "$lab/guided-install"
 test ! -L "$admin"
@@ -49,9 +47,7 @@ grep -Fq 'Controlador administrativo atualizado e verificado.' "$lab/guided-upgr
 cmp "$ctl" "$admin"
 test ! -L "$admin"
 test "$(stat -c '%u:%g:%a' "$admin")" = '0:0:755'
-for id in alpha beta; do
-    test -f "$quick/instances/$id/$id.marker"
-done
+runuser -u ci -- bash /usr/local/lib/crias-ci/hub-cli.sh verify
 echo 'PASS: guided admin upgrade and preserved catalog'
 inode=$(stat -c '%d:%i' "$admin")
 guided repeat

@@ -22,8 +22,10 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 	}
 	entry := s.Entries[p.Spec.ID]
 	var old PackIndex
-	if err = json.Unmarshal(entry.Pack, &old); err != nil {
-		return nil, err
+	if len(entry.Pack) > 0 {
+		if err = json.Unmarshal(entry.Pack, &old); err != nil {
+			return nil, err
+		}
 	}
 	local, err := configFiles(ctx, root, p.Spec.World)
 	if err != nil {
@@ -33,6 +35,7 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 	jar := func(n string) bool {
 		return strings.HasPrefix(n, "mods/") && strings.HasSuffix(strings.ToLower(n), ".jar")
 	}
+	buf := make([]byte, 32<<10)
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, e error) error {
 		if e != nil {
 			return e
@@ -69,7 +72,7 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 		}
 		defer f.Close()
 		h := sha512.New()
-		if _, e = io.Copy(h, interruptible{ctx, f}); e != nil {
+		if _, e = io.CopyBuffer(h, interruptible{ctx, f}, buf); e != nil {
 			return e
 		}
 		local[n] = fmt.Sprintf("%x", h.Sum(nil))
@@ -86,7 +89,11 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 			loader = strings.TrimSuffix(k, "-loader") + " " + v
 		}
 	}
-	lines := []string{fmt.Sprintf("Minecraft %s → %s", mc, p.Minecraft), fmt.Sprintf("Java recomendado %d → %d", major, p.Java.Recommended), "Anterior " + loader, fmt.Sprintf("Backup %.1f MiB | conteúdo novo %.1f MiB", float64(size)/(1<<20), float64(packBytes)/(1<<20))}
+	previous := []string{fmt.Sprintf("Minecraft %s → %s", mc, p.Minecraft), fmt.Sprintf("Java recomendado %d → %d", major, p.Java.Recommended), "Anterior " + loader}
+	if mc == "" {
+		previous = []string{fmt.Sprintf("Origem desconhecida → Minecraft %s | Java %d", p.Minecraft, p.Java.Recommended)}
+	}
+	lines := append(previous, fmt.Sprintf("Backup %.1f MiB | conteúdo novo %.1f MiB", float64(size)/(1<<20), float64(packBytes)/(1<<20)))
 	disk, err := previewSpace(root, p.File, size, carried, packBytes+runtime)
 	if err != nil {
 		return nil, err
@@ -138,7 +145,7 @@ func (s *Store) PreviewUpdate(ctx context.Context, p *Proposal, incoming map[str
 				label = "Removido"
 			}
 			mods = append(mods, label+" "+n)
-		} else if strings.HasPrefix(n, "config/") || strings.HasPrefix(n, "defaultconfigs/") {
+		} else if ConfigPath(n) {
 			if here == base {
 				continue
 			}

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -66,29 +67,74 @@ func InstallPack(ctx context.Context, s GameSpec, h instances.Hardware, file, ex
 		for _, f := range p.files {
 			p.report.Checksums[f.Path] = strings.ToLower(f.Hashes["sha512"])
 		}
+		buf := make([]byte, 32<<10)
 		for n, f := range p.overrides {
-			if !strings.HasPrefix(n, "mods/") && !strings.HasPrefix(n, "config/") && !strings.HasPrefix(n, "defaultconfigs/") {
+			if !strings.HasPrefix(n, "mods/") && !instances.ConfigPath(n) {
 				continue
 			}
 			if err := ctx.Err(); err != nil {
 				return InstallReport{}, err
 			}
-			in, err := f.Open()
-			if err != nil {
-				return InstallReport{}, err
+			h := sha256.New()
+			if strings.HasPrefix(n, "mods/") {
+				h = sha512.New()
 			}
-			b, err := safefs.Bounded(in, int64(f.UncompressedSize64))
-			if err = errors.Join(err, in.Close()); err != nil {
+			if err := streamOverride(ctx, f, h, buf); err != nil {
 				return InstallReport{}, err
 			}
 			if strings.HasPrefix(n, "mods/") {
-				p.report.Checksums[n] = fmt.Sprintf("%x", sha512.Sum512(b))
+				p.report.Checksums[n] = fmt.Sprintf("%x", h.Sum(nil))
 			} else {
-				p.report.Checksums[n] = fmt.Sprintf("[\"%x\", false]", sha256.Sum256(b))
+				p.report.Checksums[n] = fmt.Sprintf("[\"%x\", false]", h.Sum(nil))
 			}
 		}
 	}
 	return installDistribution(ctx, s, h, apply, p)
+}
+
+// Bound expanded override memory independently of ZIP entry size. Read to
+// EOF to verify the ZIP checksum before accepting even the preview.
+func streamOverride(ctx context.Context, f *zip.File, dst io.Writer, buf []byte) error {
+	if len(buf) == 0 {
+		return io.ErrShortBuffer
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	in, err := f.Open()
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	var total uint64
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		n, e := in.Read(buf)
+		total += uint64(n)
+		if total > f.UncompressedSize64 {
+			return zip.ErrFormat
+		}
+		if n > 0 {
+			wrote, err := dst.Write(buf[:n])
+			if err != nil {
+				return err
+			}
+			if wrote != n {
+				return io.ErrShortWrite
+			}
+		}
+		if e == io.EOF {
+			if total != f.UncompressedSize64 {
+				return io.ErrUnexpectedEOF
+			}
+			return nil
+		}
+		if e != nil {
+			return e
+		}
+	}
 }
 
 func packPath(n string) bool {
@@ -283,7 +329,7 @@ func (src officialSource) getMod(ctx context.Context, raw string, limit int64) (
 func (p *serverPack) write(ctx context.Context, stage string, src officialSource) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Hour)
 	defer cancel()
-	write := func(name string, b []byte) error {
+	write := func(name string, fill func(io.Writer) error) error {
 		if e := ctx.Err(); e != nil {
 			return e
 		}
@@ -295,8 +341,11 @@ func (p *serverPack) write(ctx context.Context, stage string, src officialSource
 		if e != nil {
 			return e
 		}
-		_, e = f.Write(b)
+		e = fill(f)
 		return errors.Join(e, f.Close())
+	}
+	writeBytes := func(name string, b []byte) error {
+		return write(name, func(w io.Writer) error { _, err := w.Write(b); return err })
 	}
 	var reuse *os.Root
 	if p.reuseDir != "" {
@@ -310,7 +359,7 @@ func (p *serverPack) write(ctx context.Context, stage string, src officialSource
 			return ctx.Err()
 		}
 		if b := verifiedLocalMod(reuse, item); b != nil {
-			if e := write(item.Path, b); e != nil {
+			if e := writeBytes(item.Path, b); e != nil {
 				return e
 			}
 			p.report.Reused++
@@ -326,28 +375,21 @@ func (p *serverPack) write(ctx context.Context, stage string, src officialSource
 		if int64(len(b)) != item.FileSize || !strings.EqualFold(fmt.Sprintf("%x", sha512.Sum512(b)), item.Hashes["sha512"]) {
 			return fmt.Errorf("integridade divergente: %q", item.Path)
 		}
-		if e = write(item.Path, b); e != nil {
+		if e = writeBytes(item.Path, b); e != nil {
 			return e
 		}
 	}
+	buf := make([]byte, 32<<10)
 	for name, f := range p.overrides {
-		in, e := f.Open()
-		if e != nil {
-			return e
-		}
-		b, e := safefs.Bounded(in, int64(f.UncompressedSize64))
-		if e = errors.Join(e, in.Close()); e != nil {
-			return e
-		}
-		if e = write(name, b); e != nil {
-			return e
+		if err := write(name, func(w io.Writer) error { return streamOverride(ctx, f, w, buf) }); err != nil {
+			return err
 		}
 	}
 	data, e := json.Marshal(p.report)
 	if e != nil {
 		return e
 	}
-	return write(".crias-pack.json", data)
+	return writeBytes(".crias-pack.json", data)
 }
 
 // Read the previous instance as an untrusted cache. Never link mutable files.

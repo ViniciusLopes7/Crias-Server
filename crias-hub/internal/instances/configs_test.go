@@ -41,7 +41,7 @@ func TestConfigMerge(t *testing.T) {
 	} {
 		t.Run(v.name, func(t *testing.T) {
 			base, src, dst := t.TempDir(), t.TempDir(), t.TempDir()
-			for _, n := range []string{"config/deep/one.toml", "defaultconfigs/two.json"} {
+			for _, n := range []string{"config/deep/one.toml", "defaultconfigs/two.json", "serverconfig/extra.toml", "kubejs/config/custom.json"} {
 				for dir, val := range map[string]string{base: v.base, src: v.local, dst: v.next} {
 					if val != "" {
 						configPut(t, dir, n, val)
@@ -49,6 +49,7 @@ func TestConfigMerge(t *testing.T) {
 				}
 			}
 			configPut(t, src, "mods/old.jar", "old")
+			configPut(t, src, "kubejs/server_scripts/old.js", "old")
 			meta := configMeta(t, base)
 			if v.base == "?" {
 				meta = nil
@@ -56,16 +57,16 @@ func TestConfigMerge(t *testing.T) {
 			err := mergeConfigs(t.Context(), src, dst, "world", meta, configMeta(t, dst))
 			want := v.want
 			if want == "!" {
-				if err == nil || !strings.Contains(err.Error(), "conflito em 2") {
+				if err == nil || !strings.Contains(err.Error(), "conflito em 4") {
 					t.Fatal(err)
 				}
 				want = v.next
 			} else if err != nil {
 				t.Fatal(err)
 			}
-			for _, n := range []string{"config/deep/one.toml", "defaultconfigs/two.json", "mods/old.jar"} {
+			for _, n := range []string{"config/deep/one.toml", "defaultconfigs/two.json", "serverconfig/extra.toml", "kubejs/config/custom.json", "mods/old.jar", "kubejs/server_scripts/old.js"} {
 				b, e := os.ReadFile(filepath.Join(dst, n))
-				if n == "mods/old.jar" || want == "" {
+				if n == "kubejs/server_scripts/old.js" || n == "mods/old.jar" || want == "" {
 					if !os.IsNotExist(e) {
 						t.Fatal(n, e)
 					}
@@ -183,4 +184,15 @@ func TestConfigRollbackRestoresBaseline(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(original, "mods/obsolete.jar", "defaultconfigs/new.toml")
+}
+
+func TestConfigNestedLink(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	configPut(t, outside, "config/secret", "x")
+	if err := os.Symlink(outside, filepath.Join(root, "kubejs")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := configFiles(t.Context(), root, "world"); err == nil {
+		t.Fatal("accepted linked parent")
+	}
 }

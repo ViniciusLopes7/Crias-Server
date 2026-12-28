@@ -45,7 +45,7 @@ func TestDispatch(t *testing.T) {
 		method, state, result string
 		pass                  bool
 	}{
-		{"StartUnit", "active", "done", true}, {"StopUnit", "inactive", "done", true}, {"RestartUnit", "active", "done", true}, {"StartUnit", "inactive", "done", false}, {"StopUnit", "active", "done", false}, {"RestartUnit", "active", "failed", false},
+		{"StartUnit", "active", "done", true}, {"StopUnit", "inactive", "done", true}, {"RestartUnit", "active", "done", true}, {"TryRestartUnit", "active", "done", true}, {"TryRestartUnit", "inactive", "done", false}, {"StartUnit", "inactive", "done", false}, {"StopUnit", "active", "done", false}, {"RestartUnit", "active", "failed", false},
 	} {
 		ch := make(chan *dbus.Signal, 3)
 		for _, body := range [][]any{{uint32(6), dbus.ObjectPath("/jobs/6"), alpha.Unit, "failed"}, {uint32(7), jobPath, "other.service", "failed"}, {uint32(7), jobPath, alpha.Unit, c.result}} {
