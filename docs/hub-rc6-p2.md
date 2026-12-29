@@ -1,6 +1,6 @@
 # RC6 · Encontrar uma ação no Hub
 
-Abra `hub` com a conta que instalou o programa. Este guia vale para a RC6 em desenvolvimento. Quem instalou a RC5 por download deve seguir o [guia da RC5](tui.md).
+Abra `hub` com a conta que instalou o programa. Este guia vale para a [pré-release RC6](../README.md#instalar-a-rc6-por-download). Quem instalou a RC5 por download deve seguir o [guia da RC5](tui.md).
 
 ## Criar um backup local
 

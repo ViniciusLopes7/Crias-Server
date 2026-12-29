@@ -6,8 +6,8 @@ Use uma conta comum, com diretório pessoal gravável e acesso à rede. No Arch 
 
 | Situação | Próximo passo |
 | --- | --- |
-| Máquina nova, quero o instalador publicado | [Baixar a RC5](../README.md#instalar-a-rc5-por-download) |
-| Quero compilar a RC5 a partir do código | [Compilar a revisão homologada](hub-arch.md#pelo-repositório) |
+| Máquina nova, quero o instalador publicado | [Baixar a RC6](../README.md#instalar-a-rc6-por-download) |
+| Quero compilar a RC6 a partir do código | [Compilar a revisão homologada](hub-arch.md#pelo-repositório) |
 | Recebi os arquivos da RC5 | [Verificar o pacote](hub-rc5.md) |
 | Já tenho o Hub | Confira a versão abaixo antes de [atualizar](updates.md) |
 
@@ -19,13 +19,13 @@ raiz="$HOME/.local/share/crias-hub"
 "$raiz/native/bin/crias-hubctl" welcome -root "$raiz"
 ```
 
-Na RC5, digitar `hub` abre o mesmo menu. Se ainda estiver no terminal da instalação, use `"$HOME/.local/bin/hub"`.
+Na RC6, digitar `hub` abre o mesmo menu. Se ainda estiver no terminal da instalação, use `"$HOME/.local/bin/hub"`.
 
 ## 2. Prepare o host
 
-Abra **0 · Primeira instalação guiada**. Na RC5, `hub setup` abre esse assistente diretamente.
+Abra **0 · Primeira instalação guiada**. Na RC6, `hub setup` abre esse assistente diretamente.
 
-1. Escolha Minecraft ou Terraria. Para prever o Java, informe a versão do Minecraft ou o caminho do MRPack.
+1. Escolha Minecraft ou Terraria. Para Minecraft, escolha Vanilla, arquivo .mrpack ou a opção de Modrinth, outros loaders e retomada.
 2. Confira a memória disponível e os pacotes. No Arch, `preparar` permite instalar a cópia administrativa em `/usr/local/bin/crias-hubctl`. Enter pula essa etapa.
 3. Para manter o sistema como está, deixe a limpeza sem grupos selecionados. Revise cada ajuste antes de aplicá-lo.
 4. Se precisar de dependências, confira a lista antes de digitar `instalar`. O pacman pede sua própria confirmação. Sair do assistente conserva as mudanças já aplicadas.
@@ -35,17 +35,17 @@ Abra **0 · Primeira instalação guiada**. Na RC5, `hub setup` abre esse assist
 
 **Minecraft.** Comece com o ID `aventura`. Escolha uma versão limpa ou um pacote, confira Java, porta e memória. Leia a [EULA](https://aka.ms/MinecraftEULA) e confirme apenas se concordar. O servidor aparece parado no catálogo. Selecione-o e pressione Enter para revisar e iniciar. [Guia de Minecraft](minecraft/README.md).
 
-**Terraria.** Informe a build oficial, confira a pasta e o hash e confirme a instalação. Revise a senha, o mundo e o endereço de escuta antes de iniciar. Volte à opção **3** para administrar a instalação. [Guia de Terraria](terraria/README.md).
+**Terraria.** Informe a build oficial, confira a pasta e o hash e confirme a instalação. Revise a senha, o mundo e o endereço de escuta antes de iniciar. Volte à opção **3** para administrar a instalação. [Guia de Terraria](hub-rc6-p1.md).
 
 ## 4. Confira a primeira sessão
 
-Em Minecraft, abra os logs com **l**. Teste a entrada de um jogador e confirme que o mundo esperado carregou. Faça um [backup](restore.md), pare o jogo pelo painel e abra de novo. Confira se o progresso permaneceu. Para continuar jogando após fechar o SSH, planeje a [implantação no systemd](hub-minecraft-instances.md).
+Em Minecraft, abra os logs com **l**. Teste a entrada de um jogador e confirme que o mundo esperado carregou. Faça um [backup](restore.md), pare o jogo pelo painel e abra de novo. Confira se o progresso permaneceu. Para continuar jogando após fechar o SSH, planeje a [implantação no systemd](hub-rc6.md).
 
 ## Quando algo falhar
 
-| Sintoma | O que conferir na RC5 |
+| Sintoma | O que conferir na RC6 |
 | --- | --- |
-| `hub` não encontrado | Confira a versão pelo caminho completo. Na RC5, abra outro terminal e revise a [integração do shell](hub-cli.md#integração-do-terminal). |
+| `hub` não encontrado | Confira a versão pelo caminho completo. Na RC6, abra outro terminal e revise a [integração do shell](hub-cli.md#integração-do-terminal). |
 | Catálogo ocupado | Use a sessão já aberta. Antes de sair, confira quais JVMs locais serão encerradas. |
 | O mundo não aparece | Confirme o usuário, a raiz e `hub list`. Veja se o jogo foi instalado fora do catálogo ou se usa uma cópia do systemd. |
 | Minecraft não inicia | Com o painel fechado, rode `hub doctor aventura`. Confira Java, EULA, porta, RAM e espaço em disco. |

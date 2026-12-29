@@ -1,6 +1,6 @@
-# Comandos do Hub C03 RC5
+# Comandos do Hub C03 RC6
 
-Na [RC5 instalada](hub-arch.md#pelo-repositório), digite `hub` para abrir o painel ou `hub help` para listar os argumentos. A [RC4](hub-rc.md) usa o caminho completo do controlador.
+Na [RC6 instalada](../README.md#instalar-a-rc6-por-download), digite `hub` para abrir o painel ou `hub help` para listar os argumentos. A [RC4](hub-rc.md) usa o caminho completo do controlador.
 
 ## Começar pelo painel
 
@@ -8,7 +8,7 @@ Em um terminal novo, digite o prefixo **hub ba** e pressione Tab. Depois de `hub
 
 Se o catálogo estiver vazio, abrir `hub play`, `hub session` ou `hub services` em um terminal interativo leva ao assistente de criação. Para apenas consultar o cadastro, use `hub list`.
 
-Prefere navegar? Abra **9 · Todas as ferramentas** e selecione uma das seis categorias abaixo. Informe um argumento por vez, sem aspas no painel. Veja as [teclas de navegação](tui.md).
+Prefere navegar? Abra **9 · Todas as ferramentas** e selecione uma das seis categorias abaixo. Informe um argumento por vez, sem aspas no painel. Veja as [teclas de navegação](hub-rc6-p2.md).
 
 ## Referência por tarefa
 

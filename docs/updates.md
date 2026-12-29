@@ -1,6 +1,6 @@
 # O que você quer atualizar?
 
-**RC6 em desenvolvimento** · Consulte os [novos menus e procedimentos](hub-rc6-p1.md).
+**Pré-release RC6** · Consulte os [novos menus e procedimentos](hub-rc6-p1.md).
 
 | Alvo | Onde atualizar | Como voltar |
 | --- | --- | --- |
@@ -12,7 +12,7 @@
 
 ## Trocar o Hub
 
-Feche as sessões locais e guarde uma cópia externa do catálogo. Use a mesma conta e a mesma raiz da instalação original. Baixe os arquivos da versão escolhida em uma pasta nova. Para passar da RC4 à RC5, use o [pacote da RC5](hub-rc5.md) ou [compile a revisão testada](hub-arch.md#pelo-repositório).
+Feche as sessões locais e guarde uma cópia externa do catálogo. Use a mesma conta e a mesma raiz da instalação original. Baixe os arquivos da versão escolhida em uma pasta nova. Para passar da RC5 à RC6, baixe `crias-install` e `crias-install.sha256` na [pré-release RC6](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc6). Na RC6, a opção **9 → Atualizar pelo GitHub** também permite consultar as versões.
 
 Na pasta que contém o novo instalador e sua soma, execute apenas se confiar na origem.
 
@@ -20,7 +20,7 @@ Na pasta que contém o novo instalador e sua soma, execute apenas se confiar na 
 sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install -update -guided
 ```
 
-Se a instalação usou `-root`, acrescente a mesma opção com o caminho absoluto. O assistente pode oferecer a atualização de `/usr/local/bin/crias-hubctl`. Confira os dois hashes. A troca administrativa é separada e requer confirmação. Verifique `hub version` e `hub info` em outra sessão da RC5.
+Se a instalação usou `-root`, acrescente a mesma opção com o caminho absoluto. O assistente pode oferecer a atualização de `/usr/local/bin/crias-hubctl`. Confira os dois hashes. A troca administrativa é separada e requer confirmação. Verifique `hub version` e `hub info` em outra sessão da RC6.
 
 `hub revert` reativa a imagem anterior da instalação pessoal. Se ela for RC4, reabra pelo [caminho completo](tutorial.md). Confira a cópia administrativa à parte. Se o controlador ativo estiver danificado, use o [controlador externo](hub-offline.md#distribuição-nativa-do-hub-para-linux-amd64).
 

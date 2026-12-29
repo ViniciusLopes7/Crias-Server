@@ -8,7 +8,12 @@ O histórico de versões antigas é mantido para rastreabilidade; não interpret
 
 ## [Unreleased]
 
-### Após a RC5
+## [Hub C03 RC6](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc6) — 2026-12-28
+
+- [Rede e serviços](docs/hub-rc6.md) inclui migração do Bash, seleção de rede, publicação do Minecraft, início no boot e recuperação de falhas.
+- [Jogos e manutenção](docs/hub-rc6-p1.md) reúne Terraria, tModLoader, backups agendados, atualizações e acesso remoto.
+- [Navegação](docs/hub-rc6-p2.md) oferece busca sem acentos e ações por Tab nos painéis de Minecraft e systemd.
+- A [homologação #410](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52426493451) usou Arch Linux no QEMU e um servidor Java de teste.
 
 - O teste de inventário compara as contagens com o Git e verifica uma migração de Shell para Go em um repositório temporário.
 

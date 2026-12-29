@@ -2,13 +2,11 @@
 
 O **Crias Hub** é um painel de terminal para administrar Minecraft e Terraria em Arch Linux x86-64. Você pode usar o painel no próprio servidor ou por SSH. O Hub inclui um controlador e uma interface em Go. Os jogos e seus runtimes são instalados separadamente.
 
-**Em desenvolvimento** · A [RC6](docs/hub-rc6.md) inclui migração do Bash, serviços Minecraft e [novos menus de Terraria, backups, atualização e acesso remoto](docs/hub-rc6-p1.md). A [busca de ações](docs/hub-rc6-p2.md) permite operar o Minecraft sem decorar os atalhos. O download abaixo instala a RC5.
+## Instalar a RC6 por download
 
-## Instalar a RC5 por download
+A [pré-release C03 RC6](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc6) reúne os dois binários e dispensa Git e Go. Em **Instâncias Minecraft**, pressione **Tab** para [buscar uma ação](docs/hub-rc6-p2.md). Consulte a [homologação no Arch com QEMU](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52426493451).
 
-A [pré-release C03 RC5](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc5) oferece o comando `hub`, menus por setas e Tab. O instalador reúne os dois binários e dispensa Git e Go. A [homologação](docs/hub-rc5-audit.md) usou Arch em QEMU.
-
-**Já usa o Hub Bash?** A RC5 não migra automaticamente mundos, contas ou serviços. Faça um backup e [teste em uma pasta separada](docs/hub-rc5.md) antes de trocar. Se já usa uma versão nativa em Go, siga o [roteiro de atualização](docs/updates.md).
+**Já usa o Hub?** Faça uma cópia externa dos mundos e das configurações antes de testar. No Hub Go, siga o [roteiro de atualização](docs/updates.md). Para trazer um servidor Bash, escolha **8 → Migrar Minecraft do Bash** e [revise os dados antes de copiar](docs/hub-rc6.md). A instalação por si só mantém os mundos antigos separados.
 
 Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu diretório pessoal, baixa o instalador e confere a soma antes de abrir o assistente.
 
@@ -18,7 +16,7 @@ Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu di
   pasta=$(mktemp -d "$HOME/crias-XXXXXXXX")
   cd "$pasta"
   printf 'Instalador em %s\n' "$pasta"
-  curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc5/crias-install{,.sha256}'
+  curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc6/crias-install{,.sha256}'
   sha256sum -c crias-install.sha256
   chmod 700 crias-install
   ./crias-install -guided
@@ -32,9 +30,9 @@ Abra um novo terminal e digite `hub` em minúsculas. A opção **9** reúne as f
 | Tarefa | Guia |
 | --- | --- |
 | Criar um servidor ou importar um modpack | [Minecraft](docs/minecraft/README.md) · [MRPack e Modrinth](docs/minecraft/modpacks.md) |
-| Jogar com amigos e manter o servidor após sair do SSH | [Instâncias locais e systemd](docs/hub-minecraft-instances.md) · [Rede privada](docs/Tailscale.md) |
-| Administrar um mundo Terraria | [Terraria](docs/terraria/README.md) · [tModLoader](docs/tmodloader.md) |
-| Localizar uma opção ou um comando | [Teclas do painel](docs/tui.md) · [CLI da RC5](docs/hub-cli.md) |
+| Jogar com amigos e manter o servidor após sair do SSH | [Instâncias locais e systemd](docs/hub-rc6.md) · [Rede privada](docs/Tailscale.md) |
+| Administrar um mundo Terraria | [Terraria e tModLoader](docs/hub-rc6-p1.md) |
+| Localizar uma opção ou um comando | [Teclas do painel](docs/hub-rc6-p2.md) · [CLI da RC6](docs/hub-cli.md) |
 | Proteger o progresso antes de atualizar | [Backup e recuperação](docs/restore.md) · [Atualizações](docs/updates.md) |
 | Investigar falhas ou falta de memória | [Diagnóstico](docs/tutorial.md#quando-algo-falhar) · [RAM, CPU e disco](docs/hardware-tuning.md) |
 

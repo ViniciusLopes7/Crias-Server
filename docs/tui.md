@@ -1,6 +1,6 @@
 # Operar pelo painel da RC5
 
-**RC6 em desenvolvimento** · Veja [como buscar ações no painel](hub-rc6-p2.md) e os [menus de jogos e manutenção](hub-rc6-p1.md).
+**Pré-release RC6** · Veja [como buscar ações no painel](hub-rc6-p2.md) e os [menus de jogos e manutenção](hub-rc6-p1.md).
 
 
 Digite `hub`. Nas listas, mova a seleção com as setas ou Tab, pressione Enter para abrir e Esc para voltar. Use **?** ou **F1** para consultar a opção destacada. Em campos de caminho, digite o caminho sem aspas. No shell, use aspas quando houver espaços.

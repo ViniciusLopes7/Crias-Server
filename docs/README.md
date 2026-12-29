@@ -1,6 +1,6 @@
 # Guias do Crias-Server
 
-Comece pelo [tutorial](tutorial.md). Os exemplos com `hub` usam a **RC5 instalada**. Se você baixou a [RC4](hub-rc.md), use o menu pelo caminho completo do controlador. Os números das teclas e comandos abaixo acompanham o código da RC5.
+Comece pelo [tutorial](tutorial.md). Para a RC6, consulte [navegação](hub-rc6-p2.md), [serviços e migração](hub-rc6.md) e [Terraria, backups e integrações](hub-rc6-p1.md). Os exemplos com `hub` usam a **RC6 instalada**. Se você baixou a [RC4](hub-rc.md), use o menu pelo caminho completo do controlador. Os guias anteriores continuam disponíveis para quem usa a RC5.
 
 ## Instalar e operar
 
@@ -8,7 +8,7 @@ Comece pelo [tutorial](tutorial.md). Os exemplos com `hub` usam a **RC5 instalad
 | --- | --- | --- |
 | Arch recém-instalado | [Primeira instalação](tutorial.md) | [Dependências, assistente e provisionamento](hub-arch.md) |
 | Já tenho um pacote da RC5 | [Conferir e instalar](hub-rc5.md) | [Comandos e Tab](hub-cli.md) |
-| Quero operar pelo terminal | [Navegação](tui.md) | [Referência dos dois executáveis](hub-offline.md) |
+| Quero operar pelo terminal | [Navegação](hub-rc6-p2.md) | [Referência dos dois executáveis](hub-offline.md) |
 | Quero mais de um servidor | [Instâncias e serviços](hub-minecraft-instances.md) | [Recursos do host](hardware-tuning.md) |
 | Quero jogar Minecraft | [Criar ou importar](minecraft/README.md) | [Modpacks](minecraft/modpacks.md) · [Mods e voz](minecraft/mods.md) |
 | Quero jogar Terraria | [Vanilla](terraria/README.md) | [tModLoader](tmodloader.md) |

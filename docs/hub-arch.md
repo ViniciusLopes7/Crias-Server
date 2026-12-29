@@ -2,11 +2,11 @@
 
 Na RC6, confira o [assistente de rede, migração e systemd](hub-rc6.md) antes de usar os comandos administrativos.
 
-Para usar o instalador publicado, consulte o [guia da RC5](hub-rc5.md). Esta referência acompanha a RC5. Os exemplos com `./bin/` partem da pasta extraída ou compilada. Se você já instalou o Hub, a pasta equivalente é `~/.local/share/crias-hub/native` na raiz padrão.
+Para usar o instalador publicado, consulte o [guia da RC6](../README.md#instalar-a-rc6-por-download). Esta referência acompanha a RC6. Os exemplos com `./bin/` partem da pasta extraída ou compilada. Se você já instalou o Hub, a pasta equivalente é `~/.local/share/crias-hub/native` na raiz padrão.
 
 | Objetivo | Seção |
 | --- | --- |
-| Gerar o instalador da RC5 homologada | [Pelo repositório](#pelo-repositório) |
+| Gerar o instalador da RC6 homologada | [Pelo repositório](#pelo-repositório) |
 | Preparar dependências e permissões | [Assistente](#primeira-instalação-guiada) |
 | Criar um Minecraft no catálogo | [Instâncias](#assistente-de-instâncias) |
 | Transferir para o systemd | [Conta e serviço](#conta-e-serviço-no-arch) |
@@ -30,14 +30,14 @@ O resultado 0 indica que passaram as verificações listadas. Se falhar, procure
 
 ## Pelo repositório
 
-Para reproduzir a RC5 que passou no QEMU, use Git, Go 1.27.5 e acesso às dependências. Inicie em uma pasta sem outro checkout chamado `Crias-Server`. O bloco cria um instalador fora do repositório e imprime a pasta de saída. Ainda não altera sua instalação.
+Para reproduzir a pré-release RC6, use Git, Go 1.27.5 e acesso às dependências. Inicie em uma pasta sem outro checkout chamado `Crias-Server`. O bloco cria um instalador fora do repositório e imprime a pasta de saída. Ainda não altera sua instalação.
 
 ```sh
 (
   set -eu
-  git clone --branch feat/instances-lab --single-branch https://github.com/ViniciusLopes7/Crias-Server.git
+  git clone --branch hub-c03-rc6 --single-branch https://github.com/ViniciusLopes7/Crias-Server.git
   cd Crias-Server
-  git switch --detach 94653ae16082e070161de9ac43c45731122c5b8f
+  test "$(git rev-parse HEAD)" = "$(git rev-parse refs/tags/hub-c03-rc6^{commit})"
   test -z "$(git status --porcelain)"
   destino=$(mktemp -d "$HOME/hub-arch-XXXXXXXX")
   mkdir "$destino/bin"
@@ -203,7 +203,7 @@ Com `Rollback` verdadeiro, o objetivo é voltar a `Before`. O registro em `/run/
 
 ## Assistente de instâncias
 
-Na RC5 instalada, use `hub install`. Para usar os executáveis diretamente, o exemplo abaixo cria um catálogo de laboratório separado. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. Na tela de instâncias, use `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.
+Na RC6 instalada, use `hub install`. Para usar os executáveis diretamente, o exemplo abaixo cria um catálogo de laboratório separado. A conta comum deve ter acesso exclusivo à pasta do catálogo (modo 0700). Use `auto` para descontar a reserva do host ou informe um orçamento menor em MiB. Na tela de instâncias, use `o` para revisar e confirmar o ajuste de CPU e RAM e `t` para observar a telemetria.
 
 ```sh
 ./bin/crias-tui-next --instances "$HOME/crias-lab" setup auto
@@ -419,7 +419,7 @@ Use `install-native` e `update-native` com Vanilla, Fabric, Quilt, Forge ou NeoF
 
 No painel `live`, use **i** para instalar ou **u** para atualizar. A prévia baixa e valida o JAR inicial sem executar o instalador. Confira os dois hashes, a versão e o destino. O painel usa o instalador Fabric 1.0.3 ou Quilt 0.9.2 e deixa downloads opcionais de fora. Use **e** para aceitar a EULA se concordar, **Enter** para confirmar ou **Esc** para cancelar a revisão. Se a verificação falhar, o Hub interrompe a operação sem recorrer ao instalador externo.
 
-Somente dentro de `crias-tui-next --instances`, `install` e `update` são aliases de `install-native` e `update-native`. A sintaxe posicional antiga foi desativada. Para outros instaladores compatíveis ou para incluir opcionais, use os parâmetros na linha de comando. Faça a prévia com `game-install` acima para cada versão. Os exemplos a seguir usam o catálogo da RC5 instalada e exigem o atalho `hub`. No exemplo Fabric, defina PACK com o caminho do arquivo, HASH_PACK com Pack.SHA256 e HASH_BASE com SHA256. Mantenha a mesma seleção de opcionais e versão do instalador. Para Vanilla, Forge e NeoForge, omita -installer-version tanto na prévia quanto na aplicação. Use -accept-eula apenas se concordar com a EULA do Minecraft.
+Somente dentro de `crias-tui-next --instances`, `install` e `update` são aliases de `install-native` e `update-native`. A sintaxe posicional antiga foi desativada. Para outros instaladores compatíveis ou para incluir opcionais, use os parâmetros na linha de comando. Faça a prévia com `game-install` acima para cada versão. Os exemplos a seguir usam o catálogo da RC6 instalada e exigem o atalho `hub`. No exemplo Fabric, defina PACK com o caminho do arquivo, HASH_PACK com Pack.SHA256 e HASH_BASE com SHA256. Mantenha a mesma seleção de opcionais e versão do instalador. Para Vanilla, Forge e NeoForge, omita -installer-version tanto na prévia quanto na aplicação. Use -accept-eula apenas se concordar com a EULA do Minecraft.
 
 ```bash
 hub profile alpha > alpha.json
