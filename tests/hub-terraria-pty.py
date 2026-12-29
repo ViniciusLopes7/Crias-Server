@@ -77,8 +77,6 @@ done
         send("\r")
         see("Iniciar e controlar")
         send("\x1b")
-        see("Enter para voltar")
-        send("\r")
         see("Amethyst Grafite")
         send("\x1b")
         term.expect(pexpect.EOF)

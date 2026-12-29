@@ -193,13 +193,7 @@ func welcome(args []string) error {
 	}
 	fmt.Printf("\nCRIAS HUB  /  %s  |  RAM %d MiB  |  CPU %d%%\nDisponível agora %d MiB  |  orçamento de jogos %d MiB\n", h.Tier, h.MemoryMiB, h.CPUPercent, h.AvailableMiB, h.GameBudgetMiB)
 	in := bufio.NewScanner(os.Stdin)
-	ask := func(prompt string) string {
-		fmt.Print(prompt + " > ")
-		if !in.Scan() {
-			return ""
-		}
-		return strings.TrimSpace(in.Text())
-	}
+	ask := askTerminal(in)
 	if *guided || *direct != "" {
 		return welcomeChoice(*root, *direct, *guided, h, ask, in)
 	}
@@ -242,7 +236,7 @@ func welcome(args []string) error {
 			err = welcomeChoice(*root, choice, false, h, ask, in)
 		}
 		if err != nil {
-			fmt.Printf("Aviso: %q\n", err.Error())
+			presentError(err)
 		}
 		if interactiveMenu() && (err != nil || choice == "3" || choice == "4" || choice == "5" || choice == "6") {
 			ask("Enter para voltar ao início")
@@ -275,10 +269,16 @@ func welcomeChoice(root string, choice string, guided bool, h instances.Resource
 	}
 	switch choice {
 	case "6":
+		if amethystUI() {
+			return reportChild("/proc/self/exe", false, "host-audit")
+		}
 		return hostAudit(nil)
 	case "5":
 		return cleanupWizard(ask)
 	case "4":
+		if amethystUI() {
+			return machineMenu(root, h, ask)
+		}
 		fmt.Println(strings.Join(instances.HostLines(), "\n"))
 		fmt.Println("ZRAM opcional para o próximo boot com crias-hubctl host-zram")
 		choice := chooseValue("Perfil de CPU para prévia", []string{"eco", "balanced", "performance"}, false, ask)
@@ -315,8 +315,7 @@ func welcomeChoice(root string, choice string, guided bool, h instances.Resource
 		if err = json.Unmarshal(preview.Bytes(), &plan); err != nil {
 			return err
 		}
-		fmt.Printf("Terraria %s | porta %d | %d jogadores\nPasta %q\nSHA-256 %s\n%s\n", build, plan.Server.Port, plan.Server.Players, dir, plan.Server.SHA256, plan.Network)
-		if ask("Digite instalar para confirmar") != "instalar" {
+		if reviewInput(ask, fmt.Sprintf("Terraria %s | porta %d | %d jogadores\nPasta %q\nSHA-256 %s\n%s\n", build, plan.Server.Port, plan.Server.Players, dir, plan.Server.SHA256, plan.Network), "Digite instalar para confirmar") != "instalar" {
 			return in.Err()
 		}
 		if err = gameInstall("setup", append(opts, "-confirm", plan.Confirm), os.Stdout); err != nil {

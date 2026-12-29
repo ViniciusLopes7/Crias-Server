@@ -16,6 +16,24 @@ import (
 // Preserve the machine-readable CLI. Only panel actions with a known output
 // contract go through the report renderer. Interactive children keep their TTY.
 func panelRun(root string, args []string) error {
+	if amethystUI() {
+		switch args[0] {
+		case "list", "path", "info", "version", "profile", "doctor":
+			return reportChild(filepath.Join(root, "native/bin", controller), args[0] == "profile" || args[0] == "doctor" && len(args) > 1, append([]string{"hub"}, args...)...)
+		case "logs":
+			if len(args) == 3 && args[2] == "follow" {
+				return followPanel(args[1])
+			}
+			if args[len(args)-1] != "follow" {
+				return reportChild(filepath.Join(root, "native/bin", controller), false, append([]string{"hub"}, args...)...)
+			}
+		case "compact", "prune", "tune", "clean-temp":
+			a, _ := findAction(args[0])
+			return reviewPlan(filepath.Join(root, "native/bin", binary), append([]string{"--instances", filepath.Join(root, "instances")}, args...), a.label, nil)
+		case "session":
+			return dispatch(root, []string{"play"}, true)
+		}
+	}
 	switch args[0] {
 	case "hardware", "optimize", "java", "search", "releases", "fetch":
 		return reportChild(filepath.Join(root, "native/bin", controller), true, append([]string{"hub"}, args...)...)
@@ -25,6 +43,9 @@ func panelRun(root string, args []string) error {
 
 func reportChild(path string, structured bool, args ...string) error {
 	cmd := exec.Command(path, args...)
+	if amethystUI() {
+		return taskReport("Relatório do Hub", cmd, structured)
+	}
 	cmd.Stderr = os.Stderr
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {

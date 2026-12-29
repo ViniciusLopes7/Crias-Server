@@ -185,7 +185,7 @@ func dispatch(root string, args []string, pretty bool) error {
 		return nil
 	case "uninstall":
 		fmt.Println("Remove o atalho e desativa a instalação local. Preserva mundos, backups, imagens, serviços systemd e a cópia administrativa.")
-		if !confirmHub(root, "desinstalar") {
+		if !confirmHub(root, "desinstalar", pretty) {
 			return errors.New("operação cancelada")
 		}
 		return imageTransaction("native-detach", root, ".crias-native", "native", false, nil)
@@ -231,7 +231,7 @@ func dispatch(root string, args []string, pretty bool) error {
 		return run([]string{"service-status", "minecraft@" + id})
 	case "start", "stop", "restart":
 		unit := "minecraft@" + id + ".service"
-		if !confirmHub(name+" "+unit, unit) {
+		if !confirmHub(name+" "+unit, unit, pretty) {
 			return errors.New("operação cancelada • confirme a unidade em terminal interativo")
 		}
 		return mc("service", name, id, "--confirm", unit)
@@ -248,12 +248,19 @@ func dispatch(root string, args []string, pretty bool) error {
 		if name == "manage" {
 			return panel([]string{"-game", "minecraft", "-dir", dir})
 		}
+		if pretty && amethystUI() {
+			return rconPanel(dir, s.Entries[id].Server.RCON)
+		}
 		return run([]string{"console", "-dir", dir, "-port", strconv.Itoa(s.Entries[id].Server.RCON)})
 	case "restore", "rollback", "revert", "update":
 		if name == "rollback" {
 			fmt.Println("O mundo também volta ao backup pré-atualização.")
 		}
-		if !confirmHub(strings.Join(args, " "), name) {
+		summary := strings.Join(args, " ")
+		if name == "rollback" {
+			summary += "\nO mundo também volta ao backup pré-atualização."
+		}
+		if !confirmHub(summary, name, pretty) {
 			return errors.New("operação cancelada • confirme em terminal interativo")
 		}
 		switch name {
@@ -322,9 +329,13 @@ func dispatch(root string, args []string, pretty bool) error {
 	}
 	return mc(append([]string{name}, v...)...)
 }
-func confirmHub(action, word string) bool {
+func confirmHub(action, word string, panel bool) bool {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return false
+	}
+	if panel && amethystUI() {
+		v, ok := field("Confirmar operação", "Digite "+word+" para confirmar", action, "", true, false)
+		return ok && v == word
 	}
 	fmt.Printf("%q • digite %s para confirmar > ", action, word)
 	var got string
@@ -343,6 +354,9 @@ func toolbox(root string, ask func(string) string) error {
 		categories = append(categories, option{key, key + "  " + g.title, g.commands})
 	}
 	categories = append(categories, option{"7", "7  Atualizar pelo GitHub", "Versões oficiais do Hub"}, option{"8", "8  Selecionar modpack", "Navegar por arquivos .mrpack"}, option{"9", "9  Discord e acesso remoto", "Configurar integração, Tailscale e SSH"})
+	if amethystUI() {
+		categories = append(categories, option{"10", "10  Operações avançadas", "Instâncias, configurações de mods, cópias e sistema"})
+	}
 	lastAction := make([]string, len(groups))
 	var last string
 	group := -1
@@ -352,6 +366,12 @@ func toolbox(root string, ask func(string) string) error {
 			choice = pickFrom("Ferramentas", "Escolha uma categoria", categories, ask, &last)
 			if choice == "" || choice == "q" {
 				return nil
+			}
+			if choice == "10" && amethystUI() {
+				if err := advancedTools(root, ask); err != nil {
+					presentError(err)
+				}
+				continue
 			}
 			if choice == "7" || choice == "8" || choice == "9" {
 				var err error
@@ -371,7 +391,7 @@ func toolbox(root string, ask func(string) string) error {
 					return err
 				}
 				if err != nil {
-					fmt.Printf("Aviso: %q\n", err.Error())
+					presentError(err)
 				}
 				ask("Enter para continuar")
 				continue
@@ -405,6 +425,9 @@ func toolbox(root string, ask func(string) string) error {
 		args := []string{choice}
 		cancel := false
 		for _, field := range strings.Fields(a.fields) {
+			if field == "[CÓDIGO]" && amethystUI() {
+				break
+			}
 			var values []string
 			area := filepath.Join(root, "instances")
 			switch field {
@@ -412,7 +435,7 @@ func toolbox(root string, ask func(string) string) error {
 				values = hubIDs(area)
 				if len(values) == 0 {
 					if field == "ID" {
-						ask("Crie uma instância em Instalar • Enter volta")
+						_ = present("Catálogo vazio", "Crie uma instância em Instalar.")
 						cancel = true
 					}
 					break
@@ -453,12 +476,21 @@ func toolbox(root string, ask func(string) string) error {
 					var err error
 					val, err = browse("", map[string]string{"ZIP": ".zip", "PERFIL_JSON": ".json"}[field], field == "COFRE", ask)
 					if err != nil {
-						fmt.Printf("Aviso: %q\n", err.Error())
+						presentError(err)
 						cancel = true
 						break
 					}
 				} else {
-					val = ask(field + " (Enter pula opcional ou cancela)")
+					if amethystUI() {
+						value, ok := toolField(a, field, args[1:], optional)
+						if !ok {
+							cancel = true
+							break
+						}
+						val = value
+					} else {
+						val = ask(field + " (Enter pula opcional ou cancela)")
+					}
 				}
 			}
 			if val == "" {
@@ -468,9 +500,11 @@ func toolbox(root string, ask func(string) string) error {
 			args = append(args, val)
 		}
 		if !cancel {
-			fmt.Println("Comando • hub " + choice + " " + a.fields)
+			if !amethystUI() {
+				fmt.Println("Comando • hub " + choice + " " + a.fields)
+			}
 			if err := panelRun(root, args); err != nil {
-				fmt.Printf("Aviso: %q\n", err.Error())
+				presentError(err)
 			} else if choice == "uninstall" || choice == "update" || choice == "revert" {
 				return errReload
 			}

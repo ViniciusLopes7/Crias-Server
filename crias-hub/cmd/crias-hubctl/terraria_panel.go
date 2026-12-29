@@ -42,8 +42,7 @@ func terrariaMenu(root string, h instances.ResourceReport, ask func(string) stri
 			if err != nil {
 				return "", false, err
 			}
-			fmt.Printf("Distribuição tModLoader %q\nSHA-256 %s\nDestino %q • requer .NET compatível. Use um pacote oficial de confiança.\n", file, hash, dir)
-			if ask("Digite instalar para extrair em pasta nova") != "instalar" {
+			if reviewInput(ask, fmt.Sprintf("Distribuição tModLoader %q\nSHA-256 %s\nDestino %q • requer .NET compatível. Use um pacote oficial de confiança.\n", file, hash, dir), "Digite instalar para extrair em pasta nova") != "instalar" {
 				return "", false, nil
 			}
 			if err = installTML(file, dir, hash, h.Hardware); err != nil {
@@ -62,15 +61,14 @@ func terrariaMenu(root string, h instances.ResourceReport, ask func(string) stri
 		if err != nil {
 			return "", false, err
 		}
-		fmt.Println("Pacotes do Arch", strings.Join(plan.Packages, ", "))
-		if ask("Digite instalar para conferir e instalar os pacotes ausentes com sudo") != "instalar" {
+		if reviewInput(ask, fmt.Sprintln("Pacotes do Arch", strings.Join(plan.Packages, ", ")), "Digite instalar para conferir e instalar os pacotes ausentes com sudo") != "instalar" {
 			return "", false, nil
 		}
 		return "", false, administrative(os.Stdin, append([]string{"host-install", "-apply"}, args...)...)
 	case "4":
 		op := pick("Terraria • systemd", "Unidade existente em /opt/terraria-server", numbered("Estado", "Iniciar", "Parar", "Reiniciar", "Logs recentes"), ask)
 		if op == "1" {
-			return "", false, gameCommand("service-status", []string{"terraria"})
+			return "", false, reportChild("/proc/self/exe", true, "service-status", "terraria")
 		}
 		if op == "5" {
 			return "", false, reportChild("/proc/self/exe", false, "logs", "terraria", "recent")
@@ -81,9 +79,13 @@ func terrariaMenu(root string, h instances.ResourceReport, ask func(string) stri
 		}
 		args := []string{"game-service", "-game", "terraria", "-action", action, "-confirm", "terraria.service"}
 		if action != "stop" {
-			args = append(args, "-memory", ask("MemoryMax previsto em MiB"))
+			memory := ask("MemoryMax previsto em MiB")
+			if memory == "" {
+				return "", false, nil
+			}
+			args = append(args, "-memory", memory)
 		}
-		if ask("Digite confirmar para controlar terraria.service com sudo") != "confirmar" {
+		if reviewInput(ask, "Terraria · "+action, "Digite confirmar para controlar terraria.service com sudo") != "confirmar" {
 			return "", false, nil
 		}
 		return "", false, administrative(nil, args...)
@@ -200,8 +202,7 @@ func terrariaSession(dir string, ask func(string) string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Jogo %s • TCP %d • %q\n", l.Mode, l.Port, l.Args[0])
-		if ask("Digite iniciar para executar o jogo e os mods desta pasta") != "iniciar" {
+		if reviewInput(ask, fmt.Sprintf("Jogo %s • TCP %d • %q\n", l.Mode, l.Port, l.Args[0]), "Digite iniciar para executar o jogo e os mods desta pasta") != "iniciar" {
 			return nil
 		}
 		log, err := os.OpenFile(filepath.Join(dir, "hub-console.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY|syscall.O_NOFOLLOW, 0600)
@@ -251,7 +252,11 @@ func terrariaSession(dir string, ask func(string) string) error {
 			case "3":
 				line = "save"
 			case "4":
-				line = "say " + ask("Mensagem")
+				msg := ask("Mensagem")
+				if msg == "" {
+					continue
+				}
+				line = "say " + msg
 			case "5":
 				line = ask("Comando do servidor")
 				if line == "" {
@@ -282,6 +287,9 @@ func terrariaSession(dir string, ask func(string) string) error {
 			return err
 		}
 		if !restart {
+			if amethystUI() {
+				return present("Terraria", "Sessão encerrada · Enter para voltar")
+			}
 			return nil
 		}
 	}
@@ -300,6 +308,10 @@ func showConsole(dir string) {
 	b := make([]byte, 8192)
 	n, _ := f.ReadAt(b, max(0, st.Size()-8192))
 	lines := strings.Split(string(b[:n]), "\n")
+	if amethystUI() {
+		_ = showReport("Console · Enter para voltar", lines[max(0, len(lines)-20):])
+		return
+	}
 	for _, l := range lines[max(0, len(lines)-20):] {
 		fmt.Println(cleanText(l))
 	}
@@ -394,7 +406,7 @@ func modMenu(dir string, ask func(string) string) error {
 		if n == 0 || n > 1<<30 {
 			return errors.New("mod vazio ou maior que 1 GiB")
 		}
-		if ask("Digite copiar para adicionar o mod de confiança") != "copiar" {
+		if reviewInput(ask, src+" → "+id+".tmod", "Digite copiar para adicionar o mod de confiança") != "copiar" {
 			return nil
 		}
 		return os.Link(tmp.Name(), filepath.Join(mods, id+".tmod"))
@@ -407,7 +419,7 @@ func modMenu(dir string, ask func(string) string) error {
 	} else {
 		active = append(active, op)
 	}
-	if ask("Com o jogo parado, digite aplicar para alterar enabled.json") != "aplicar" {
+	if reviewInput(ask, "Mod · "+op+"\nAtivos após salvar · "+strings.Join(active, ", "), "Com o jogo parado, digite aplicar para alterar enabled.json") != "aplicar" {
 		return nil
 	}
 	data, err := json.MarshalIndent(active, "", "  ")
@@ -432,14 +444,13 @@ func restoreTT(dir string, ask func(string) string) error {
 	}
 	dest := dir + "-restaurado-" + strconv.FormatInt(time.Now().Unix(), 10)
 	args := []string{"-file", src, "-sha256", hash, "-mode", mode, "-output", dest}
-	if err = restoreCommand("terraria-restore", args); err != nil {
+	if err = reportChild("/proc/self/exe", true, append([]string{"terraria-restore"}, args...)...); err != nil {
 		return err
 	}
-	fmt.Println("SHA-256", hash)
-	if ask("Digite restaurar para extrair em uma pasta nova") != "restaurar" {
+	if reviewInput(ask, fmt.Sprintln(src, "→", dest, "SHA-256", hash), "Digite restaurar para extrair em uma pasta nova") != "restaurar" {
 		return nil
 	}
-	return restoreCommand("terraria-restore", append(args, "-apply"))
+	return reportChild("/proc/self/exe", true, append([]string{"terraria-restore"}, append(args, "-apply")...)...)
 }
 
 func terrariaStopped(dir string) error {
@@ -496,7 +507,7 @@ func worldMenu(dir string, ask func(string) string) error {
 	op := pick("Mundo e senha", filepath.Base(val("world")), numbered("Escolher mundo existente", "Criar mundo na próxima partida", "Mostrar senha neste terminal", "Gerar nova senha"), ask)
 	if op == "3" {
 		if ask("Digite mostrar em um terminal privado") == "mostrar" {
-			fmt.Printf("Senha %q\n", val("password"))
+			return present("Terraria · terminal privado", fmt.Sprintf("Senha %q", val("password")))
 		}
 		return nil
 	}
@@ -556,7 +567,7 @@ func worldMenu(dir string, ask func(string) string) error {
 		set("world", filepath.Join(worlds, name+".wld"))
 		set("worldname", name)
 	}
-	if ask("Digite aplicar para alterar a configuração") != "aplicar" {
+	if reviewInput(ask, "Terraria · "+dir+"\n"+map[string]string{"1": "Usar mundo " + val("world"), "2": "Criar mundo " + val("world"), "4": "Substituir a senha atual"}[op], "Digite aplicar para alterar a configuração") != "aplicar" {
 		return nil
 	}
 	now, err := safefs.Local(cfg, 1<<20)

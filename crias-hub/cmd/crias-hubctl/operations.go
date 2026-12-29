@@ -121,7 +121,7 @@ func deployFromCatalog(root string, st *instances.Store, s instances.Server, cre
 	if err = administrative(f, "host-deploy", "-sha256", a.SHA256, "-confirm", p.Confirm); err != nil {
 		return fmt.Errorf("confira o serviço. Se ainda vazio, escolha Concluir cópia: %w", err)
 	}
-	fmt.Println("O serviço passa a usar", s.Root(), "• Inicie pelo menu 8. Boot e recuperação são opcionais.")
+	_ = present("Serviço criado", s.Root()+" · Inicie pelo menu 8. Boot e recuperação são opcionais.")
 	return nil
 }
 
@@ -176,6 +176,9 @@ func operation(root, action string, ask func(string) string) error {
 	case "6":
 		w := firstWizard{root: root, ask: ask, run: runHost}
 		w.prepareAdmin(systemAdmin())
+		if amethystUI() {
+			return w.outcome()
+		}
 		return nil
 	}
 	st, err := instances.Open(filepath.Join(root, "instances"))
@@ -233,29 +236,27 @@ func operation(root, action string, ask func(string) string) error {
 		if err != nil || ip == "" {
 			return err
 		}
-		fmt.Printf("Novo endereço %s:%d • confira lista de acesso, mods e firewall antes de compartilhar.\n", ip, local.Game)
-		if ask("Digite aplicar para criar uma geração com esta rede") != "aplicar" {
+		if reviewInput(ask, fmt.Sprintf("Novo endereço %s:%d • confira lista de acesso, mods e firewall antes de compartilhar.\n", ip, local.Game), "Digite aplicar para criar uma geração com esta rede") != "aplicar" {
 			return nil
 		}
 		if err = st.Network(id, ip); err == nil {
-			fmt.Println("Rede salva. Inicie em Instâncias Minecraft.")
+			return present("Rede salva", "Inicie em Instâncias Minecraft.")
 		}
 		return err
 	case "3":
 		if installed {
 			return errors.New("serviço existente. Use Gerenciar serviço instalado")
 		}
-		fmt.Printf("Destino %s • conta %s • %s\nO catálogo permanece como cópia inicial. Mudanças posteriores ficam no serviço. A partida local deste ID será bloqueada.\n", local.Root(), local.User(), local.Unit())
-		if ask("Digite publicar para criar e copiar com sudo, sem iniciar") != "publicar" {
+		if reviewInput(ask, fmt.Sprintf("Destino %s • conta %s • %s\nO catálogo permanece como cópia inicial. Mudanças posteriores ficam no serviço. A partida local deste ID será bloqueada.\n", local.Root(), local.User(), local.Unit()), "Digite publicar para criar e copiar com sudo, sem iniciar") != "publicar" {
 			return nil
 		}
 		return deployFromCatalog(root, st, local, true)
 	case "7":
-		if ask("Digite retomar para concluir os arquivos pendentes do mesmo perfil") != "retomar" {
+		if reviewInput(ask, local.Unit()+" · "+local.Root(), "Digite retomar para concluir os arquivos pendentes do mesmo perfil") != "retomar" {
 			return nil
 		}
 		if err = unitAction(local, "resume"); err == nil {
-			fmt.Println("Agora use Gerenciar serviço instalado → Concluir cópia.")
+			return present("Instalação retomada", "Agora use Gerenciar serviço instalado → Concluir cópia.")
 		}
 		return err
 	}
@@ -359,7 +360,7 @@ func serviceOperation(root string, st *instances.Store, s instances.Server, stat
 		fmt.Println("Novo endereço", s.Endpoint(), "• confira firewall e lista de acesso. RCON e Query serão desligados.")
 	}
 	fmt.Println("Serviço", s.Unit(), "•", s.Root(), "•", state)
-	if op != "inspect" && ask("Digite confirmar para aplicar a operação com sudo") != "confirmar" {
+	if op != "inspect" && reviewInput(ask, fmt.Sprintf("%s · %s\n%s · %s\n%s", opt.label, s.Unit(), s.Endpoint(), state, opt.hint), "Digite confirmar para aplicar a operação com sudo") != "confirmar" {
 		return nil
 	}
 	if op == "copy" {
@@ -368,6 +369,6 @@ func serviceOperation(root string, st *instances.Store, s instances.Server, stat
 	if err := unitAction(s, op); err != nil {
 		return err
 	}
-	fmt.Println("Operação concluída em", s.Unit())
+	_ = present("Serviço", "Operação concluída em "+s.Unit()+"\n"+s.Endpoint()+" · "+s.Root())
 	return nil
 }

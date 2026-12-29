@@ -210,13 +210,12 @@ func ttSchedule(dir string, ask func(string) string) error {
 	run := func(args ...string) error { return child(systemctl, append([]string{"--user"}, args...)...) }
 	choice := pick("Backups do Terraria", "6 horas • 7 cópias • systemd do usuário", numbered("Ativar e copiar agora", "Desativar", "Consultar agenda"), ask)
 	if choice == "3" {
-		return run("list-timers", "--all", "--no-pager", base+".timer")
+		return toolOutput(systemctl, "--user", "list-timers", "--all", "--no-pager", base+".timer")
 	}
 	if choice != "1" && choice != "2" {
 		return nil
 	}
-	fmt.Printf("Destino %q. Sem sessão, requer gerenciador do usuário ativo.\n", dir+"-backups")
-	if ask("Digite confirmar para alterar a agenda") != "confirmar" {
+	if reviewInput(ask, fmt.Sprintf("Destino %q. Sem sessão, requer gerenciador do usuário ativo.\n", dir+"-backups"), "Digite confirmar para alterar a agenda") != "confirmar" {
 		return nil
 	}
 	if err = safefs.SafeDir(dst, true); err != nil {
@@ -240,7 +239,7 @@ func snapshotMenu(s instances.Server, ask func(string) string) error {
 	op := pick("Backups do serviço", "6 horas • 7 cópias • "+s.TimerOutput(), numbered("Ativar e copiar agora", "Desativar", "Próxima execução", "Ver registros", "Exportar cópia para minha conta"), ask)
 	switch op {
 	case "1", "2":
-		if ask("Digite confirmar para alterar a agenda com sudo") != "confirmar" {
+		if reviewInput(ask, base+" · "+map[string]string{"1": "Ativar e copiar agora", "2": "Desativar"}[op], "Digite confirmar para alterar a agenda com sudo") != "confirmar" {
 			return nil
 		}
 		if op == "1" {
@@ -248,9 +247,9 @@ func snapshotMenu(s instances.Server, ask func(string) string) error {
 		}
 		return unitAction(s, "schedule-off")
 	case "3":
-		return child(systemctl, "list-timers", "--all", "--no-pager", base+".timer")
+		return toolOutput(systemctl, "list-timers", "--all", "--no-pager", base+".timer")
 	case "4":
-		return child("/usr/bin/journalctl", "--no-pager", "-n", "25", "-u", base+".service")
+		return toolOutput("/usr/bin/journalctl", "--no-pager", "-n", "25", "-u", base+".service")
 	case "5":
 		return exportSnapshot(s, ask)
 	}
@@ -305,6 +304,5 @@ func exportSnapshot(s instances.Server, ask func(string) string) error {
 		os.Remove(path)
 		return err
 	}
-	fmt.Printf("ZIP verificado %q\nSHA-256 %s\n", path, hash)
-	return nil
+	return present("ZIP verificado", fmt.Sprintf("%s\nSHA-256 %s", path, hash))
 }

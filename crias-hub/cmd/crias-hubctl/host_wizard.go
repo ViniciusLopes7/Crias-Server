@@ -119,6 +119,11 @@ func cleanupWizard(ask func(string) string) error {
 	if err != nil || len(args) == 0 {
 		return err
 	}
+	if amethystUI() {
+		w := firstWizard{ask: ask, run: runHost}
+		w.action("host-clean", args, "remover")
+		return w.outcome()
+	}
 	return reportChild("/proc/self/exe", true, append([]string{"host-clean"}, args...)...)
 }
 
@@ -160,7 +165,7 @@ func cleanupSelection(r auditReport, ask func(string) string, menu bool) ([]stri
 		fmt.Println(n)
 	}
 	if !slices.ContainsFunc(choices, func(s string) bool { return s != "" }) {
-		fmt.Println("Nenhum grupo disponível para remoção.")
+		_ = present("Limpeza opcional", "Nenhum grupo disponível para remoção. Consulte a auditoria do sistema.")
 		return nil, nil
 	}
 	if menu {

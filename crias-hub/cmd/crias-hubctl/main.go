@@ -211,6 +211,8 @@ func run(args []string) error {
 		return gameInstall(action, args[1:], os.Stdout)
 	case "host-deploy", "host-start":
 		return hostDeploy(action, args[1:])
+	case "host-component":
+		return hostComponent(args[1:])
 	case "host-access":
 		return hostAccess(args[1:])
 	case "scheduled-copy":

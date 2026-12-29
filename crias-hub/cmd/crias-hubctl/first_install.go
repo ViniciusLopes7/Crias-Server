@@ -251,8 +251,7 @@ func (w *firstWizard) packages(p plan) bool {
 		fmt.Println("Pacotes do plano presentes.")
 		return true
 	}
-	fmt.Println("Pacotes ausentes", strings.Join(p.Missing, " "))
-	switch w.ask("Digite instalar para usar sudo e pacman ou Enter para pular") {
+	switch reviewInput(w.ask, fmt.Sprintln("Pacotes ausentes", strings.Join(p.Missing, " ")), "Digite instalar para usar sudo e pacman ou Enter para pular") {
 	case "q":
 		return false
 	case "instalar":
@@ -292,37 +291,54 @@ func (w *firstWizard) action(op string, args []string, word string) bool {
 		w.note("Prévia inválida para " + op)
 		return true
 	}
+	var info strings.Builder
 	switch op {
 	case "host-clean":
-		fmt.Println("Pacotes para remoção", strings.Join(preview.Packages, ", "))
+		fmt.Fprintln(&info, "Pacotes para remoção", strings.Join(preview.Packages, ", "))
 		if len(preview.Active) > 0 {
-			fmt.Println("Bloqueios", strings.Join(preview.Active, ", "))
+			fmt.Fprintln(&info, "Bloqueios", strings.Join(preview.Active, ", "))
 		}
 		if len(preview.Reinstall) > 0 {
-			fmt.Println("Para reinstalar", strings.Join(preview.Reinstall, " "))
+			if amethystUI() {
+				fmt.Fprintln(&info, "Reinstalação disponível em Sistema → Recursos.")
+			} else {
+				fmt.Fprintln(&info, "Para reinstalar", strings.Join(preview.Reinstall, " "))
+			}
 		}
 	case "host-tuning":
 		for _, change := range preview.Changes {
-			fmt.Printf("%q  %q → %q\n", change.File, change.Before, change.After)
+			fmt.Fprintf(&info, "%q  %q → %q\n", change.File, change.Before, change.After)
 		}
 	case "host-zram":
-		fmt.Printf("%q no próximo boot\n%s\n", preview.File, preview.Content)
+		if slices.Contains(args, "-remove") {
+			fmt.Fprintln(&info, "Remover a configuração abaixo")
+		}
+		fmt.Fprintf(&info, "%q no próximo boot\n%s\n", preview.File, preview.Content)
 	default:
 		return true
 	}
+	if !amethystUI() {
+		fmt.Print(info.String())
+	}
 	if preview.Confirm == "" {
+		if amethystUI() {
+			_ = present("Nenhuma alteração", info.String())
+		}
 		return true
 	}
 	argv = append(argv, "-confirm", preview.Confirm)
 	if ready, err := systemAdmin().status(); err != nil || !ready {
+		if amethystUI() {
+			_ = present("Somente prévia · prepare o controlador em Sistema", info.String())
+		}
 		w.note("Somente prévia para " + op + ". O controlador administrativo precisa ser verificado.")
 		fmt.Println("Somente prévia. Confira se /usr/local/bin/crias-hubctl é uma cópia idêntica protegida pelo root. Argumentos para revisão administrativa:", strings.Join(argv, " "))
 		return true
 	}
-	return w.confirmAction(op, argv, word)
+	return w.confirmAction(op, argv, word, info.String())
 }
-func (w *firstWizard) confirmAction(op string, argv []string, word string) bool {
-	switch w.ask(fmt.Sprintf("Digite %s para executar %s com sudo ou Enter para pular", word, adminController)) {
+func (w *firstWizard) confirmAction(op string, argv []string, word string, notes ...string) bool {
+	switch reviewInput(w.ask, strings.Join(notes, "\n"), fmt.Sprintf("Digite %s para executar %s com sudo ou Enter para pular", word, adminController)) {
 	case "q":
 		return false
 	case word:

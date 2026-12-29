@@ -120,11 +120,9 @@ func releaseMenu(root string, ask func(string) string) error {
 		return err
 	}
 	if strings.HasSuffix(current, " "+rev) {
-		fmt.Println("Esta revisão já está ativa.")
-		return nil
+		return present("Hub", "Esta revisão já está ativa.")
 	}
-	fmt.Printf("Atual %s\nDestino %s • %s\nSHA-256 %s\nA escolha pode instalar uma versão anterior. Feche outras sessões e confira a compatibilidade do catálogo.\n", current, tag, rev, sum(raw))
-	if ask("Digite atualizar para substituir os binários locais") != "atualizar" {
+	if reviewInput(ask, fmt.Sprintf("Atual %s\nDestino %s • %s\nSHA-256 %s\nA escolha pode instalar uma versão anterior. Feche outras sessões e confira a compatibilidade do catálogo.\n", current, tag, rev, sum(raw)), "Digite atualizar para substituir os binários locais") != "atualizar" {
 		return nil
 	}
 	if err = imageTransaction("native-update", root, ".crias-native", "native", true, func(dir string) error { return assembleNative(dir, raw) }); err != nil {

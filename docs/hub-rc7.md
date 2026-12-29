@@ -121,11 +121,50 @@ Ao ativar a agenda pelo systemd, o Hub confere se o timer está ativo e habilita
 
 A agenda de backup do Terraria usa o systemd do usuário. Sem sessão aberta, ela depende de o gerenciador do usuário continuar ativo. O estado de um timer por si só não comprova a integridade das cópias.
 
+## Operações pelo menu na P4.5
+
+Depois de instalar a compilação da RC7-dev, abra `hub` como usuário comum. Clique em **9 Ferramentas** ou use **F2 → Todas as ferramentas**. Os números identificam opções do menu. Para escolher pelo teclado, digite o número e pressione **Enter**.
+
+| Quero… | Caminho |
+| --- | --- |
+| Ajustar CPU, disco ou memória comprimida | **Sistema → 4 Recursos e desempenho**. Escolha um ajuste ou combine vários na mesma revisão. |
+| Desfazer ajustes | No mesmo menu, escolha **Desfazer ajustes desta inicialização**. Para a ZRAM do próximo boot, use **Remover ZRAM criada pelo Hub**. |
+| Revisar uma limpeza | **Sistema → 5**. Confira bloqueios e pacotes. A reinstalação em **Recursos e desempenho** recupera pacotes disponíveis no catálogo, sem restaurar arquivos ou estados anteriores dos serviços. |
+| Administrar o Minecraft | **Ferramentas → Minecraft e sessão local → Arquivos, voz, Chunky e configurações**. Escolha a instância antes de editar. |
+| Editar um mod | **Ferramentas → 10 Operações avançadas → Configurações dos mods**. No painel do jogo, use também **Arquivos → config → Editar configuração de mods**. |
+| Usar RCON | Em **Operações avançadas → Controlador**, prepare o RCON local. Depois de reiniciar o jogo, abra **Minecraft e sessão local → Console RCON**. Confira o comando do jogo e digite **enviar**. |
+| Acompanhar a geração de chunks | Abra **Chunky** na administração do Minecraft. Informe a porta RCON e escolha uma consulta ou um intervalo. O mod deve estar instalado. |
+| Ler o diário ao vivo | **Ferramentas → Serviços systemd → Journal**. Escolha a instância e **follow**. A roda pausa a exibição. **End** retoma e **Esc** encerra a leitura. |
+| Recuperar dados | **Backups, versões e recuperação** para a instância. Para um ZIP só do mundo, abra **Restaurar ZIP de mundo** na administração do Minecraft ou **Restaurar ZIP** no Terraria. Use uma pasta nova e confira o conteúdo antes de trocar o mundo. |
+| Verificar exportações ou limitar ZIPs | **Operações avançadas → Verificar pasta exportada**, **Recuperar pasta exportada** ou **Retenção de ZIPs no cofre**. |
+| Consultar falhas ou retomar um backup | **Operações avançadas → Controlador**. Ali ficam o diagnóstico do provisionamento e a retomada do salvamento após interrupção. |
+| Buscar modpacks | **Ferramentas → Modrinth e Terraria** para buscar, consultar versões e baixar. **Selecionar modpack** abre o navegador de arquivos locais. |
+| Atualizar o próprio Hub | **Ferramentas → Atualizar pelo GitHub** ou **Hub e terminal** para um pacote local. Confira versão e hash. Reabra `hub` após trocar os binários. |
+
+### Conferir antes de gravar
+
+Nos novos formulários, use **←** e **→** para posicionar o cursor, **Ctrl+U** para limpar e **Esc** para cancelar o campo. Use a roda, **PgUp** e **PgDn** para ler uma revisão longa. Na última página, digite a palavra solicitada e confirme com **Enter**. Nas prévias de retenção, compactação, temporários e perfil de recursos, o Hub encaminha o código da prévia automaticamente. Se o plano mudar, refaça a revisão.
+
+Para editar um mod, pare o jogo, escolha uma linha e altere o texto. **Revisar e salvar** mostra as diferenças. Digite **SALVAR** para guardar a versão anterior em `.crias-config` e gravar a alteração. Para desfazer, abra o mesmo arquivo, escolha **Carregar cópia anterior**, selecione a data e revise novamente antes de salvar. **Esc** na lista de linhas descarta o rascunho.
+
+O editor aceita arquivos de configuração de texto UTF-8 de até 256 KiB, com até 5.000 quebras de linha e 4.096 bytes por campo. Bloqueia links, arquivos ocultos e configurações que têm formulário próprio. Valida a sintaxe de arquivos `.json`. Para os demais formatos, confira a sintaxe e as regras do mod. A verificação da porta ajuda a detectar uma partida ativa, mas não substitui a parada do jogo.
+
+### Rede e Discord
+
+Abra **Ferramentas → 9 Discord e acesso remoto**.
+
+- **Rede, firewall e roteador** consulta as zonas do firewalld. Com o serviço instalado e ativo, você pode permitir um IPv4 privado individual em uma porta TCP ou UDP por uma hora ou revogar a regra. Use a porta do jogo e mantenha o RCON privado. O atalho do roteador abre o endereço HTTPS informado. O login e o encaminhamento de portas dependem do equipamento.
+- **Acesso SSH e Tailscale** permite verificar a sintaxe do SSH, abrir o editor do sistema, validar e recarregar o serviço, iniciar o login do Tailscale ou controlar as conexões recebidas. Mantenha acesso local ao alterar o SSH. As permissões da rede Tailscale são administradas na conta.
+- **Gerar configuração do agente e bot Discord** cria arquivos privados. Use os IDs do servidor e do cargo administrador. O campo do token é oculto. O agente usa a porta local 8473. Escolha apenas uma integração ativa por vez.
+- Em **Instalar e controlar Discord local**, selecione a configuração gerada e a raiz de uma cópia limpa e confiável do Crias-Server com `discord-agent` e `discord-bot`. A preparação executa o código dessa cópia como seu usuário. Requer Linux x86-64, Go 1.26 ou superior, Make, protoc, Python 3.12 com venv, acesso às dependências e systemd do usuário. A ativação é separada e conecta o bot ao Discord. Consulte o estado ou pare e desative pelo mesmo menu.
+
+O Hub abre os editores de SSH e de permissões administrativas do sistema. A criação do aplicativo e o convite do bot dependem da conta Discord. O controle de serviços pelo agente exige autorização específica do administrador para a unidade selecionada. Quem não precisa desse controle pode deixar as permissões como estão. Senhas de sudo, perguntas do pacman e editores externos continuam sob controle do sistema. Em uma máquina sem navegador, use o endereço exibido em outro dispositivo.
+
 ## Compatibilidade e limites
 
 - Em terminais pequenos, amplie a janela ou use F2 na tela inicial. Ações ocultas ficam bloqueadas ao reduzir o painel.
 - Use `HUB_UI=classic hub` para entrar pelo menu anterior, `HUB_MOUSE=0 hub` para dispensar o mouse ou `NO_COLOR=1 hub` para desligar as cores.
-- O mouse depende do terminal. A entrada de texto e as confirmações sensíveis continuam no teclado. Abaixo de 64×17, os seletores usam a lista compacta a partir de 30×8.
+- O mouse depende do terminal. A entrada de texto e as confirmações sensíveis continuam no teclado. Abaixo de 64×17, os seletores usam a lista compacta a partir de 30×8. Os novos campos de texto pedem pelo menos 40×12.
 - A lista de processos usa uma amostra fixa, ordenada por memória residente. Filtre pelo nome ou parte do PID. Use **F5** para atualizar e **Ctrl+U** para limpar o filtro. Não exibe argumentos nem variáveis de ambiente.
 
 ## Repetir o teste de terminal
@@ -137,7 +176,7 @@ python3 tests/hub-rc7-pty.py /caminho/para/crias-install
 python3 tests/hub-terraria-pty.py /caminho/para/crias-install
 ```
 
-O primeiro teste usa um HOME temporário, cria duas instâncias de exemplo, testa a busca, o Monitor, o perfil de coleta e a leitura de logs com mouse e teclado, edita a segunda instância, verifica o cancelamento e o conflito de edição, salva e remove a reserva personalizada, confere versões e diagnóstico, cancela os assistentes de instalação e atualização, cancela a partida e o backup, redimensiona o terminal de 64×17 para 38×10 e 80×24 e verifica o modo clássico e os dados de teste.
+O primeiro teste usa um HOME temporário, cria duas instâncias de exemplo, testa a abertura das operações avançadas, o cancelamento de uma regra de firewall e da busca no Modrinth, o seletor de CPU, a busca, o Monitor, o perfil de coleta e a leitura de logs com mouse e teclado, edita a segunda instância, verifica o cancelamento e o conflito de edição, salva e remove a reserva personalizada, confere versões e diagnóstico, cancela os assistentes de instalação e atualização, cancela a partida e o backup, redimensiona o terminal de 64×17 para 38×10 e 80×24 e verifica o modo clássico e os dados de teste.
 
 O segundo teste usa um processo simulado que registra os comandos recebidos. Verifica se cancelar a saída mantém a sessão, se o jogo recebe o pedido de salvamento e se a parada só ocorre após confirmação.
 

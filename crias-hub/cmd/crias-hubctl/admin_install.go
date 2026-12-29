@@ -148,7 +148,11 @@ func (w *firstWizard) prepareAdmin(a adminTarget) bool {
 		return true
 	}
 	if ready {
-		fmt.Println("Controlador administrativo já verificado.")
+		if amethystUI() {
+			w.done = append(w.done, "Controlador administrativo já verificado.")
+		} else {
+			fmt.Println("Controlador administrativo já verificado.")
+		}
 		return true
 	}
 	digest, err := controllerDigest("/proc/self/exe")
@@ -156,8 +160,7 @@ func (w *firstWizard) prepareAdmin(a adminTarget) bool {
 		w.note(fmt.Sprintf("Controlador indisponível. %v", err))
 		return true
 	}
-	fmt.Printf("Preparação opcional para limpeza e ajustes do host\nDestino %q  |  root, modo 0755\nSHA-256 %s\n", a.path, digest)
-	switch w.ask("Digite preparar para copiar com sudo ou Enter para manter somente prévias") {
+	switch reviewInput(w.ask, fmt.Sprintf("Preparação opcional para limpeza e ajustes do host\nDestino %q  |  root, modo 0755\nSHA-256 %s\n", a.path, digest), "Digite preparar para copiar com sudo ou Enter para manter somente prévias") {
 	case "q":
 		return false
 	case "preparar":
@@ -211,8 +214,7 @@ func (w *firstWizard) updateAdmin(a adminTarget, old string) bool {
 		fmt.Println(e)
 		return true
 	}
-	fmt.Printf("Controlador administrativo %q\nSHA-256 anterior %s\nSHA-256 ativo    %s\n", a.path, old, next)
-	switch w.ask("Digite atualizar para substituir com sudo ou Enter para manter a versão anterior") {
+	switch reviewInput(w.ask, fmt.Sprintf("Controlador administrativo %q\nSHA-256 anterior %s\nSHA-256 ativo    %s\n", a.path, old, next), "Digite atualizar para substituir com sudo ou Enter para manter a versão anterior") {
 	case "q":
 		return false
 	case "atualizar":

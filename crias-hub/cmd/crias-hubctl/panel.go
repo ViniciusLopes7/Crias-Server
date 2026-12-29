@@ -24,18 +24,15 @@ func panel(args []string) error {
 		return errors.New("use terminal sem sudo e confira jogo e pasta")
 	}
 	in := bufio.NewScanner(os.Stdin)
-	ask := func(label string) string {
-		fmt.Print(label + " > ")
-		if !in.Scan() {
-			return ""
-		}
-		return strings.TrimSpace(in.Text())
-	}
+	ask := askTerminal(in)
 	var last string
 	for {
 		labels := []string{"Saúde TCP", "Arquivos", "Hardware", "Configuração", "Backup", "Desfazer"}
 		if *game == "minecraft" {
 			labels = append(labels, "Voz", "Chunky")
+			if amethystUI() {
+				labels = append(labels, "Restaurar ZIP de mundo", "Verificar saúde com RCON")
+			}
 		} else {
 			labels = append(labels, "Iniciar e controlar servidor", "Mods do tModLoader", "Backup automático", "Restaurar ZIP em outra pasta", "Console recente", "Mundo e senha")
 		}
@@ -62,9 +59,9 @@ func panel(args []string) error {
 			return in.Err()
 		}
 		if e := panelAction(*game, *dir, choice, ask); e != nil {
-			fmt.Printf("Aviso: %q\n", e.Error())
+			presentError(e)
 		}
-		if interactiveMenu() {
+		if interactiveMenu() && !amethystUI() {
 			ask("Enter para voltar")
 		}
 	}
@@ -90,11 +87,22 @@ func panelAction(game, dir, choice string, ask func(string) string) error {
 	}
 	switch choice {
 	case "1":
+		if amethystUI() {
+			return reportChild("/proc/self/exe", true, append([]string{"health"}, local...)...)
+		}
 		return gameCommand("health", local)
 	case "2":
 		area := chooseValue("Arquivos", strings.Fields("root world config mods logs backups"), false, ask)
 		if area == "" {
 			return nil
+		}
+		if area == "config" && amethystUI() {
+			switch pick("Configuração", dir, numbered("Listar arquivos", "Editar configuração de mods"), ask) {
+			case "2":
+				return configEditor(dir, game, ask)
+			case "":
+				return nil
+			}
 		}
 		return reportChild("/proc/self/exe", true, append([]string{"files"}, append(local, "-area", area)...)...)
 	case "3":
@@ -130,18 +138,26 @@ func panelAction(game, dir, choice string, ask func(string) string) error {
 		if e != nil {
 			return e
 		}
-		fmt.Printf("Arquivo %s  Campo %q  Valor %q  Desfazer %q\n", r.File, r.Key, r.Value, q.Undo)
-		if ask("Com o jogo parado, digite APLICAR para confirmar") != "APLICAR" {
+		if reviewInput(ask, fmt.Sprintf("Arquivo %s  Campo %q  Valor %q  Desfazer %q\n", r.File, r.Key, r.Value, q.Undo), "Com o jogo parado, digite APLICAR para confirmar") != "APLICAR" {
 			return nil
 		}
 		q.Confirm = r.Confirm
 		r, e = q.Run()
 		if r.Applied {
-			fmt.Println("Referência para desfazer", r.Undo)
+			_ = present("Configuração salva", "Referência para desfazer · "+r.Undo)
 		}
 		return e
 	case "5":
-		out := ask("Pasta externa privada existente (0700)")
+		var out string
+		if amethystUI() {
+			var err error
+			out, err = browse("", "", true, ask)
+			if err != nil {
+				return err
+			}
+		} else {
+			out = ask("Pasta externa privada existente (0700)")
+		}
 		if out == "" {
 			return nil
 		}
@@ -149,9 +165,13 @@ func panelAction(game, dir, choice string, ask func(string) string) error {
 		args := []string{"-dir", dir, "-output", out}
 		if game == "minecraft" {
 			action = "backup"
-			args = append(args, "-port", ask("Porta RCON local"))
+			port := ask("Porta RCON local")
+			if port == "" {
+				return nil
+			}
+			args = append(args, "-port", port)
 		}
-		if ask("Retenção de 7 cópias. Digite BACKUP para confirmar") != "BACKUP" {
+		if reviewInput(ask, dir+" → "+out, "Retenção de 7 cópias. Digite BACKUP para confirmar") != "BACKUP" {
 			return nil
 		}
 		return reportChild("/proc/self/exe", action == "terraria-backup", append([]string{action}, args...)...)
@@ -161,7 +181,32 @@ func panelAction(game, dir, choice string, ask func(string) string) error {
 		}
 	case "8":
 		if game == "minecraft" {
-			return gameCommand("chunky", []string{"-dir", dir, "-port", ask("Porta RCON local")})
+			port := ask("Porta RCON local")
+			if port == "" {
+				return nil
+			}
+			if amethystUI() {
+				period := chooseValue("Chunky · intervalo em segundos", []string{"Uma consulta", "5", "10", "15", "20", "30", "60"}, false, ask)
+				if period == "" {
+					return nil
+				}
+				if period != "Uma consulta" {
+					return chunkyPanel(dir, port, period)
+				}
+			}
+			return reportChild("/proc/self/exe", false, "chunky", "-dir", dir, "-port", port)
+		}
+	case "9":
+		if game == "minecraft" {
+			return restoreMinecraft(ask)
+		}
+	case "10":
+		if game == "minecraft" {
+			port := ask("Porta RCON local")
+			if port == "" {
+				return nil
+			}
+			return reportChild("/proc/self/exe", true, "health", "-game", game, "-dir", dir, "-rcon", port)
 		}
 	}
 	return errors.New("opção inválida")

@@ -90,8 +90,7 @@ func migrateMenu(root string, st *instances.Store, service *instances.Server, as
 	if _, err := os.Stat("/etc/systemd/system/minecraft@" + id + ".service"); !os.IsNotExist(err) {
 		return errors.New("escolha um ID sem serviço")
 	}
-	fmt.Printf("Origem %q → nova instância %s. Mundo, mods e configurações serão copiados. Rede local, RCON e Query desligados. Revise segredos e portas antes de iniciar.\n", src, id)
-	if ask("Com o jogo parado, digite copiar para continuar") != "copiar" {
+	if reviewInput(ask, fmt.Sprintf("Origem %q → nova instância %s. Mundo, mods e configurações serão copiados. Rede local, RCON e Query desligados. Revise segredos e portas antes de iniciar.\n", src, id), "Com o jogo parado, digite copiar para continuar") != "copiar" {
 		return nil
 	}
 	if _, err := os.Stat("/run/systemd/system"); err == nil {
@@ -121,8 +120,7 @@ func migrateMenu(root string, st *instances.Store, service *instances.Server, as
 	if _, err = st.Migrate(context.Background(), src, e); err != nil {
 		return err
 	}
-	fmt.Printf("%s • mundo %s • %s • confira Java e recursos no painel 2. Origem preservada.\n", id, e.Server.World, e.Server.Endpoint())
-	return nil
+	return present("Migração concluída", fmt.Sprintf("%s • mundo %s • %s • confira Java e recursos no painel 2. Origem preservada.", id, e.Server.World, e.Server.Endpoint()))
 }
 
 func idleSource(s *instances.Server) error {

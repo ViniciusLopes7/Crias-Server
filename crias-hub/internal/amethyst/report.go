@@ -11,6 +11,7 @@ import (
 // Report is a read-only sheet used both standalone and over a running panel.
 // Only the page navigation buttons and the back button accept mouse clicks.
 type Report struct {
+	EnterBack     bool
 	Title         string
 	Body          []string
 	Width, Height int
@@ -81,6 +82,10 @@ func (r Report) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch k {
+	case "enter":
+		if r.EnterBack {
+			return r, tea.Quit
+		}
 	case "esc", "ctrl+c", "q":
 		return r, tea.Quit
 	case "up":

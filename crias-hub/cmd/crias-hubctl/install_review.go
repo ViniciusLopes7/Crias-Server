@@ -49,7 +49,7 @@ func (w *firstWizard) reviewLines(target, dir string, seed []string, h instances
 
 func showReport(title string, lines []string) error {
 	_, plain := os.LookupEnv("NO_COLOR")
-	_, err := tea.NewProgram(amethyst.Report{Title: title, Body: lines, Color: !plain}).Run()
+	_, err := tea.NewProgram(amethyst.Report{EnterBack: true, Title: title, Body: lines, Color: !plain}).Run()
 	return err
 }
 func (w *firstWizard) reviewInstall(target, dir string, seed []string, h instances.ResourceReport) (bool, error) {

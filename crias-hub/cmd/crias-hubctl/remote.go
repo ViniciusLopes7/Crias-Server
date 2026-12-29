@@ -19,33 +19,38 @@ import (
 )
 
 func remoteMenu(root string, ask func(string) string) error {
-	op := pick("Discord e acesso remoto", "Conexões do host • revise cada ativação", numbered("Gerar configuração do agente e bot Discord", "Consultar Tailscale", "Instalar e conectar Tailscale", "Consultar SSH", "Instalar e ativar SSH", "Ver endereços para jogadores", "Ver estado do agente Discord"), ask)
+	op := pick("Discord e acesso remoto", "Conexões do host • revise cada ativação", numbered("Gerar configuração do agente e bot Discord", "Consultar Tailscale", "Instalar e conectar Tailscale", "Consultar SSH", "Instalar e ativar SSH", "Ver endereços para jogadores", "Ver estado do agente Discord do sistema", "Rede, firewall e roteador", "Instalar e controlar Discord local", "Acesso SSH e Tailscale"), ask)
 	switch op {
+	case "8", "10":
+		return networkPanel(op, ask)
+	case "9":
+		return discordPanel(root, ask)
 	case "1":
 		return discordMenu(root, ask)
 	case "2":
-		return child("/usr/bin/tailscale", "status")
+		return toolOutput("/usr/bin/tailscale", "status")
 	case "4":
-		return child(systemctl, "--no-pager", "status", "sshd.service")
+		return toolOutput(systemctl, "--no-pager", "status", "sshd.service")
 	case "7":
-		return child(systemctl, "--no-pager", "status", "crias-agent.service")
+		return toolOutput(systemctl, "--no-pager", "status", "crias-agent.service")
 	case "6":
 		list, err := instances.Endpoints()
 		if err != nil {
 			return err
 		}
+		var info strings.Builder
 		for _, a := range list {
-			fmt.Printf("%s • %s • %s\n", a.Mode, cleanText(a.Device), a.IP)
+			fmt.Fprintf(&info, "%s • %s • %s\n", a.Mode, cleanText(a.Device), a.IP)
 		}
-		fmt.Println("Escolha o endereço do jogo no menu 8. Confira permissões da rede e firewall.")
-		return nil
+		return present("Endereços", info.String()+"Escolha o endereço do jogo no menu 8. Confira permissões da rede e firewall.")
 	case "3", "5":
 		mode := "tailscale"
+		detail := "O daemon será ativado no boot. O login é separado."
 		if op == "5" {
 			mode = "openssh"
-			fmt.Println("O SSH aceitará conexões nas interfaces definidas pelo sshd. Confira autenticação e firewall.")
+			detail = "O SSH aceitará conexões nas interfaces definidas pelo sshd. Confira autenticação e firewall."
 		}
-		if ask("Digite "+mode+" para instalar e habilitar no boot com sudo") != mode {
+		if reviewInput(ask, detail, "Digite "+mode+" para instalar e habilitar no boot com sudo") != mode {
 			return nil
 		}
 		if err := administrative(os.Stdin, "host-access", mode); err != nil {
@@ -149,7 +154,16 @@ func discordMenu(root string, ask func(string) string) error {
 		s := profiles[strings.TrimSuffix(strings.TrimPrefix(unit, "minecraft@"), ".service")]
 		dir, port = s.Root(), s.Game
 	} else {
-		value := ask("Porta do serviço Terraria (Enter usa 7777)")
+		var value string
+		if amethystUI() {
+			var ok bool
+			value, ok = field("Discord · Terraria", "Porta do serviço", "", "7777", false, false)
+			if !ok {
+				return nil
+			}
+		} else {
+			value = ask("Porta do serviço Terraria (Enter usa 7777)")
+		}
 		if value != "" {
 			port, err = strconv.Atoi(value)
 			if err != nil || port < 1 || port > 65535 {
@@ -166,12 +180,21 @@ func discordMenu(root string, ask func(string) string) error {
 	if role == "" {
 		return nil
 	}
-	if ask("Digite gerar para salvar os segredos na pasta privada do Hub") != "gerar" {
+	if reviewInput(ask, fmt.Sprintf("%s · porta %d\nServidor Discord %s · cargo %s\nSomente arquivos privados, sem iniciar serviços.", unit, port, guild, role), "Digite gerar para salvar os segredos na pasta privada do Hub") != "gerar" {
 		return nil
 	}
-	fmt.Print("Token do bot (oculto) > ")
-	token, err := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Println()
+	var token []byte
+	if amethystUI() {
+		v, ok := field("Discord · token privado", "Token do bot (oculto)", unit, "", true, true)
+		if !ok {
+			return nil
+		}
+		token = []byte(v)
+	} else {
+		fmt.Print("Token do bot (oculto) > ")
+		token, err = term.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Println()
+	}
 	if err != nil {
 		return err
 	}
@@ -180,6 +203,5 @@ func discordMenu(root string, ask func(string) string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Configuração privada em %q. Use agent.yaml no agente e .env no bot. Instale os processos e autorize a unidade %s separadamente.\n", dst, unit)
-	return nil
+	return present("Configuração privada", fmt.Sprintf("%s\nSelecione Instalar e controlar Discord local. Autorize %s separadamente.", dst, unit))
 }
