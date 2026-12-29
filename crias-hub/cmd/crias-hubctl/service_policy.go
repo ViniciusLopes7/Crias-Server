@@ -173,6 +173,8 @@ func servicePolicy(args []string) error {
 	ctx := context.Background()
 	op := args[0]
 	switch op {
+	case "schedule-on", "schedule-off":
+		return mcSchedule(s, op == "schedule-on")
 	case "adapt":
 		_, err = runHost(false, systemctl, "daemon-reload")
 		return err

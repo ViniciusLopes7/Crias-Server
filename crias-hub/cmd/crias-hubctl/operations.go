@@ -274,6 +274,7 @@ func manageService(root string, st *instances.Store, s instances.Server, ask fun
 		{"return", "Copiar de volta ao catálogo", "Criar outro ID com o serviço parado"},
 		{"logs", "Logs recentes", "Consultar o diário da unidade"},
 		{"adapt", "Compatibilidade RC5", "Aceitar a parada normal do Java em uma unidade anterior do Hub"},
+		{"backups", "Backups automáticos", "Agenda, registros e cópias do serviço"},
 	}
 	var choices []option
 	for i, opt := range opts {
@@ -287,6 +288,9 @@ func manageService(root string, st *instances.Store, s instances.Server, ask fun
 	}
 	op := opts[i].key
 	fmt.Println(opts[i].label, "•", opts[i].hint)
+	if op == "backups" {
+		return snapshotMenu(s, ask)
+	}
 	if op == "logs" {
 		return reportChild("/proc/self/exe", true, "logs", "minecraft@"+s.ID, "recent")
 	}

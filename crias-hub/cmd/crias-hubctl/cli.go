@@ -342,6 +342,7 @@ func toolbox(root string, ask func(string) string) error {
 		key := strconv.Itoa(i + 1)
 		categories = append(categories, option{key, key + "  " + g.title, g.commands})
 	}
+	categories = append(categories, option{"7", "7  Atualizar pelo GitHub", "Versões oficiais do Hub"}, option{"8", "8  Selecionar modpack", "Navegar por arquivos .mrpack"}, option{"9", "9  Discord e acesso remoto", "Configurar integração, Tailscale e SSH"})
 	group := -1
 	for {
 		var choice string
@@ -349,6 +350,29 @@ func toolbox(root string, ask func(string) string) error {
 			choice = pick("Ferramentas", "Escolha uma categoria", categories, ask)
 			if choice == "" || choice == "q" {
 				return nil
+			}
+			if choice == "7" || choice == "8" || choice == "9" {
+				var err error
+				switch choice {
+				case "7":
+					err = releaseMenu(root, ask)
+				case "8":
+					var path string
+					path, err = browse("", ".mrpack", false, ask)
+					if err == nil && path != "" {
+						err = panelRun(root, []string{"install", path})
+					}
+				case "9":
+					err = remoteMenu(root, ask)
+				}
+				if errors.Is(err, errReload) {
+					return err
+				}
+				if err != nil {
+					fmt.Printf("Aviso: %q\n", err.Error())
+				}
+				ask("Enter para continuar")
+				continue
 			}
 			if n, e := strconv.Atoi(choice); e == nil && n >= 1 && n <= len(groups) {
 				group = n - 1
@@ -423,7 +447,17 @@ func toolbox(root string, ask func(string) string) error {
 					break
 				}
 			} else {
-				val = ask(field + " (Enter pula opcional ou cancela)")
+				if field == "ZIP" || field == "PERFIL_JSON" || field == "COFRE" {
+					var err error
+					val, err = browse("", map[string]string{"ZIP": ".zip", "PERFIL_JSON": ".json"}[field], field == "COFRE", ask)
+					if err != nil {
+						fmt.Printf("Aviso: %q\n", err.Error())
+						cancel = true
+						break
+					}
+				} else {
+					val = ask(field + " (Enter pula opcional ou cancela)")
+				}
 			}
 			if val == "" {
 				cancel = !optional

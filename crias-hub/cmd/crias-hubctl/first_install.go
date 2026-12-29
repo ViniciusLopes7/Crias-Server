@@ -66,7 +66,14 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 		if h.GameBudgetMiB < 1024 {
 			return "", nil, errors.New("Minecraft exige pelo menos 1024 MiB após a reserva do host")
 		}
-		source = w.ask("Versão Vanilla ou caminho .mrpack  ·  Enter para Modrinth, outros loaders ou retomada")
+		source = w.ask("Versão Vanilla ou caminho .mrpack ( / abre arquivos )  ·  Enter para Modrinth, outros loaders ou retomada")
+		if source == "/" {
+			var err error
+			source, err = browse("", ".mrpack", false, w.ask)
+			if err != nil || source == "" {
+				return "", nil, err
+			}
+		}
 		if source == "q" {
 			return "", nil, nil
 		}

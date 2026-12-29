@@ -301,6 +301,8 @@ jobs:
           grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -F 'PASS: recovered Java probe through host-start' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -F 'PASS: clean Java shutdown via Hub' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
+          grep -F 'PASS: managed Minecraft snapshot restored' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
+          grep -Fx 'PASS: managed Minecraft timer after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
           grep -F 'PASS: LAN status via service IP' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -F 'PASS: automatic recovery and managed boot' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
           grep -Fx 'PASS: Minecraft probe after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"

@@ -279,11 +279,9 @@ func welcomeChoice(root string, choice string, guided bool, h instances.Resource
 		}
 		return child(tui, argv...)
 	case "3":
-		dir := filepath.Join(root, "terraria")
-		if _, err = os.Lstat(dir); err == nil {
-			return panel([]string{"-game", "terraria", "-dir", dir})
-		} else if !os.IsNotExist(err) {
-			return err
+		dir, install, e := terrariaMenu(root, h, ask)
+		if e != nil || !install {
+			return e
 		}
 		build := ask("Build oficial do Terraria (exemplo 1449, Enter cancela)")
 		if build == "" {
@@ -305,8 +303,7 @@ func welcomeChoice(root string, choice string, guided bool, h instances.Resource
 		if err = gameInstall("setup", append(opts, "-confirm", plan.Confirm), os.Stdout); err != nil {
 			return err
 		}
-		fmt.Printf("Para iniciar: %q terraria-launch -dir %q -exec\n", filepath.Join(root, "native/bin", controller), dir)
-		return nil
+		return panel([]string{"-game", "terraria", "-dir", dir})
 	case "", "q":
 		return in.Err()
 	default:

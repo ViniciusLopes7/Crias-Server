@@ -55,13 +55,14 @@ func TestArchHostDeployment(t *testing.T) {
 	s.Limit = 1024
 	src := filepath.Join(root, "source")
 	vault := filepath.Join(root, "vault")
-	for _, d := range []string{src, vault} {
+	for _, d := range []string{src, vault, filepath.Join(src, "world")} {
 		if err = os.Mkdir(d, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for n, b := range map[string]string{
 		"Probe.java":               guestJava,
+		"source/world/level.dat":   "persistent-probe",
 		"source/eula.txt":          "eula=true\n",
 		"source/server.properties": "server-ip=127.0.0.1\nserver-port=25565\nenable-rcon=false\nenable-query=false\n",
 	} {
@@ -161,6 +162,28 @@ func TestArchHostDeployment(t *testing.T) {
 	policy("boot-on", s)
 	run(nil, "systemctl", "is-enabled", s.Unit())
 	run(profile, "sudo", "-n", ctl, "host-start", "-confirm", p.Confirm)
+	policy("schedule-on", s)
+	run(nil, "systemctl", "is-active", "--quiet", "crias-snapshot-"+s.ID+".timer")
+	archives := filepath.Join(s.TimerOutput(), "archives")
+	names := strings.Fields(string(run(nil, "sudo", "-n", "ls", "-1", archives)))
+	if len(names) == 0 {
+		t.Fatal("empty vault")
+	}
+	hash := strings.TrimSuffix(strings.TrimPrefix(names[0], s.ID+"-"), ".crias.zip")
+	stored := filepath.Join(root, "scheduled.zip")
+	if err = os.WriteFile(stored, run(nil, "sudo", "-n", "cat", filepath.Join(archives, names[0])), 0600); err != nil {
+		t.Fatal(err)
+	}
+	restored := filepath.Join(root, "restored")
+	key, err := RecoverArchive(t.Context(), restored, stored, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check, err := os.ReadFile(filepath.Join(restored, s.ID, "data", key, "world", "level.dat"))
+	if err != nil || string(check) != "persistent-probe" {
+		t.Fatal("restored data mismatch", err)
+	}
+	t.Log("PASS: managed Minecraft snapshot restored")
 	pid := func() string {
 		return strings.TrimSpace(string(run(nil, "systemctl", "show", "-p", "MainPID", "--value", s.Unit())))
 	}

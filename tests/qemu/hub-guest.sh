@@ -23,6 +23,13 @@ if [[ "$1" == verify ]]; then
     done
     systemctl is-active --quiet "$probe"
     probe_ready
+    systemctl is-enabled crias-snapshot-deploy-lab.timer
+    systemctl is-active --quiet crias-snapshot-deploy-lab.timer
+    systemctl start crias-snapshot-deploy-lab.service
+    snapshots=(/var/lib/crias-backups/deploy-lab/archives/*.crias.zip)
+    test "${#snapshots[@]}" -ge 2
+    systemctl disable --now crias-snapshot-deploy-lab.timer
+    echo 'PASS: managed Minecraft timer after reboot'
     systemctl disable --now "$probe"
     echo 'PASS: Minecraft probe after reboot'
     runuser -u ci -- bash /usr/local/lib/crias-ci/hub-cli.sh verify

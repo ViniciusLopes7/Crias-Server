@@ -35,6 +35,8 @@ func panel(args []string) error {
 		labels := []string{"Saúde TCP", "Arquivos", "Hardware", "Configuração", "Backup", "Desfazer"}
 		if *game == "minecraft" {
 			labels = append(labels, "Voz", "Chunky")
+		} else {
+			labels = append(labels, "Iniciar e controlar servidor", "Mods do tModLoader", "Backup automático", "Restaurar ZIP em outra pasta", "Console recente", "Mundo e senha")
 		}
 		choice := pick(*game, *dir, numbered(labels...), ask)
 		if choice == "q" || choice == "" {
@@ -50,6 +52,23 @@ func panel(args []string) error {
 }
 func panelAction(game, dir, choice string, ask func(string) string) error {
 	local := []string{"-game", game, "-dir", dir}
+	if game == "terraria" {
+		switch choice {
+		case "7":
+			return terrariaSession(dir, ask)
+		case "8":
+			return modMenu(dir, ask)
+		case "9":
+			return ttSchedule(dir, ask)
+		case "10":
+			return restoreTT(dir, ask)
+		case "11":
+			showConsole(dir)
+			return nil
+		case "12":
+			return worldMenu(dir, ask)
+		}
+	}
 	switch choice {
 	case "1":
 		return gameCommand("health", local)
