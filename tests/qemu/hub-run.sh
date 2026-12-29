@@ -15,6 +15,7 @@ install -m 700 "$CRIAS_HUB_TUI" "$stage/crias-tui-next"
 install -m 700 "$CRIAS_HUB_SYSTEMD_TEST" "$stage/hub-systemd.test"
 install -m 700 "${CRIAS_HUB_INSTANCES_TEST:?}" "$stage/hub-instances.test"
 cp "$here"/hub-{install,guest,cli}.sh "$stage/"
+cp "$here/hub-amethyst.py" "$stage/"
 cd "$stage"
 sha256sum crias-* hub-* > SHA256SUMS
 sha=$(sha256sum crias-hubctl | cut -d' ' -f1)

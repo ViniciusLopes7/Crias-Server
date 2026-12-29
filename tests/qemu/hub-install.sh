@@ -9,7 +9,7 @@ lab="$(mktemp -d)"
 ctl="$lab/crias-hubctl"
 install -m 0700 /tmp/crias-hubctl "$ctl"
 printf '%s  %s\n' "$expected" "$ctl" | sha256sum -c -
-quick=$(runuser -u ci -- sh -c 'mktemp -d "$HOME/crias-rc6.XXXXXXXX"')
+quick=$(runuser -u ci -- sh -c 'mktemp -d "$HOME/crias-rc7.XXXXXXXX"')
 for pass in 1 2; do
     runuser -u ci -- env PATH=/nonexistent /tmp/crias-install -root "$quick" -no-open
     for tool in crias-hubctl crias-tui-next; do

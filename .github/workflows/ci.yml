@@ -242,7 +242,7 @@ jobs:
       - name: Install virtualization tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf cloud-image-utils acl
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf cloud-image-utils acl python3-pexpect
           if [ -e /dev/kvm ]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
       - name: Set up Go for Hub integration test
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -309,6 +309,13 @@ jobs:
           grep -Fx 'PASS: RC7-dev CLI, completion, worlds, settings and backup' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
           grep -Fx 'PASS: timer and restored world after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
           jq -e --arg rev "$GITHUB_SHA" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$RUNNER_TEMP/crias-qemu-artifacts/arch-report.json"
+          for phase in hub-install reboot; do
+            grep -Fx 'PASS: installed Amethyst, mouse, processes, CPU and canceled mod edit' "$RUNNER_TEMP/crias-qemu-artifacts/$phase.log"
+          done
+      - name: Exercise installed Amethyst and Terraria in isolated terminals
+        run: |
+          /usr/bin/python3 tests/hub-rc7-pty.py "$RUNNER_TEMP/rc/crias-install"
+          /usr/bin/python3 tests/hub-terraria-pty.py "$RUNNER_TEMP/rc/crias-install"
       - name: Retain native ZIP for release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.create_release || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

@@ -33,6 +33,7 @@ if [[ "$1" == verify ]]; then
     systemctl disable --now "$probe"
     echo 'PASS: Minecraft probe after reboot'
     runuser -u ci -- bash /usr/local/lib/crias-ci/hub-cli.sh verify
+    runuser -u ci -- python3 /usr/local/lib/crias-ci/hub-amethyst.py
     systemctl is-enabled "$timer"
     systemctl is-active --quiet terraria.service
     systemctl is-active --quiet "$timer"
@@ -58,7 +59,7 @@ test "$1" = prepare
 test ! -e "$game"
 test ! -e "$vault"
 test ! -e "$ctl"
-pacman -Syu --needed --noconfirm jq diffutils procps-ng
+pacman -Syu --needed --noconfirm jq diffutils procps-ng python-pexpect
 printf '[Service]\nUser=ci\nExecStart=/usr/bin/sleep infinity\n' > /run/systemd/system/minecraft.service
 systemctl daemon-reload
 for state in active inactive; do
@@ -67,6 +68,8 @@ for state in active inactive; do
     grep -Fq -- '--- PASS: TestRealSystemdReadOnly (' /tmp/metrics.log
 done
 bash /tmp/hub-install.sh "${2:?}"
+install -m 644 /tmp/hub-amethyst.py /usr/local/lib/crias-ci/hub-amethyst.py
+runuser -u ci -- python3 /usr/local/lib/crias-ci/hub-amethyst.py
 install -m 700 "$0" /root/hub-guest.sh
 cmp /tmp/crias-hubctl "$ctl"
 runuser -u ci -- env CRIAS_DEPLOY_GUEST=1 /tmp/hub-instances.test -test.v -test.run '^TestArchHostDeployment$' -test.timeout=4m | tee /tmp/hub-deployment.log
