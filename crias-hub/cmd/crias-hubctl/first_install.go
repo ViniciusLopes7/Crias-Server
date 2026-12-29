@@ -101,7 +101,16 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 	if w.arch {
 		audit := collectAudit(os.DirFS("/"), w.run)
 		fmt.Printf("Auditoria  |  %d serviços em destaque  |  %d timers\n", len(audit.TopServices), len(audit.Timers))
-		switch w.ask("Digite detalhes para ver a auditoria ou Enter para continuar") {
+		var details string
+		if w.game != nil && interactiveMenu() && os.Getenv("HUB_UI") != "classic" {
+			details = pick("Primeira instalação · 2/5", fmt.Sprintf("RAM para partida %d MiB · %d serviços · %d timers", h.StartBudget(), len(audit.TopServices), len(audit.Timers)), []option{{"next", "Continuar", "Revisar a preparação do host"}, {"detalhes", "Ver auditoria", "Consultar os resultados antes de continuar"}}, w.ask)
+			if details == "" {
+				return "", nil, nil
+			}
+		} else {
+			details = w.ask("Digite detalhes para ver a auditoria ou Enter para continuar")
+		}
+		switch details {
 		case "q":
 			return "", nil, nil
 		case "detalhes":
@@ -152,7 +161,12 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 	if len(seed) > 0 {
 		fmt.Printf("Origem sugerida %q  |  rascunho existente tem prioridade\n", seed[1])
 	}
-	if w.ask("Digite continuar para abrir a configuração do jogo ou Enter para sair") != "continuar" {
+	if w.game != nil && interactiveMenu() && os.Getenv("HUB_UI") != "classic" {
+		summary := fmt.Sprintf("%s · %d etapas aplicadas · reserva %d MiB", target, len(w.done), h.HostReserve())
+		if pick("Primeira instalação · 5/5", summary, []option{{"open", "Abrir configuração de " + target, filepath.Join(w.root, dir)}, {"exit", "Sair do assistente", "Manter as ações já confirmadas"}}, w.ask) != "open" {
+			return "", nil, nil
+		}
+	} else if w.ask("Digite continuar para abrir a configuração do jogo ou Enter para sair") != "continuar" {
 		return "", nil, nil
 	}
 	return game, seed, nil

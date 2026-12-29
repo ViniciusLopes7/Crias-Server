@@ -65,7 +65,7 @@ func (m liveModel) pointer(v tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 	key := func(code rune) (tea.Model, tea.Cmd) { return m.Update(tea.KeyPressMsg{Code: code}) }
 	if c, ok := v.(tea.MouseClickMsg); ok && c.Button == tea.MouseRight {
-		if m.pack.step != "" || m.panel.kind != "" || m.edit.mode != "" || m.pending != "" || m.menu != nil || m.help || m.hostView != nil || m.graph {
+		if m.services || m.pack.step != "" || m.panel.kind != "" || m.edit.mode != "" || m.pending != "" || m.menu != nil || m.help || m.hostView != nil || m.graph {
 			return key(tea.KeyEsc)
 		}
 		return m, nil

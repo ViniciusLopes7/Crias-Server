@@ -69,7 +69,7 @@ func TestActionMenuGuards(t *testing.T) {
 	m.services = true
 	m.fleet.Running = nil
 	m.units = make([]systembus.UnitReport, len(m.fleet.Servers))
-	m.units[1] = systembus.UnitReport{Load: "loaded", Active: "inactive", Sub: "dead"}
+	m.units[1] = systembus.UnitReport{Unit: m.fleet.Servers[m.index].Unit(), Load: "loaded", Active: "inactive", Sub: "dead"}
 	press(tea.KeyTab)
 	for _, r := range "iniciar" {
 		press(r)

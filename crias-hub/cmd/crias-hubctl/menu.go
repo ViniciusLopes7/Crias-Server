@@ -15,12 +15,15 @@ import (
 
 type option struct{ key, label, hint string }
 type picker struct {
-	title, summary       string
-	items                []option
-	index, width, height int
-	input, answer        string
-	help, color          bool
-	keyboardCommit       bool
+	sections                []menuSection
+	title, summary          string
+	items                   []option
+	index, width, height    int
+	input, answer           string
+	help, color             bool
+	keyboardCommit, classic bool
+	finished                <-chan struct{}
+	stopping                string
 }
 
 func interactiveMenu() bool {
@@ -28,7 +31,12 @@ func interactiveMenu() bool {
 	return t != "" && t != "dumb" && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
 }
 
-func (m picker) Init() tea.Cmd { return nil }
+func (m picker) Init() tea.Cmd {
+	if m.finished != nil {
+		return pollGame()
+	}
+	return nil
+}
 func (m picker) find(s string) int {
 	for i, o := range m.items {
 		if o.key == s {
@@ -61,6 +69,23 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, mouse := msg.(tea.MouseMsg); mouse && amethyst.MouseMode() == tea.MouseModeNone {
 		return m, nil
 	}
+	if _, ok := msg.(gamePoll); ok && m.finished != nil {
+		select {
+		case <-m.finished:
+			m.answer = "ended"
+			return m, tea.Quit
+		default:
+			return m, pollGame()
+		}
+	}
+	if m.stopping != "" {
+		if size, ok := msg.(tea.WindowSizeMsg); ok {
+			m.width, m.height = size.Width, size.Height
+			m.stopping = ""
+			return m, nil
+		}
+		return m.reviewStop(msg)
+	}
 	switch k := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = k.Width, k.Height
@@ -80,7 +105,25 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		row := k.Y - 2
 		index := m.firstRow() + row
-		if row >= 0 && row < m.rows() && index < len(m.items) {
+		if m.modern() {
+			f := m.frame()
+			id := f.Hit(k.X, k.Y)
+			switch id {
+			case "back":
+				return m, tea.Quit
+			case "help":
+				m.help = true
+				return m, nil
+			}
+			n, err := strconv.Atoi(id)
+			if err != nil {
+				return m, nil
+			}
+			index = n
+		} else if row < 0 || row >= m.rows() {
+			return m, nil
+		}
+		if index >= 0 && index < len(m.items) {
 			m.index = index
 			m.input = ""
 			if m.keyboardCommit {
@@ -99,7 +142,14 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.KeyPressMsg:
 		key := k.String()
-		if key == "ctrl+c" {
+		if m.finished != nil && !m.help && (key == "esc" || key == "ctrl+c" || key == "q" && m.input == "") {
+			m.input = ""
+			if m.width >= 30 && m.height >= 8 {
+				m.stopping = "6"
+			}
+			return m, nil
+		}
+		if key == "ctrl+c" && !m.help {
 			return m, tea.Quit
 		}
 		if key == "?" || key == "f1" {
@@ -118,10 +168,25 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		n := len(m.items)
 		switch key {
+		case "left", "right":
+			if m.modern() && len(m.sections) > 0 {
+				m.index = m.index ^ 1
+				if m.index >= n {
+					m.index = n - 1
+				}
+			}
 		case "up", "shift+tab":
-			m.index = (m.index + n - 1) % n
+			step := 1
+			if key == "up" && m.modern() && len(m.sections) > 0 {
+				step = 2
+			}
+			m.index = (m.index + n - step) % n
 		case "down", "tab":
-			m.index = (m.index + 1) % n
+			step := 1
+			if key == "down" && m.modern() && len(m.sections) > 0 {
+				step = 2
+			}
+			m.index = (m.index + step) % n
 		case "home":
 			m.index = 0
 		case "end":
@@ -140,7 +205,13 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.input != "" && m.find(m.input) < 0 {
 				return m, nil
 			}
-			m.answer = m.items[m.index].key
+			choice := m.items[m.index].key
+			if m.finished != nil && (choice == "6" || choice == "7") {
+				m.stopping = choice
+				m.input = ""
+				return m, nil
+			}
+			m.answer = choice
 			return m, tea.Quit
 		default:
 			if key == "backspace" {
@@ -166,6 +237,10 @@ func (m picker) rows() int      { return max(1, m.height-7) }
 func cleanText(s string) string { return amethyst.Clean(s) }
 func (m picker) firstRow() int  { return max(0, min(m.index-m.rows()/2, len(m.items)-m.rows())) }
 func (m picker) View() tea.View {
+	if m.modern() && !m.help {
+		f := m.frame()
+		return f.View()
+	}
 	w := max(0, m.width-1)
 	var lines []string
 	add := func(s string, active bool) {
@@ -176,7 +251,20 @@ func (m picker) View() tea.View {
 		lines = append(lines, s)
 	}
 	if m.width < 30 || m.height < 8 {
-		add("Amplie para 30x8 • Esc sai", false)
+		if m.finished != nil {
+			add("Amplie para 30x8", false)
+		} else {
+			add("Amplie para 30x8 • Esc sai", false)
+		}
+	} else if m.stopping != "" {
+		add(m.title, true)
+		add(m.summary, false)
+		if m.stopping == "7" {
+			add("Salvar e reiniciar?", true)
+		} else {
+			add("Salvar e parar?", true)
+		}
+		add("Enter confirma · Esc cancela", false)
 	} else {
 		add("CRIAS HUB  /  "+m.title, true)
 		add(m.summary, false)
@@ -214,7 +302,9 @@ func (m picker) View() tea.View {
 				}
 			}
 			add(fmt.Sprintf("%d/%d  %s", m.index+1, len(m.items), hint), false)
-			if w >= 58 {
+			if m.finished != nil {
+				add("Enter abre · Esc revisa saída", false)
+			} else if w >= 58 {
 				add("↑↓ mover  Digite para buscar  Enter abrir  Esc voltar  ?", false)
 			} else if w < 44 {
 				add("↑↓  Enter  Esc  ? ajuda", false)
@@ -239,6 +329,9 @@ func pickFrom(title, summary string, items []option, ask func(string) string, la
 	return pickOptions(title, summary, items, ask, last, false)
 }
 func pickOptions(title, summary string, items []option, ask func(string) string, last *string, keyboardCommit bool) string {
+	return pickSections(title, summary, items, ask, last, keyboardCommit, nil)
+}
+func pickSections(title, summary string, items []option, ask func(string) string, last *string, keyboardCommit bool, sections []menuSection) string {
 	if len(items) == 0 {
 		return ""
 	}
@@ -250,7 +343,7 @@ func pickOptions(title, summary string, items []option, ask func(string) string,
 		return ask("Opção • Enter volta")
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
-	m := picker{title: title, summary: summary, items: items, color: !plain, keyboardCommit: keyboardCommit}
+	m := picker{sections: sections, classic: os.Getenv("HUB_UI") == "classic", title: title, summary: summary, items: items, color: !plain, keyboardCommit: keyboardCommit}
 	if last != nil {
 		for i, item := range items {
 			if item.key == *last {

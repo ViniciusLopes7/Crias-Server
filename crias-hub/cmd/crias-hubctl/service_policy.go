@@ -179,8 +179,7 @@ func servicePolicy(args []string) error {
 		_, err = runHost(false, systemctl, "daemon-reload")
 		return err
 	case "boot-off":
-		_, err = runHost(false, systemctl, "disable", s.Unit())
-		return err
+		return setBoot(s, false, runHost)
 	case "reset":
 		_, err = runHost(false, systemctl, "reset-failed", s.Unit())
 		return err
@@ -222,8 +221,25 @@ func servicePolicy(args []string) error {
 	if err = bootBudget(s, runHost); err != nil {
 		return err
 	}
-	if _, err = runHost(false, systemctl, "enable", s.Unit()); err != nil {
-		return fmt.Errorf("habilitar %s: %w", s.Unit(), err)
+	return setBoot(s, true, runHost)
+}
+
+// Verify persistent enablement, independently of the current process state.
+// Do not try to reverse an ambiguous result or start the game.
+func setBoot(s instances.Server, on bool, run hostCommand) error {
+	action, want := "disable", "disabled"
+	if on {
+		action, want = "enable", "enabled"
+	}
+	if _, err := run(false, systemctl, action, s.Unit()); err != nil {
+		return fmt.Errorf("%s %s: %w", action, s.Unit(), err)
+	}
+	out, err := run(false, systemctl, "show", "-p", "UnitFileState", "--value", s.Unit())
+	if err != nil {
+		return fmt.Errorf("alteração enviada, confira o boot de %s: %w", s.Unit(), err)
+	}
+	if state := strings.TrimSpace(out); state != want {
+		return fmt.Errorf("boot de %s não confirmado: esperado %s, encontrado %q", s.Unit(), want, state)
 	}
 	return nil
 }

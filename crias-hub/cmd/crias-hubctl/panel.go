@@ -39,7 +39,25 @@ func panel(args []string) error {
 		} else {
 			labels = append(labels, "Iniciar e controlar servidor", "Mods do tModLoader", "Backup automático", "Restaurar ZIP em outra pasta", "Console recente", "Mundo e senha")
 		}
-		choice := pickFrom(*game, *dir, numbered(labels...), ask, &last)
+		var choice string
+		if *game == "terraria" && interactiveMenu() && os.Getenv("HUB_UI") != "classic" {
+			title, summary := "Terraria", *dir
+			if mode, world, port, players, e := gameadmin.TerrariaOverview(*dir); e == nil {
+				if mode == "tml" {
+					title += " · tModLoader"
+				} else {
+					title += " · Oficial"
+				}
+				summary = fmt.Sprintf("TCP %s · Até %s jogadores · Mundo %s", port, players, world)
+			}
+			items := numbered(labels...)
+			items[6].label = "7  Iniciar e controlar"
+			items[9].label = "10  Restaurar ZIP"
+			items[9].hint = "Extrair a cópia em outra pasta"
+			choice = pickSections(title, summary, items, ask, &last, false, []menuSection{{0, "Servidor e arquivos"}, {6, "Partida e mods"}, {8, "Cópias e mundo"}})
+		} else {
+			choice = pickFrom(*game, *dir, numbered(labels...), ask, &last)
+		}
 		if choice == "q" || choice == "" {
 			return in.Err()
 		}

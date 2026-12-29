@@ -144,7 +144,7 @@ func (m liveModel) serviceKey(k string) (tea.Model, tea.Cmd) {
 			m.msg = "Pare as JVMs locais primeiro."
 			break
 		}
-		if len(m.units) != len(m.fleet.Servers) || !allowed(m.units[m.index], action) {
+		if len(m.units) != len(m.fleet.Servers) || m.units[m.index].Unit != m.fleet.Servers[m.index].Unit() || !allowed(m.units[m.index], action) {
 			m.msg = "Ação indisponível. Use s para atualizar."
 			break
 		}

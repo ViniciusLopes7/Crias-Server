@@ -272,7 +272,7 @@ func manageService(root string, st *instances.Store, s instances.Server, ask fun
 		state := serviceSummary(info)
 		opts := []option{
 			{"inspect", "Endereço e validação", "Verificar arquivos do serviço e endereço atual"},
-			{"start", "Iniciar e verificar resposta", "Aguardar o protocolo Minecraft"},
+			{"start", "Iniciar e verificar", "Aguardar o protocolo Minecraft"},
 			{"stop", "Parar", "Encerrar a JVM do serviço"},
 			{"network", "Rede do serviço", "Trocar o IP com o serviço parado"},
 			{"boot-on", "Ativar no boot", "Conferir cotas e portas dos serviços habilitados"},
@@ -281,7 +281,7 @@ func manageService(root string, st *instances.Store, s instances.Server, ask fun
 			{"retry-off", "Desligar recuperação", "Voltar à partida manual após falha"},
 			{"reset", "Limpar falha", "Zerar o limite de tentativas após corrigir a causa"},
 			{"copy", "Concluir cópia", "Somente para destino vazio"},
-			{"return", "Copiar de volta ao catálogo", "Criar outro ID com o serviço parado"},
+			{"return", "Retornar ao catálogo", "Criar outro ID com o serviço parado"},
 			{"logs", "Logs recentes", "Consultar o diário da unidade"},
 			{"adapt", "Compatibilidade RC5", "Aceitar a parada normal do Java em uma unidade anterior do Hub"},
 			{"backups", "Backups automáticos", "Agenda, registros e cópias do serviço"},
@@ -291,7 +291,7 @@ func manageService(root string, st *instances.Store, s instances.Server, ask fun
 			key := fmt.Sprint(i + 1)
 			choices = append(choices, option{key, key + "  " + opt.label, opt.hint})
 		}
-		choice := pickFrom(s.ID+" • "+s.Root(), state, choices, ask, &last)
+		choice := pickSections(s.ID+" • "+s.Root(), state, choices, ask, &last, false, []menuSection{{0, "Serviço e rede"}, {4, "Inicialização e recuperação"}, {8, "Manutenção e cópias"}})
 		i := slices.IndexFunc(choices, func(o option) bool { return o.key == choice })
 		if i < 0 {
 			return nil

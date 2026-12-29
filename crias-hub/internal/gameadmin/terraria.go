@@ -153,3 +153,28 @@ func TerrariaWorldDir(root *os.Root, dir string) (string, error) {
 	}
 	return "worlds", nil
 }
+
+// TerrariaOverview reads only display fields. It must work even while the
+// server already owns the port, without invoking the launch preflight.
+func TerrariaOverview(dir string) (mode, world, port, players string, err error) {
+	root, e := open(dir, "terraria")
+	if e != nil {
+		err = e
+		return
+	}
+	defer root.Close()
+	mode, _, err = terrariaRuntime(root)
+	if err != nil {
+		return
+	}
+	fields := map[string]string{"world": "", "port": "", "maxplayers": ""}
+	if err = readSettings(root, "config/serverconfig.txt", fields, false); err != nil {
+		return
+	}
+	world = filepath.Base(fields["world"])
+	if fields["world"] == "" {
+		world = "a definir"
+	}
+	port, players = fields["port"], fields["maxplayers"]
+	return
+}

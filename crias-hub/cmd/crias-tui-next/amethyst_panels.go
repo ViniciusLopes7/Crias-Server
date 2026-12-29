@@ -14,8 +14,12 @@ func button(id, label string) amethyst.Button { return amethyst.Button{ID: id, L
 // Draw and hit-test the same frame. Never place a commit action in a mouse region.
 func (m liveModel) subframe() (amethyst.Frame, bool) {
 	f := amethyst.Frame{Width: min(112, m.width-1), Color: m.color}
-	if m.classic || m.busy || m.width < 64 || m.height < 17 || m.menu != nil || m.help || m.hostView != nil || m.services || m.automatic != "" {
+	if m.classic || m.busy || m.width < 64 || m.height < 17 || m.menu != nil || m.help || m.hostView != nil || m.automatic != "" {
 		return f, false
+	}
+	if m.services && len(m.fleet.Servers) > 0 {
+		m.serviceFrame(&f)
+		return f, true
 	}
 	if m.pending != "" {
 		switch m.pending {
@@ -172,6 +176,14 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 		}
 	}
 	key := func(code rune) (tea.Model, tea.Cmd) { return m.Update(tea.KeyPressMsg{Code: code}) }
+	if m.services {
+		if id == "tab" {
+			return key(tea.KeyTab)
+		}
+		if len(id) == 1 {
+			return key(rune(id[0]))
+		}
+	}
 	switch id {
 	case "install":
 		return key('i')

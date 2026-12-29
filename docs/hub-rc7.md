@@ -73,11 +73,36 @@ O Hub separa o texto do pacote da versão do servidor limpo enquanto você troca
 - **V · Reverter** só aparece em Versões quando há um backup de retorno. Confira os identificadores antes de confirmar. **A reversão também restaura o mundo anterior à atualização.** Se quiser preservar o progresso mais recente, crie outro backup antes.
 - **F · Diagnóstico local** verifica Java, inicialização, EULA, propriedades, portas, disco, RAM e CPU. Role a lista para ler os problemas completos. As verificações de serviços ficam em outra ação.
 
+## Administrar o Terraria
+
+Abra **Servidores → Novo / outro jogo → Terraria**. Se ainda não há um Minecraft no catálogo, use a opção **3** na tela inicial. Escolha a distribuição oficial, o tModLoader ou uma instalação em outra pasta.
+
+O painel lê porta TCP, limite de jogadores e nome do mundo da configuração local. Se não conseguir ler esses dados, mostra a pasta da instalação. Use as setas para percorrer as colunas ou **Tab** para avançar uma opção. A tecla **?** mostra detalhes da seleção.
+
+- **Servidor e arquivos** reúne saúde da porta, arquivos, hardware, configuração, backup e desfazer.
+- **Partida e mods** abre o controle do servidor e o gerenciamento de mods do tModLoader.
+- **Cópias e mundo** reúne a agenda de backup, a restauração em outra pasta, o console recente e as opções de mundo e senha.
+
+Durante uma partida local, clique para selecionar e pressione **Enter** para executar. **Esc** abre a revisão de saída. Pressione **Esc** novamente para manter a partida ou **Enter** para pedir ao Terraria que salve e encerre. Reiniciar também exige revisão e nova autorização de partida. Se o processo encerrar sozinho enquanto o menu estiver aberto, o Hub volta ao fluxo do painel.
+
+## Instalar e automatizar
+
+Na **Primeira instalação**, selecione o jogo. No Arch, o diagnóstico da etapa 2 permite consultar a auditoria. A limpeza e os ajustes são opcionais. A etapa 5 mostra o jogo escolhido e a reserva antes de abrir a configuração. Sair preserva as ações já concluídas. Os comandos administrativos continuam exigindo confirmação explícita no terminal.
+
+### Serviço do Minecraft
+
+- Em **Minecraft → S Serviços**, selecione a unidade. Consulte perfil, logs recentes, alertas, registros do boot e agendas. O Hub mostra controles de partida e parada conforme o estado retornado pelo systemd. Confira o nome e pressione **Enter** para confirmar. Sair desse painel mantém os serviços em execução.
+- Para configurar automação, abra **Rede e serviços → Gerenciar serviço instalado** e selecione o perfil publicado. A linha de estado separa a execução atual, o boot e a recuperação.
+- **Ativar no boot** confere o orçamento e as portas dos perfis habilitados. O Hub consulta a unidade novamente após habilitar ou desabilitar o boot. Uma habilitação temporária não conta como persistente. A mudança de boot não inicia nem encerra a partida atual.
+- **Recuperar após falha** ativa novas tentativas após 15 segundos, com limite de três partidas em cinco minutos. Consulte os logs e corrija a causa antes de usar **Limpar falha**.
+
+A agenda de backup do Terraria usa o systemd do usuário. Sem sessão aberta, ela depende de o gerenciador do usuário continuar ativo. O estado de um timer por si só não comprova a integridade das cópias.
+
 ## Compatibilidade e limites
 
 - Em terminais pequenos, amplie a janela ou use F2 na tela inicial. Ações ocultas ficam bloqueadas ao reduzir o painel.
 - Use `HUB_UI=classic hub` para entrar pelo menu anterior, `HUB_MOUSE=0 hub` para dispensar o mouse ou `NO_COLOR=1 hub` para desligar as cores.
-- O mouse depende do terminal. Alguns assistentes, confirmações e o controle de sessão do Terraria ainda usam o teclado.
+- O mouse depende do terminal. A entrada de texto e as confirmações sensíveis continuam no teclado. Abaixo de 64×17, os seletores usam a lista compacta a partir de 30×8.
 - A lista de processos usa uma amostra fixa, ordenada por memória residente. Filtre pelo nome ou parte do PID. Use **F5** para atualizar e **Ctrl+U** para limpar o filtro. Não exibe argumentos nem variáveis de ambiente.
 
 ## Repetir o teste de terminal
@@ -86,8 +111,11 @@ Na raiz do repositório, com pelo menos 3200 MiB de RAM detectável, Bash, jq, P
 
 ```sh
 python3 tests/hub-rc7-pty.py /caminho/para/crias-install
+python3 tests/hub-terraria-pty.py /caminho/para/crias-install
 ```
 
-O teste usa um HOME temporário, cria duas instâncias de exemplo, envia eventos de mouse e teclado, edita a segunda instância, verifica o cancelamento e o conflito de edição, salva e remove a reserva personalizada, confere versões e diagnóstico, cancela os assistentes de instalação e atualização, cancela a partida e o backup, redimensiona o terminal de 64×17 para 38×10 e 80×24 e verifica o modo clássico e os dados de teste.
+O primeiro teste usa um HOME temporário, cria duas instâncias de exemplo, envia eventos de mouse e teclado, edita a segunda instância, verifica o cancelamento e o conflito de edição, salva e remove a reserva personalizada, confere versões e diagnóstico, cancela os assistentes de instalação e atualização, cancela a partida e o backup, redimensiona o terminal de 64×17 para 38×10 e 80×24 e verifica o modo clássico e os dados de teste.
+
+O segundo teste usa um processo simulado que registra os comandos recebidos. Verifica se cancelar a saída mantém a sessão, se o jogo recebe o pedido de salvamento e se a parada só ocorre após confirmação.
 
 Na primeira rodada local também foi testada a atualização de uma compilação da RC6 para RC7-dev com dados de exemplo. Ainda falta validar a operação com jogo em execução, o Arch com systemd e a homologação em QEMU.

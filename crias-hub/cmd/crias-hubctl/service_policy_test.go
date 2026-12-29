@@ -112,3 +112,40 @@ func TestBootFirstActivation(t *testing.T) {
 		t.Fatal("ignored enabled unit with missing profile")
 	}
 }
+
+func TestBootStateVerified(t *testing.T) {
+	p, err := readUnitPlan(strings.NewReader(labProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		on    bool
+		state string
+		ok    bool
+	}{{true, "enabled", true}, {false, "disabled", true}, {true, "enabled-runtime", false}, {false, "enabled", false}, {true, "", false}} {
+		calls := 0
+		run := func(interactive bool, bin string, args ...string) (string, error) {
+			calls++
+			if interactive || bin != systemctl || args[len(args)-1] != p.Profile.Unit() {
+				t.Fatal(bin, args)
+			}
+			if calls == 1 {
+				want := "disable"
+				if tc.on {
+					want = "enable"
+				}
+				if len(args) != 2 || args[0] != want {
+					t.Fatal(args)
+				}
+				return "", nil
+			}
+			if strings.Join(args[:len(args)-1], " ") != "show -p UnitFileState --value" {
+				t.Fatal(args)
+			}
+			return tc.state + "\n", nil
+		}
+		if err := setBoot(p.Profile, tc.on, run); (err == nil) != tc.ok || calls != 2 {
+			t.Fatal(tc, err, calls)
+		}
+	}
+}
