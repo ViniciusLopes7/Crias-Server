@@ -144,7 +144,7 @@ func (w *firstWizard) prepareAdmin(a adminTarget) bool {
 		}
 	}
 	if err != nil {
-		fmt.Println("Limpeza e ajustes somente em prévia. Nenhum arquivo substituído.", err)
+		w.note(fmt.Sprintf("Limpeza e ajustes somente em prévia. Nenhum arquivo substituído. %v", err))
 		return true
 	}
 	if ready {
@@ -153,7 +153,7 @@ func (w *firstWizard) prepareAdmin(a adminTarget) bool {
 	}
 	digest, err := controllerDigest("/proc/self/exe")
 	if err != nil {
-		fmt.Println("Controlador indisponível.", err)
+		w.note(fmt.Sprintf("Controlador indisponível. %v", err))
 		return true
 	}
 	fmt.Printf("Preparação opcional para limpeza e ajustes do host\nDestino %q  |  root, modo 0755\nSHA-256 %s\n", a.path, digest)
@@ -162,7 +162,7 @@ func (w *firstWizard) prepareAdmin(a adminTarget) bool {
 		return false
 	case "preparar":
 		if err := a.install(w.run); err != nil {
-			fmt.Println("Confira a preparação administrativa antes de repetir.", err)
+			w.note(fmt.Sprintf("Confira a preparação administrativa antes de repetir. %v", err))
 			return true
 		}
 		fmt.Println("Controlador administrativo instalado e verificado.")
@@ -222,7 +222,7 @@ func (w *firstWizard) updateAdmin(a adminTarget, old string) bool {
 			return false
 		}
 		if e = a.publish(w.run, old); e != nil {
-			fmt.Println("Confira a versão administrativa antes de repetir.", e)
+			w.note(fmt.Sprintf("Confira a versão administrativa antes de repetir. %v", e))
 			return true
 		}
 		fmt.Println("Controlador administrativo atualizado e verificado.")

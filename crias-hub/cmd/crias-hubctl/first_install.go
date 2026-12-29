@@ -22,6 +22,7 @@ type firstWizard struct {
 	arch   bool
 	root   string
 	done   []string
+	notes  []string
 }
 
 func firstGame(game, source string) (plan, []string, error) {
@@ -102,7 +103,7 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 		audit := collectAudit(os.DirFS("/"), w.run)
 		fmt.Printf("Auditoria  |  %d serviços em destaque  |  %d timers\n", len(audit.TopServices), len(audit.Timers))
 		var details string
-		if w.game != nil && interactiveMenu() && os.Getenv("HUB_UI") != "classic" {
+		if w.graphical() {
 			details = pick("Primeira instalação · 2/5", fmt.Sprintf("RAM para partida %d MiB · %d serviços · %d timers", h.StartBudget(), len(audit.TopServices), len(audit.Timers)), []option{{"next", "Continuar", "Revisar a preparação do host"}, {"detalhes", "Ver auditoria", "Consultar os resultados antes de continuar"}}, w.ask)
 			if details == "" {
 				return "", nil, nil
@@ -114,7 +115,15 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 		case "q":
 			return "", nil, nil
 		case "detalhes":
-			printAudit(os.Stdout, audit)
+			if w.graphical() {
+				var text strings.Builder
+				printAudit(&text, audit)
+				if err := showReport("Auditoria do sistema", []string{text.String()}); err != nil {
+					return "", nil, err
+				}
+			} else {
+				printAudit(os.Stdout, audit)
+			}
 		}
 		if !w.prepareAdmin(systemAdmin()) {
 			return "", nil, nil
@@ -146,7 +155,7 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 		if !w.prepareAdmin(systemAdmin()) {
 			return "", nil, nil
 		}
-		fmt.Println("[3/5] Limpeza e [4/5] pacotes e ajustes ignorados fora do Arch Linux.")
+		w.note("Fora do Arch Linux, a limpeza e os ajustes de pacotes foram pulados.")
 	}
 	fmt.Println("[5/5] Revisão")
 	for _, a := range w.done {
@@ -161,10 +170,10 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 	if len(seed) > 0 {
 		fmt.Printf("Origem sugerida %q  |  rascunho existente tem prioridade\n", seed[1])
 	}
-	if w.game != nil && interactiveMenu() && os.Getenv("HUB_UI") != "classic" {
-		summary := fmt.Sprintf("%s · %d etapas aplicadas · reserva %d MiB", target, len(w.done), h.HostReserve())
-		if pick("Primeira instalação · 5/5", summary, []option{{"open", "Abrir configuração de " + target, filepath.Join(w.root, dir)}, {"exit", "Sair do assistente", "Manter as ações já confirmadas"}}, w.ask) != "open" {
-			return "", nil, nil
+	if w.graphical() {
+		open, err := w.reviewInstall(target, dir, seed, h)
+		if !open {
+			return "", nil, err
 		}
 	} else if w.ask("Digite continuar para abrir a configuração do jogo ou Enter para sair") != "continuar" {
 		return "", nil, nil
@@ -177,7 +186,7 @@ func (w *firstWizard) prepare(p plan, h instances.ResourceReport) bool {
 	zram := false
 	if hw.SuggestedZramMiB > 0 {
 		fmt.Printf("ZRAM sugerida pelo orçamento visível: %d MiB. A configuração usa a RAM do host.\n", hw.SuggestedZramMiB)
-		switch w.ask("Digite zram para revisar memória comprimida no próximo boot ou Enter para pular") {
+		switch w.optionalReview("Memória comprimida · 4/5", fmt.Sprintf("Sugestão de ZRAM · %d MiB", hw.SuggestedZramMiB), "Revisar ZRAM para o próximo boot", "zram", "Digite zram para revisar memória comprimida no próximo boot ou Enter para pular") {
 		case "q":
 			return false
 		case "zram":
@@ -221,7 +230,7 @@ func (w *firstWizard) prepare(p plan, h instances.ResourceReport) bool {
 		}
 	}
 	if hw.ZramOnly && hw.Swappiness != nil && *hw.Swappiness < 100 {
-		switch w.ask("Somente ZRAM ativa. Digite ajustar para revisar swappiness 100 ou Enter para manter") {
+		switch w.optionalReview("Memória comprimida · 4/5", "Somente ZRAM ativa", "Revisar swappiness 100", "ajustar", "Somente ZRAM ativa. Digite ajustar para revisar swappiness 100 ou Enter para manter") {
 		case "q":
 			return false
 		case "ajustar":
@@ -234,7 +243,7 @@ func (w *firstWizard) prepare(p plan, h instances.ResourceReport) bool {
 func (w *firstWizard) packages(p plan) bool {
 	out, err := w.run(false, pacman, "-Qq")
 	if err != nil || strings.TrimSpace(out) == "" {
-		fmt.Println("Inventário indisponível. Confira as dependências antes de iniciar.")
+		w.note("Inventário indisponível. Confira as dependências antes de iniciar.")
 		return true
 	}
 	p.inventory(out)
@@ -248,10 +257,12 @@ func (w *firstWizard) packages(p plan) bool {
 		return false
 	case "instalar":
 		if err := installMissing(p, setupHost(p.Missing, w.run)); err != nil {
-			fmt.Println("Confira os pacotes antes de iniciar.", err)
+			w.note(fmt.Sprintf("Confira os pacotes antes de iniciar. %v", err))
 		} else {
 			w.done = append(w.done, "dependências verificadas")
 		}
+	default:
+		w.recordMissing(p)
 	}
 	return true
 }
@@ -269,7 +280,7 @@ func (w *firstWizard) action(op string, args []string, word string) bool {
 	argv := append([]string{op}, args...)
 	raw, err := w.run(false, exe, argv...)
 	if err != nil {
-		fmt.Println("Prévia indisponível para", op, err)
+		w.note(fmt.Sprintf("Prévia indisponível para %s. %v", op, err))
 		return true
 	}
 	var preview struct {
@@ -278,7 +289,7 @@ func (w *firstWizard) action(op string, args []string, word string) bool {
 		Changes                     []hostChange
 	}
 	if json.Unmarshal([]byte(raw), &preview) != nil {
-		fmt.Println("Prévia inválida para", op)
+		w.note("Prévia inválida para " + op)
 		return true
 	}
 	switch op {
@@ -304,6 +315,7 @@ func (w *firstWizard) action(op string, args []string, word string) bool {
 	}
 	argv = append(argv, "-confirm", preview.Confirm)
 	if ready, err := systemAdmin().status(); err != nil || !ready {
+		w.note("Somente prévia para " + op + ". O controlador administrativo precisa ser verificado.")
 		fmt.Println("Somente prévia. Confira se /usr/local/bin/crias-hubctl é uma cópia idêntica protegida pelo root. Argumentos para revisão administrativa:", strings.Join(argv, " "))
 		return true
 	}
@@ -315,7 +327,7 @@ func (w *firstWizard) confirmAction(op string, argv []string, word string) bool 
 		return false
 	case word:
 		if _, err := w.run(true, "/usr/bin/sudo", append([]string{"--", adminController}, argv...)...); err != nil {
-			fmt.Println("Confira o estado do host antes de repetir.", err)
+			w.note(fmt.Sprintf("Confira o estado do host antes de repetir. %v", err))
 		} else {
 			w.done = append(w.done, op)
 		}

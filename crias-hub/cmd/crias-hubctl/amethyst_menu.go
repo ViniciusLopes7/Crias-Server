@@ -23,7 +23,7 @@ func pollGame() tea.Cmd {
 func (m picker) modern() bool { return !m.classic && m.width >= 64 && m.height >= 17 }
 func (m picker) frame() amethyst.Frame {
 	f := amethyst.Frame{Width: min(112, m.width-1), Color: m.color, Focus: strconv.Itoa(m.index)}
-	f.Text(" ◆ CRIAS HUB   /   " + m.title)
+	f.Title(" ◆ CRIAS HUB   /   " + m.title)
 	f.Text(" " + m.summary)
 	if m.stopping != "" {
 		prompt := "Salvar e parar o servidor?"

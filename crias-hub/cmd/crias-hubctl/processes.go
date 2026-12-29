@@ -106,7 +106,7 @@ func (p processList) frame() amethyst.Frame {
 		f.Text("Amplie para 64×17 · Esc voltar")
 		return f
 	}
-	f.Text(" ◆ Sistema  /  Processos  ·  somente leitura")
+	f.Title(" ◆ Sistema  /  Processos  ·  somente leitura")
 	f.Text(fmt.Sprintf(" %d de %d visíveis • PID / RSS / nome", len(p.rows), len(p.all)))
 	f.Text(" Filtrar por PID ou nome  › " + p.query)
 	start := max(0, min(p.index-p.page()/2, len(p.rows)-p.page()))

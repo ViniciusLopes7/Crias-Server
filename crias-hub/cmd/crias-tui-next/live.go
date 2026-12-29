@@ -25,6 +25,7 @@ type liveState struct {
 	closed    bool
 }
 type liveModel struct {
+	message              *amethyst.Report
 	color, classic       bool
 	help                 bool
 	menu                 *actionMenu
@@ -160,6 +161,21 @@ func (m liveModel) perform() tea.Msg {
 	return result{active, message}
 }
 func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
+	if m.message != nil {
+		switch v := event.(type) {
+		case tea.WindowSizeMsg:
+			m.message.Resize(v.Width, v.Height)
+		case tea.KeyPressMsg, tea.MouseMsg, tea.PasteMsg:
+			next, cmd := m.message.Update(event)
+			if cmd != nil {
+				m.message = nil
+			} else {
+				r := next.(amethyst.Report)
+				m.message = &r
+			}
+			return m, nil
+		}
+	}
 	switch v := event.(type) {
 	case tea.PasteMsg:
 		if !m.busy && m.width >= 64 && m.height >= 17 && (m.pack.step == "id" || m.pack.step == "file") {
@@ -329,6 +345,9 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.selectStart = false
 	case tea.KeyPressMsg:
 		k := v.String()
+		if k == "f8" && !m.classic && m.pending == "" && m.menu == nil && !m.help {
+			return m.openMessage()
+		}
 		if m.help {
 			m.help = false
 			return m, nil
@@ -617,6 +636,9 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 func (m liveModel) View() tea.View {
+	if m.message != nil {
+		return m.message.View()
+	}
 	if !m.classic && !m.busy && m.menu != nil && m.width >= 64 && m.height >= 17 {
 		f := m.actionsFrame()
 		return f.View()

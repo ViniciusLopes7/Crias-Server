@@ -96,7 +96,7 @@ func (w memoryForm) frame() amethyst.Frame {
 		before = fmt.Sprintf("Atual  %d MiB  ·  Automática %d MiB", w.host.HostReserve(), w.host.BaseReserve())
 		note = "0 = automática. Só afeta o orçamento do Hub deste usuário."
 	}
-	f.Text(" ◆ " + title)
+	f.Title(" ◆ " + title)
 	f.Box("Antes da alteração", before, note)
 	b := func(id, label string) amethyst.Button { return amethyst.Button{ID: id, Label: label} }
 	if !w.review {

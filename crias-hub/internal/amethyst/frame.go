@@ -58,6 +58,9 @@ func (f *Frame) Hit(x, y int) string {
 	}
 	return ""
 }
+func (f *Frame) Title(s string) {
+	f.Lines = append(f.Lines, f.style(fit(s, f.Width), "1;38;5;225;48;5;235"))
+}
 func (f *Frame) Text(s string) {
 	f.Lines = append(f.Lines, f.style(fit(s, f.Width), "38;5;189;48;5;234"))
 }

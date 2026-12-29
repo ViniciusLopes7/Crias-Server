@@ -42,6 +42,8 @@ Escolha uma instância em **Servidores** e clique em **Abrir painel**. Confira o
 
 | Painel | Como usar |
 | --- | --- |
+| **? · Ajuda** | Consulte os atalhos por tarefa. Use **F6** no painel para ver os recursos do computador ou **G** para consultar o histórico. |
+| **F8 · Mensagem** | Quando faltar espaço, clique em **F8 Ver tudo**. Use a roda, as setas ou **PgUp/PgDown** para ler. **Home/End** vão ao início ou ao fim. **Esc** volta ao painel. |
 | **E · Perfil** | Clique no campo, use **Limpar campo** e digite o novo valor. O Hub verifica alterações de RAM e CPU contra o orçamento da sessão e confere a capacidade do host ao salvar. |
 | **J · Jogo** | Ajuste jogadores e distâncias ou clique na dificuldade. Confira os valores anteriores e novos. O Hub cria um backup antes de gravar o arquivo `server.properties`. |
 | **A · Agenda** | Escolha 30 minutos, 2 horas ou desative. Para outro intervalo, limpe o campo e digite um valor entre `1m` e `168h`. A agenda vale para a JVM local iniciada pelo Hub. |
@@ -87,7 +89,7 @@ Durante uma partida local, clique para selecionar e pressione **Enter** para exe
 
 ## Instalar e automatizar
 
-Na **Primeira instalação**, selecione o jogo. No Arch, o diagnóstico da etapa 2 permite consultar a auditoria. A limpeza e os ajustes são opcionais. A etapa 5 mostra o jogo escolhido e a reserva antes de abrir a configuração. Sair preserva as ações já concluídas. Os comandos administrativos continuam exigindo confirmação explícita no terminal.
+Na **Primeira instalação**, selecione o jogo. No Arch, o diagnóstico da etapa 2 permite consultar a auditoria. A limpeza e os ajustes são opcionais. Na etapa 5, abra **Ver relatório da instalação** para conferir destino, origem sugerida, reserva de RAM e etapas concluídas. Se houver dependências pendentes ou ajustes que ficaram na prévia, o assistente destaca o relatório. Leia as observações, pressione **Esc** e escolha se deseja abrir a configuração do jogo ou sair. Sair preserva as ações já concluídas. Os comandos administrativos continuam exigindo confirmação explícita no terminal.
 
 ### Serviço do Minecraft
 
@@ -95,6 +97,8 @@ Na **Primeira instalação**, selecione o jogo. No Arch, o diagnóstico da etapa
 - Para configurar automação, abra **Rede e serviços → Gerenciar serviço instalado** e selecione o perfil publicado. A linha de estado separa a execução atual, o boot e a recuperação.
 - **Ativar no boot** confere o orçamento e as portas dos perfis habilitados. O Hub consulta a unidade novamente após habilitar ou desabilitar o boot. Uma habilitação temporária não conta como persistente. A mudança de boot não inicia nem encerra a partida atual.
 - **Recuperar após falha** ativa novas tentativas após 15 segundos, com limite de três partidas em cinco minutos. Consulte os logs e corrija a causa antes de usar **Limpar falha**.
+
+Ao ativar a agenda pelo systemd, o Hub confere se o timer está ativo e habilitado de forma permanente antes de solicitar a primeira cópia. Ao desativar, confere se ele está inativo e desabilitado. Se os estados divergirem, consulte o nome da unidade e os estados esperados e encontrados na mensagem. A alteração pode ter sido aplicada parcialmente.
 
 A agenda de backup do Terraria usa o systemd do usuário. Sem sessão aberta, ela depende de o gerenciador do usuário continuar ativo. O estado de um timer por si só não comprova a integridade das cópias.
 

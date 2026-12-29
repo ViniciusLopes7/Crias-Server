@@ -21,7 +21,7 @@ func (m liveModel) overview() amethyst.Frame {
 	if m.fleet.Mode == instances.Parallel {
 		mode = "Simultâneo"
 	}
-	f.Text(fmt.Sprintf(" ◆ CRIAS HUB   /   Minecraft   ·   %s   ·   %d ativos", mode, len(m.fleet.Running)))
+	f.Title(fmt.Sprintf(" ◆ CRIAS HUB   /   Minecraft   ·   %s   ·   %d ativos", mode, len(m.fleet.Running)))
 	f.Buttons("", b("up", "↑ Anterior"), b("down", "↓ Próximo"), b("tab", "Tab Ações"))
 	if m.height >= 20 {
 		f.Text("")
@@ -52,7 +52,7 @@ func (m liveModel) overview() amethyst.Frame {
 	f.Buttons("", b("e", "E Perfil"), b("t", "T Telemetria"), b("l", "L Logs"))
 	f.Buttons("", b("f6", "F6 Host"), b("s", "S Serviços"), b("q", "Q Sair"))
 	f.Buttons("", b("j", "J Jogo"), b("a", "A Agenda"), b("r", "R Restaurar"))
-	f.Text(m.msg)
+	m.messageLines(&f, 1)
 	f.Text(" ↑↓ selecionar   ? ajuda   Q sair encerra os jogos locais")
 	return f
 }
@@ -120,6 +120,8 @@ func (m liveModel) pointer(v tea.MouseMsg) (tea.Model, tea.Cmd) {
 			return key(tea.KeyTab)
 		case "enter":
 			return key(tea.KeyEnter)
+		case "message":
+			return m.openMessage()
 		case "f6":
 			return key(tea.KeyF6)
 		}
@@ -142,7 +144,7 @@ func (m liveModel) actionsFrame() amethyst.Frame {
 	if len(m.fleet.Servers) > 0 {
 		title += "  /  " + m.fleet.Servers[m.index].ID
 	}
-	f.Text(" ◆ Ações  /  " + title)
+	f.Title(" ◆ Ações  /  " + title)
 	f.Text(" Buscar • " + m.menu.query)
 	f.Text("")
 	found := m.matches()

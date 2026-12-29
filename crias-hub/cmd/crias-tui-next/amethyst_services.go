@@ -9,7 +9,7 @@ func (m liveModel) serviceFrame(f *amethyst.Frame) {
 	s := m.fleet.Servers[m.index]
 	back := button("back", "Esc Voltar")
 	if m.logs.mode != "" {
-		f.Text(" ◆ Diário   /   " + s.Unit() + "   ·   " + m.logs.mode)
+		f.Title(" ◆ Diário   /   " + s.Unit() + "   ·   " + m.logs.mode)
 		end := max(0, len(m.logs.lines)-m.logs.offset)
 		rows := max(1, m.height-4)
 		for _, l := range m.logs.lines[max(0, end-rows):end] {
@@ -20,7 +20,7 @@ func (m liveModel) serviceFrame(f *amethyst.Frame) {
 		return
 	}
 	if m.backupPanel.open {
-		f.Text(" ◆ Agendas de backup   /   " + s.ID)
+		f.Title(" ◆ Agendas de backup   /   " + s.ID)
 		f.Text(s.TimerOutput() + "/archives")
 		if m.backupPanel.err != nil {
 			f.Text(m.backupPanel.err.Error())
@@ -38,7 +38,7 @@ func (m liveModel) serviceFrame(f *amethyst.Frame) {
 		f.Buttons("", button("s", "S Atualizar"), back)
 		return
 	}
-	f.Text(" ◆ Minecraft   /   Serviços do sistema")
+	f.Title(" ◆ Minecraft   /   Serviços do sistema")
 	if m.pending == "" {
 		f.Buttons("", button("up", "↑ Anterior"), button("down", "↓ Próximo"), button("s", "S Atualizar"))
 	}
@@ -71,9 +71,6 @@ func (m liveModel) serviceFrame(f *amethyst.Frame) {
 	f.Buttons("", button("c", "C Verificar perfil"), button("v", "V Backups e agendas"))
 	f.Buttons("", button("l", "L Logs"), button("e", "E Alertas"), button("b", "B Último boot"))
 	f.Buttons("", button("tab", "Tab Ações"), back)
-	lines := wrapReport([]string{m.msg}, f.Width)
-	for _, line := range lines[:min(len(lines), 4)] {
-		f.Text(line)
-	}
+	m.messageLines(f, 4)
 	f.Text(" Sair do painel mantém os serviços em execução.")
 }

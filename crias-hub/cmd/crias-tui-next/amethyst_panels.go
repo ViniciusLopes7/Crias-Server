@@ -14,8 +14,11 @@ func button(id, label string) amethyst.Button { return amethyst.Button{ID: id, L
 // Draw and hit-test the same frame. Never place a commit action in a mouse region.
 func (m liveModel) subframe() (amethyst.Frame, bool) {
 	f := amethyst.Frame{Width: min(112, m.width-1), Color: m.color}
-	if m.classic || m.busy || m.width < 64 || m.height < 17 || m.menu != nil || m.help || m.hostView != nil || m.automatic != "" {
+	if m.classic || m.busy || m.width < 64 || m.height < 17 || m.menu != nil || m.automatic != "" {
 		return f, false
+	}
+	if m.infoFrame(&f) {
+		return f, true
 	}
 	if m.services && len(m.fleet.Servers) > 0 {
 		m.serviceFrame(&f)
@@ -23,13 +26,22 @@ func (m liveModel) subframe() (amethyst.Frame, bool) {
 	}
 	if m.pending != "" {
 		switch m.pending {
+		case "tune":
+			m.reviewFrame(&f, m.tuneLines(), false)
+			return f, true
+		case "provision":
+			m.reviewFrame(&f, m.provisionLines(), true)
+			return f, true
+		case "sync":
+			m.reviewFrame(&f, m.syncLines(), true)
+			return f, true
 		case "start", "stop", "backup", "rollback", "quit":
 			if len(m.fleet.Servers) == 0 {
 				return f, false
 			}
 			s := m.fleet.Servers[m.index]
 			notice, hint := m.confirmationText()
-			f.Text(" ◆ Minecraft   /   Revisão")
+			f.Title(" ◆ Minecraft   /   Revisão")
 			f.Buttons("", button("back", "Esc Cancelar"))
 			if m.pending == "quit" {
 				f.Text(fmt.Sprintf(" Instâncias ativas   %d", len(m.fleet.Running)))
@@ -51,8 +63,9 @@ func (m liveModel) subframe() (amethyst.Frame, bool) {
 		return f, true
 	}
 	if len(m.fleet.Servers) == 0 {
-		f.Text(" ◆ Minecraft")
-		f.Box("Catálogo local", "Nenhuma instância cadastrada", m.msg)
+		f.Title(" ◆ Minecraft")
+		f.Box("Catálogo local", "Nenhuma instância cadastrada")
+		m.messageLines(&f, 3)
 		f.Buttons("", button("install", "I Instalar"), button("host", "F6 Host"), button("exit", "Q Sair"))
 		return f, true
 	}
@@ -77,7 +90,7 @@ func (m liveModel) subframe() (amethyst.Frame, bool) {
 func (m liveModel) formFrame(f *amethyst.Frame) {
 	w := m.edit
 	title := map[string]string{"e": "Perfil local", "j": "Jogo · server.properties", "a": "AGENDAMENTO LOCAL", "p": "Retenção local"}[w.mode]
-	f.Text(" ◆ " + title + "  /  " + w.before.ID)
+	f.Title(" ◆ " + title + "  /  " + w.before.ID)
 	if w.reviewing {
 		// Keep the keyboard's before/after diff, including the backup notice.
 		for _, line := range m.settingsLines()[1:] {
@@ -110,7 +123,7 @@ func (m liveModel) formFrame(f *amethyst.Frame) {
 	case "p":
 		f.Text(" F4 compara gerações idênticas a backups verificados")
 	}
-	f.Text(" " + m.msg)
+	m.messageLines(f, 1)
 	f.Buttons("", button("clear", "Limpar campo"), button("review", "Enter Revisar"), button("back", "Esc Voltar"))
 	f.Text(" Tab ou roda seleciona · Ctrl+U limpa · digite para editar")
 }
@@ -118,7 +131,7 @@ func (m liveModel) formFrame(f *amethyst.Frame) {
 func (m liveModel) outputFrame(f *amethyst.Frame) {
 	p := m.panel
 	s := m.fleet.Servers[m.index]
-	f.Text(" ◆ Minecraft  /  " + s.ID + "  /  " + p.kind)
+	f.Title(" ◆ Minecraft  /  " + s.ID + "  /  " + p.kind)
 	back := button("back", "Esc Voltar")
 	if p.kind == "restaurar" {
 		f.Box(fmt.Sprintf("Backup %d/%d", p.offset+1, len(p.keys)), "Mundo   "+s.World, p.keys[p.offset])
@@ -144,7 +157,7 @@ func (m liveModel) outputFrame(f *amethyst.Frame) {
 		f.Buttons("", button("up", "↑ Acima"), button("down", "↓ Abaixo"), button("end", "End Seguir"), back)
 		return
 	}
-	f.Text(m.msg)
+	m.messageLines(f, 1)
 	// Use the full terminal for commands so a long command cannot be confirmed clipped.
 	f.Width = m.width - 1
 	f.Text("> " + p.input)
@@ -162,7 +175,7 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 	id := ""
 	switch c := v.(type) {
 	case tea.MouseWheelMsg:
-		if m.pending != "" || m.panel.kind == "console" || m.panel.confirm || m.edit.reviewing {
+		if m.help || m.hostView != nil || m.graph || (m.pending != "" && m.pending != "sync" && m.pending != "provision") || m.panel.kind == "console" || m.panel.confirm || m.edit.reviewing {
 			return m, nil
 		}
 		if c.Button == tea.MouseWheelUp {
@@ -185,6 +198,8 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 		}
 	}
 	switch id {
+	case "message":
+		return m.openMessage()
 	case "install":
 		return key('i')
 	case "host":

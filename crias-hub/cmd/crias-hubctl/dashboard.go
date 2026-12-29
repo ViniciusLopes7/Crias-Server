@@ -96,7 +96,7 @@ func (m dashboard) frame() amethyst.Frame {
 		return f
 	}
 	b := func(id, label string) amethyst.Button { return amethyst.Button{ID: id, Label: label} }
-	f.Text(" ◆ CRIAS HUB   /   " + hubversion.Candidate + "     ·     Amethyst Grafite")
+	f.Title(" ◆ CRIAS HUB   /   " + hubversion.Candidate + "     ·     Amethyst Grafite")
 	active := "games"
 	if m.system {
 		active = "host"

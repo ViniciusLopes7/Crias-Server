@@ -52,7 +52,7 @@ func scrollReport(k string, offset, n, page int) int {
 func (m liveModel) reportFrame(f *amethyst.Frame, title string, lines []string, offset int) {
 	start := min(offset, max(0, len(lines)-m.pageSize()))
 	end := min(len(lines), start+m.pageSize())
-	f.Text(fmt.Sprintf(" ◆ %s   ·   %d–%d/%d", title, min(start+1, end), end, len(lines)))
+	f.Title(fmt.Sprintf(" ◆ %s   ·   %d–%d/%d", title, min(start+1, end), end, len(lines)))
 	for _, line := range lines[start:end] {
 		f.Text(line)
 	}
@@ -65,14 +65,14 @@ func (m liveModel) packFrame(f *amethyst.Frame) {
 	back := button("back", "Esc Cancelar")
 	switch w.step {
 	case "id":
-		f.Text(" ◆ Minecraft   /   Nova instância")
+		f.Title(" ◆ Minecraft   /   Nova instância")
 		f.Box("1 · Identificação", "ID local · comece por uma letra minúscula.", "Use até 24 letras minúsculas, números e hífens.", "> "+w.input)
-		f.Text(m.msg)
+		m.messageLines(f, 1)
 		f.Buttons("", button("next", "Enter Continuar"), button("erase", "Ctrl+U Limpar"), back)
 	case "file":
 		label := "Arquivo .mrpack ou modrinth:slug@versão"
 		if w.current == "" {
-			f.Text(" ◆ Nova instância   /   " + w.spec.ID)
+			f.Title(" ◆ Nova instância   /   " + w.spec.ID)
 			for i := 0; i < len(sources); i += 3 {
 				var cells []amethyst.Button
 				for j := i; j < min(i+3, len(sources)); j++ {
@@ -84,7 +84,7 @@ func (m liveModel) packFrame(f *amethyst.Frame) {
 				label = "Versão do Minecraft, por exemplo 1.21.1"
 			}
 		} else {
-			f.Text(" ◆ Atualizar modpack   /   " + w.spec.ID)
+			f.Title(" ◆ Atualizar modpack   /   " + w.spec.ID)
 			f.Box("Geração atual", w.current, "O Hub verifica as mudanças antes de aplicar.")
 		}
 		text := w.input
@@ -105,13 +105,10 @@ func (m liveModel) packFrame(f *amethyst.Frame) {
 		} else {
 			f.Text(" Digite ou cole a origem do pacote atualizado")
 		}
-		messages := wrapReport([]string{m.msg}, f.Width)
-		for _, line := range messages[:min(4, len(messages))] {
-			f.Text(line)
-		}
+		m.messageLines(f, 4)
 		f.Buttons("", button("next", "Enter Revisar"), button("erase", "Ctrl+U Limpar"), back)
 	case "advanced":
-		f.Text(" ◆ Avançado   /   " + w.spec.ID)
+		f.Title(" ◆ Avançado   /   " + w.spec.ID)
 		f.Buttons(strconv.Itoa(w.field), button("0", fmt.Sprintf("Porta e consulta %d", w.spec.Game)), button("1", fmt.Sprintf("Heap %d MiB", w.spec.Heap)))
 		unit := "1"
 		if w.field == 1 {
@@ -122,7 +119,7 @@ func (m liveModel) packFrame(f *amethyst.Frame) {
 		f.Buttons("", button("next", "Enter Voltar à origem"), back)
 	case "versions":
 		lines := m.packLines()
-		f.Text(" ◆ " + lines[0])
+		f.Title(" ◆ " + lines[0])
 		f.Box("Catálogo local", lines[1:5]...)
 		for _, line := range lines[5 : len(lines)-1] {
 			f.Text(line)
@@ -148,7 +145,7 @@ func (m liveModel) packFrame(f *amethyst.Frame) {
 		if m.msg == "" {
 			f.Text(" Enter confirma · Esc cancela")
 		} else {
-			f.Text(m.msg)
+			m.messageLines(f, 1)
 		}
 		var controls []amethyst.Button
 		if len(w.plan.details) > 0 {

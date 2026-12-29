@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/gameadmin"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
@@ -83,7 +84,7 @@ NoNewPrivileges=yes
 
 // A subsequent activation can resume an interrupted installation. Never
 // overwrite an unknown unit or disable an unrelated timer.
-func setTimer(dir, base, body string, on bool, run func(...string) error) error {
+func setTimer(dir, base, body string, on bool, run func(...string) (string, error)) error {
 	files := []struct{ name, data string }{{base + ".service", body}, {base + ".timer", everySixHours}}
 	for _, file := range files {
 		path := filepath.Join(dir, file.name)
@@ -92,8 +93,31 @@ func setTimer(dir, base, body string, on bool, run func(...string) error) error 
 			return err
 		}
 	}
+	verify := func() error {
+		out, err := run("show", "-p", "UnitFileState,ActiveState", base+".timer")
+		if err != nil {
+			return fmt.Errorf("confira o estado de %s.timer após a alteração: %w", base, err)
+		}
+		props := map[string]string{}
+		for _, line := range strings.Split(out, "\n") {
+			if k, v, ok := strings.Cut(line, "="); ok {
+				props[k] = strings.TrimSpace(v)
+			}
+		}
+		want, active := "disabled", "inactive"
+		if on {
+			want, active = "enabled", "active"
+		}
+		if props["UnitFileState"] != want || props["ActiveState"] != active {
+			return fmt.Errorf("%s.timer não confirmado: esperado %s/%s, obtido %q/%q", base, want, active, props["UnitFileState"], props["ActiveState"])
+		}
+		return nil
+	}
 	if !on {
-		return run("disable", "--now", base+".timer")
+		if _, err := run("disable", "--now", base+".timer"); err != nil {
+			return err
+		}
+		return verify()
 	}
 	for _, file := range files {
 		path := filepath.Join(dir, file.name)
@@ -106,17 +130,17 @@ func setTimer(dir, base, body string, on bool, run func(...string) error) error 
 			return err
 		}
 	}
-	if err := run("daemon-reload"); err != nil {
+	if _, err := run("daemon-reload"); err != nil {
 		return err
 	}
-	if err := run("enable", "--now", base+".timer"); err != nil {
+	if _, err := run("enable", "--now", base+".timer"); err != nil {
 		return err
 	}
-	if err := run("is-active", "--quiet", base+".timer"); err != nil {
+	if err := verify(); err != nil {
 		return err
 	}
 	// Produce a usable first backup without waiting for the calendar.
-	if err := run("start", base+".service"); err != nil {
+	if _, err := run("start", base+".service"); err != nil {
 		return fmt.Errorf("timer ativo, falha na primeira cópia. Consulte %s.service: %w", base, err)
 	}
 	return nil
@@ -143,12 +167,12 @@ func mcSchedule(s instances.Server, on bool) error {
 		}
 	}
 	user := fmt.Sprintf("User=%s\nGroup=%s\nStateDirectory=crias-backups/%s\nStateDirectoryMode=0700\nEnvironment=TMPDIR=%s\nPrivateTmp=yes\nProtectSystem=strict\nProtectHome=yes\n", s.User(), s.User(), s.ID, s.TimerOutput())
-	return setTimer("/etc/systemd/system", s.SnapshotBase(), backupUnit(user, adminController+" scheduled-copy minecraft "+s.ID), on, func(args ...string) error {
-		_, err := runHost(args[0] == "start", systemctl, args...)
+	return setTimer("/etc/systemd/system", s.SnapshotBase(), backupUnit(user, adminController+" scheduled-copy minecraft "+s.ID), on, func(args ...string) (string, error) {
+		out, err := runHost(args[0] == "start", systemctl, args...)
 		if err != nil {
-			return fmt.Errorf("systemctl %s: %w", args[0], err)
+			return "", fmt.Errorf("systemctl %s: %w", args[0], err)
 		}
-		return nil
+		return out, nil
 	})
 }
 
@@ -198,7 +222,17 @@ func ttSchedule(dir string, ask func(string) string) error {
 	if err = safefs.SafeDir(dst, true); err != nil {
 		return err
 	}
-	return setTimer(dst, base, backupUnit("", bin+" scheduled-copy terraria "+arg), choice == "1", run)
+	return setTimer(dst, base, backupUnit("", bin+" scheduled-copy terraria "+arg), choice == "1", func(args ...string) (string, error) {
+		if args[0] != "show" {
+			return "", run(args...)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, systemctl, append([]string{"--user"}, args...)...)
+		cmd.Stderr = os.Stderr
+		out, err := cmd.Output()
+		return string(out), err
+	})
 }
 
 func snapshotMenu(s instances.Server, ask func(string) string) error {

@@ -84,13 +84,28 @@ func TestTMLInstall(t *testing.T) {
 func TestScheduleUnits(t *testing.T) {
 	dir := t.TempDir()
 	var calls []string
-	run := func(args ...string) error { calls = append(calls, args[0]); return nil }
+	enabled := false
+	run := func(args ...string) (string, error) {
+		calls = append(calls, args[0])
+		switch args[0] {
+		case "enable":
+			enabled = true
+		case "disable":
+			enabled = false
+		case "show":
+			if enabled {
+				return "ActiveState=active\nUnitFileState=enabled\n", nil
+			}
+			return "UnitFileState=disabled\nActiveState=inactive\n", nil
+		}
+		return "", nil
+	}
 	for _, on := range []bool{true, true, false} {
 		if err := setTimer(dir, "probe", backupUnit("", "/bin/true"), on, run); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if strings.Join(calls, " ") != "daemon-reload enable is-active start daemon-reload enable is-active start disable" {
+	if strings.Join(calls, " ") != "daemon-reload enable show start daemon-reload enable show start disable show" {
 		t.Fatal(calls)
 	}
 	if err := setTimer(dir, "probe", "foreign", true, run); err == nil {
@@ -166,6 +181,33 @@ func TestPanelRelease(t *testing.T) {
 		raw[0] ^= 1
 		if _, err = verifiedRelease(sums, source, raw); err == nil {
 			t.Fatal("corruption accepted")
+		}
+	}
+}
+
+func TestTimerMismatchStopsBeforeCopy(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		on     bool
+		report string
+	}{
+		{true, "ActiveState=active\nUnitFileState=enabled-runtime"},
+		{true, "ActiveState=failed\nUnitFileState=enabled"},
+		{false, "ActiveState=active\nUnitFileState=disabled"},
+		{false, "ActiveState=inactive\nUnitFileState=enabled"},
+		{true, ""},
+	} {
+		run := func(args ...string) (string, error) {
+			if args[0] == "start" {
+				t.Fatal("backup before timer verification")
+			}
+			if args[0] == "show" {
+				return tc.report, nil
+			}
+			return "", nil
+		}
+		if err := setTimer(dir, "probe", backupUnit("", "/bin/true"), tc.on, run); err == nil || !strings.Contains(err.Error(), "não confirmado") {
+			t.Fatal(tc, err)
 		}
 	}
 }
