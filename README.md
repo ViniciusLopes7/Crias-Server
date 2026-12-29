@@ -2,7 +2,7 @@
 
 O **Crias Hub** é um painel de terminal para administrar Minecraft e Terraria em Arch Linux x86-64. Você pode usar o painel no próprio servidor ou por SSH. O Hub inclui um controlador e uma interface em Go. Os jogos e seus runtimes são instalados separadamente.
 
-**Em desenvolvimento** · A [RC6](docs/hub-rc6.md) reúne rede, migração do Bash e serviços Minecraft na opção 8. O download abaixo instala a RC5.
+**Em desenvolvimento** · A [RC6](docs/hub-rc6.md) inclui migração do Bash, serviços Minecraft e [novos menus de Terraria, backups, atualização e acesso remoto](docs/hub-rc6-p1.md). O download abaixo instala a RC5.
 
 ## Instalar a RC5 por download
 

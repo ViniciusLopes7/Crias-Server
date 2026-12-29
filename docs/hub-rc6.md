@@ -1,5 +1,7 @@
 # RC6 em desenvolvimento · Minecraft no Arch
 
+Para Terraria, tModLoader, atualizações, acesso remoto e cópias agendadas, veja o [guia da P1](hub-rc6-p1.md).
+
 A RC5 continua disponível para download. Este guia vale para os binários da RC6. Abra `hub` como usuário comum e escolha **8 · Rede, serviços e migração**. As setas e Enter funcionam nas listas. Esc volta. Só as ações administrativas usam sudo.
 
 ## Escolha o que fazer

@@ -1,6 +1,7 @@
 # Operar pelo painel da RC5
 
-Para o novo painel de serviços, consulte a [RC6 em desenvolvimento](hub-rc6.md).
+**RC6 em desenvolvimento** · Consulte os [novos menus e procedimentos](hub-rc6-p1.md).
+
 
 Digite `hub`. Nas listas, mova a seleção com as setas ou Tab, pressione Enter para abrir e Esc para voltar. Use **?** ou **F1** para consultar a opção destacada. Em campos de caminho, digite o caminho sem aspas. No shell, use aspas quando houver espaços.
 

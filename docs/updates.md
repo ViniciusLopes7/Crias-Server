@@ -1,5 +1,7 @@
 # O que você quer atualizar?
 
+**RC6 em desenvolvimento** · Consulte os [novos menus e procedimentos](hub-rc6-p1.md).
+
 | Alvo | Onde atualizar | Como voltar |
 | --- | --- | --- |
 | Programa Hub | Instalador conferido ou `hub update ZIP SHA256` | `hub revert` se houver imagem anterior |

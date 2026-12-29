@@ -1,5 +1,7 @@
 # Jogar ou administrar pela rede privada
 
+**RC6 em desenvolvimento** · Consulte os [novos menus e procedimentos](hub-rc6-p1.md).
+
 O Hub pode incluir o pacote Tailscale no plano do Arch. Ativar o serviço, autenticar o dispositivo e autorizar outros usuários são etapas separadas.
 
 ## Conferir o servidor
