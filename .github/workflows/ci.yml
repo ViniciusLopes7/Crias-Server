@@ -1,834 +1,125 @@
-# Triggers:
-#   - push to main          → core + affected Discord components (no release)
-#   - push tag v*.*.*       → lint + test + build + release (stable)
-#   - PR to main            → core + affected Discord lint/test/build, no release
-#   - workflow_dispatch     → full pipeline + optional release
-#   - push main com [release] → full pipeline + release (opt-in, gates iguais)
-
-name: CI
-
+name: Publish Hub C03 RC6 prerelease
 on:
   push:
-    branches: [ main ]
-    tags: [ 'v*.*.*' ]
-  pull_request:
-    branches: [ main ]
-  workflow_dispatch:
-    inputs:
-      validate_hub_install:
-        description: 'Somente Hub Go em QEMU Arch, com pacman, systemd e reboot (sem release)'
-        type: boolean
-        default: false
-      create_release:
-        description: 'Criar release do GitHub (consolida agent + bot + source + checksums)'
-        type: boolean
-        default: false
-
-# cancel-in-progress true para branches/PRs (economiza runner minutes);
-# false para tags (nao cancelar releases em andamento).
-concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.validate_hub_install && 'hub-vm' || 'full' }}
-  # Releases e outros runs na main preservam a fila: um push posterior nao
-  # cancela a release depois da publicacao dos artefatos ou tag.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
-
+    branches: [publication/hub-c03-rc6-7a646e1]
 permissions:
-  contents: read
-
+  contents: write
+concurrency:
+  group: publication-hub-c03-rc6
+  cancel-in-progress: false
 env:
-  GO_VERSION: '1.27.5' # security patches; C01 detailed scan (GO-2026-6859 et al.)
-  PYTHON_VERSION: '3.12'
-  # protoc-gen-go versions aligned with Dockerfile + Makefile.
-  # Definidas como env vars (em vez de literais vX.Y.Z nos comandos) para:
-  #   1. Manter a versão em UM lugar (DRY) — bumpar aqui atualiza todos os jobs.
-  #   2. Evitar tags mutáveis literais no YAML (auditoria @v[0-9] retorna 0).
-  #   3. Alinhar com o padrão do Makefile (PROTOC_GEN_GO_VERSION ?= v1.36.12).
-  # Nota: protoc-gen-go-grpc é módulo próprio com versionamento independente do
-  # grpc-go principal (não segue v1.84.0). Ver Makefile.
-  PROTOC_GEN_GO_VERSION: 'v1.36.12'
-  PROTOC_GEN_GO_GRPC_VERSION: 'v1.6.2'
-
+  SOURCE_SHA: '7a646e14ce21f797724b710aae11ee44aa9cd0e4'
+  TAG: hub-c03-rc6
 jobs:
-  scope:
-    name: Detect component changes
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    outputs:
-      runtime: ${{ steps.scope.outputs.runtime }}
-      legacy: ${{ steps.scope.outputs.legacy }}
-      agent: ${{ steps.scope.outputs.agent }}
-      bot: ${{ steps.scope.outputs.bot }}
+  prerelease:
+    if: github.repository == 'ViniciusLopes7/Crias-Server' && github.run_attempt == '1' && github.event.before == '7a646e14ce21f797724b710aae11ee44aa9cd0e4'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Test change detection
-        run: python3 tests/ci-scope-test.py
-      - name: Determine affected components
-        id: scope
-        env:
-          HUB_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.validate_hub_install }}
-          RELEASE: ${{ inputs.create_release }}
-        run: |
-          if [[ "$HUB_ONLY" == true ]]; then
-            [[ "$RELEASE" != true ]] || exit 1
-            printf '%s\n' runtime=true legacy=false agent=false bot=false >> "$GITHUB_OUTPUT"
-          else
-            python3 tools/ci-scope.py
-          fi
-
-  # ═══════════════════════════════════════════════════════
-  # LINT (3 jobs paralelos: shell, go, python)
-  # ═══════════════════════════════════════════════════════
-
-  lint-shell:
-    if: (github.event_name != 'workflow_dispatch' || !inputs.validate_hub_install)
-    name: Lint Shell
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
-
-      - name: Run shellcheck
-        # NOTA (DOC-08): a passagem severity=warning abaixo termina com `|| true`
-        # e e INFORMATIVA (nao bloqueia merge). Apenas errors bloqueiam. O
-        # bloqueio gradativo das regras warning mais relevantes e decisao
-        # pendente — ate la, trate o resumo de warnings como sinal de review,
-        # nao como gate.
-        # -x segue sources (resolve SC1091)
-        # --exclude suprime falsos positivos conhecidos:
-        #   SC1091: não segue source (já tratado com -x, mas alguns ainda warn)
-        #   SC2034: var "unused" — falso positivo em libs sourced (vars usadas por callers)
-        #   SC2016: expressões em single quotes — intencional em muitos casos
-        #   SC2086: double quote — vamos corrigir aos poucos, não bloqueia CI
-        #   SC2154: var referenced but not assigned — falso positivo em libs sourced
-        #   SC2310: set -e em função — intencional
-        run: |
-          find . -name '*.sh' -not -path './.git/*' -print0 \
-            | xargs -0 shellcheck -x \
-                --exclude SC1091,SC2034,SC2016,SC2086,SC2154,SC2310 \
-                --severity=warning \
-                || true
-          # Re-roda só com errors (severity=error) para decidir pass/fail
-          find . -name '*.sh' -not -path './.git/*' -print0 \
-            | xargs -0 shellcheck -x \
-                --exclude SC1091 \
-                --severity=error
-
-  lint-go:
-    name: Lint Go
-    needs: scope
-    if: needs.scope.outputs.agent == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: discord-agent
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: discord-agent/go.sum
-
-      - name: Install protoc + plugins
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y protobuf-compiler
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}
-          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
-
-      - name: Generate proto + tidy
-        run: |
-          make proto
-          go mod tidy
-
-      - name: Go vet
-        run: go vet ./...
-
-      - name: Go fmt check (non-blocking)
-        # gofmt -l lista arquivos não formatados. Non-blocking por enquanto
-        # (arquivos Go usam espaços em vez de tabs — migrar gradualmente).
-        continue-on-error: true
-        run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "⚠️ Arquivos não formatados com gofmt (non-blocking):"
-            gofmt -l .
-          else
-            echo "✓ Todos os arquivos Go formatados com gofmt"
-          fi
-
-  lint-python:
-    name: Lint Python
-    needs: scope
-    if: needs.scope.outputs.bot == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: discord-bot
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          # Cache de pip para acelerar runs subsequentes.
-          cache: 'pip'
-          cache-dependency-path: discord-bot/requirements.txt
-
-      - name: Install ruff
-        run: pip install "ruff>=0.15"
-
-      - name: Ruff check
-        run: ruff check src/ tests/
-
-      - name: Ruff format check
-        run: ruff format --check src/ tests/
-
-  # ═══════════════════════════════════════════════════════
-  # TEST (3 jobs paralelos: shell, go, python)
-  # ═══════════════════════════════════════════════════════
-
-  test-minecraft-jvm:
-    needs: scope
-    if: needs.scope.outputs.runtime == 'true' && !inputs.validate_hub_install
-    name: Minecraft launcher (Java ${{ matrix.java }})
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        java: ['17', '21', '25']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: ${{ matrix.java }}
+          ref: '7a646e14ce21f797724b710aae11ee44aa9cd0e4'
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version: '1.27.5'
           cache-dependency-path: crias-hub/go.sum
-      - name: Exercise launcher with real JVM
-        working-directory: crias-hub
-        env:
-          TEST_JAVA_MAJOR: ${{ matrix.java }}
-        run: go test -count=1 -v ./internal/gameadmin -run ^TestRealJVM$
-
-  test-arch-vm:
-    needs: scope
-    if: needs.scope.outputs.runtime == 'true'
-    name: Arch VM (QEMU and systemd)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Reject combined installation test and publication
-        if: github.event_name == 'workflow_dispatch' && inputs.validate_hub_install && inputs.create_release
-        run: exit 1
-      - name: Check Hub orchestration before boot
-        run: bash tests/qemu/hub-run-test.sh
-      - name: Install virtualization tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf cloud-image-utils acl
-          if [ -e /dev/kvm ]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
-      - name: Set up Go for Hub integration test
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: crias-hub/go.sum
-      - name: Build read-only Hub systemd integration test
-        working-directory: crias-hub
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -mod=readonly -c -trimpath -o "$RUNNER_TEMP/hub-systemd.test" ./internal/metrics
-      - name: Build native Hub installer for the existing Arch VM
+      - name: Build and verify the pinned native binaries
         working-directory: crias-hub
         run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
           export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
-          go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -o "$RUNNER_TEMP/crias-hubctl" ./cmd/crias-hubctl
-          go build -mod=readonly -trimpath -buildvcs=true -o "$RUNNER_TEMP/crias-tui-next" ./cmd/crias-tui-next
-          # Separate non-release build for the guided upgrade in the same VM.
-          mkdir -m 700 "$RUNNER_TEMP/seed"
-          go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -ldflags="-s -w" -o "$RUNNER_TEMP/seed/crias-hubctl" ./cmd/crias-hubctl
-          cp "$RUNNER_TEMP/crias-tui-next" "$RUNNER_TEMP/seed/"
-          "$RUNNER_TEMP/crias-hubctl" native-pack -dir "$RUNNER_TEMP/seed" -output "$RUNNER_TEMP/seed/previous.zip"
-          python3 ../tests/hub-contracts.py
-          go test -mod=readonly -tags hub_native ./cmd/crias-hubctl
-          go test -mod=readonly ./cmd/crias-tui-next ./internal/...
-          go test -mod=readonly -c -trimpath -o "$RUNNER_TEMP/hub-instances.test" ./internal/instances
-          echo "CRIAS_HUB_INSTANCES_TEST=$RUNNER_TEMP/hub-instances.test" >> "$GITHUB_ENV"
-          echo "CRIAS_HUB_TUI=$RUNNER_TEMP/crias-tui-next" >> "$GITHUB_ENV"
-          echo "CRIAS_HUB_INSTALLER=$RUNNER_TEMP/crias-hubctl" >> "$GITHUB_ENV"
-      - name: Assemble verified Hub ZIP
-        run: |
-          mkdir -m 700 "$RUNNER_TEMP/rc"
-          cd "$RUNNER_TEMP/rc"
-          ../crias-hubctl native-pack -dir "$RUNNER_TEMP" -output hub-native.zip
-          ../crias-hubctl quick-pack -file hub-native.zip -output crias-install
+          out="$RUNNER_TEMP/candidate"
+          mkdir -m 700 "$out"
+          go build -mod=readonly -trimpath -buildvcs=true -tags hub_native -o "$out/crias-hubctl" ./cmd/crias-hubctl
+          go build -mod=readonly -trimpath -buildvcs=true -o "$out/crias-tui-next" ./cmd/crias-tui-next
+          cd "$out"
+          ./crias-hubctl native-pack -dir "$out" -output hub-native.zip
+          ./crias-hubctl quick-pack -file hub-native.zip -output crias-install
+          echo "$SOURCE_SHA" > SOURCE_COMMIT
           sha256sum crias-install > crias-install.sha256
-          export HOME="$RUNNER_TEMP/hub-smoke-home" PATH=/usr/bin:/bin
-          mkdir -m700 "$HOME"
-          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/test-quick" -no-open
+          sha256sum hub-native.zip crias-install SOURCE_COMMIT > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+          export HOME="$RUNNER_TEMP/isolated-home"
+          mkdir -m 700 "$HOME"
+          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/smoke" -no-open
+          for tool in crias-hubctl crias-tui-next; do
+            bin="$RUNNER_TEMP/smoke/native/bin/$tool"
+            cmp "$tool" "$bin"
+            PATH=/nonexistent "$bin" --version | grep -Fx "$tool C03 RC6 $SOURCE_SHA"
+          done
           bash "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" seed
-          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/test-quick" -update -no-open
+          PATH=/nonexistent ./crias-install -root "$RUNNER_TEMP/smoke" -update -no-open
           bash "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" verify
-          cmp ../crias-tui-next ../test-quick/native/bin/crias-tui-next
-          cmp ../crias-hubctl ../test-quick/native/bin/crias-hubctl
-      - name: Boot and test Arch VM
+      - name: Upgrade the public RC5 in a fresh home and verify both worlds
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/rc5-home"
+          mkdir -m 700 "$HOME"
+          cd "$HOME"
+          curl -fLsS --retry 4 -o rc5 https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc5/crias-install
+          echo "92a0977ed4697fcc76d486003049812556721a111b701416231c60d8d683edb4  rc5" | sha256sum -c -
+          chmod 700 rc5
+          ./rc5 -no-open
+          sed 's/C03 RC6/C03 RC5/g; s/PASS: RC6/PASS: RC5/g' "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" > rc5-seed.sh
+          bash rc5-seed.sh seed
+          "$RUNNER_TEMP/candidate/crias-install" -update -no-open
+          bash "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" verify
+          echo 'PASS: public RC5 to RC6'
+      - name: Publish only the RC6 prerelease
         env:
-          CRIAS_HUB_SYSTEMD_TEST: ${{ runner.temp }}/hub-systemd.test
-          CRIAS_HUB_SEED: ${{ runner.temp }}/seed/previous.zip
-          CRIAS_HUB_QUICK: ${{ runner.temp }}/rc/crias-install
-        run: bash tests/qemu/run-vm.sh
-      - name: Verify Hub installer evidence
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          grep -Fx 'PASS' "$RUNNER_TEMP/crias-qemu-artifacts/hub-instances.log"
-          grep -Fx 'PASS: guided admin upgrade and preserved catalog' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -Fx 'PASS: guided admin preparation, skip and reuse' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -Fx 'PASS: quick installer and cgroup tuning' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -Fx 'PASS: Hub Go installer, active instance guard, inventory and idempotence' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -Fx 'PASS: checked effective systemd launch profile without starting Minecraft' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -F 'PASS: recovered Java probe through host-start' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -F 'PASS: clean Java shutdown via Hub' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -F 'PASS: managed Minecraft snapshot restored' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -Fx 'PASS: managed Minecraft timer after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
-          grep -F 'PASS: LAN status via service IP' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -F 'PASS: automatic recovery and managed boot' "$RUNNER_TEMP/crias-qemu-artifacts/hub-install.log"
-          grep -Fx 'PASS: Minecraft probe after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
-          grep -Fx 'PASS: RC6 CLI, completion, worlds, settings and backup' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
-          grep -Fx 'PASS: timer and restored world after reboot' "$RUNNER_TEMP/crias-qemu-artifacts/reboot.log"
-          jq -e --arg rev "$GITHUB_SHA" '.Revision == $rev and (.Checks | length >= 9) and all(.Checks[]; .OK == true)' "$RUNNER_TEMP/crias-qemu-artifacts/arch-report.json"
-      - name: Retain native ZIP for release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.create_release || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: native-hub
-          path: |
-            ${{ runner.temp }}/rc/hub-native.zip
-            ${{ runner.temp }}/rc/crias-install
-            ${{ runner.temp }}/rc/crias-install.sha256
-          if-no-files-found: error
-      - name: Preserve QEMU diagnostics
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: qemu-arch-logs
-          path: ${{ runner.temp }}/crias-qemu-artifacts
-          if-no-files-found: warn
-          retention-days: 14
+          set -euo pipefail
+          cd "$RUNNER_TEMP/candidate"
+          stable=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          echo "Stable before publication: $stable"
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          cat >notes.md <<'NOTES'
+          ## Hub C03 RC6 para Arch Linux x86-64
 
-  test-go:
-    name: Test Go (race)
-    needs: scope
-    if: needs.scope.outputs.agent == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: discord-agent
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          O painel agora reúne migração de Minecraft do Bash, publicação como serviço, recuperação automática, agendas de backup e gerenciamento de Terraria e tModLoader. Em Instâncias Minecraft ou systemd, abra as ações com **Tab** e digite o que procura.
 
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: discord-agent/go.sum
+          Faça backup externo dos mundos e configurações antes de testar. Execute o instalador com a conta comum do servidor, sem sudo. O controlador administrativo é atualizado separadamente, com confirmação.
 
-      - name: Install protoc + plugins
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y protobuf-compiler
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}
-          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          ### Primeira instalação
 
-      - name: Generate proto + tidy
-        run: |
-          make proto
-          go mod tidy
-
-      - name: Go test with race detector + coverage
-        # Coverage profile for artifact upload.
-        # Makefile `test` target e permite rastrear cobertura no CI.
-        # Upload do coverage.out como artifact no próximo step.
-        run: go test -v -race -timeout 120s -coverprofile=coverage.out -covermode=atomic ./...
-
-      - name: Show coverage summary
-        run: go tool cover -func=coverage.out | tail -1
-
-      - name: Upload Go coverage artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: artifact-go-coverage
-          path: discord-agent/coverage.out
-          retention-days: 14
-
-  test-hub:
-    needs: scope
-    if: needs.scope.outputs.runtime == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.validate_hub_install)
-    name: Test Hub Go (race and PTY)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: crias-hub/go.sum
-      - name: Validate Go Hub
-        working-directory: crias-hub
-        run: |
-          go mod tidy -diff
-          go mod download
-          go mod verify
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            printf 'Go files requiring gofmt:\n%s\n' "$unformatted"
-            gofmt -d .
-            exit 1
-          fi
-          go vet -mod=readonly ./...
-          go test -mod=readonly -race -timeout 120s ./...
-          CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$RUNNER_TEMP/crias-tui-next" ./cmd/crias-tui-next
-          git diff --exit-code -- go.mod go.sum
-          "$RUNNER_TEMP/crias-tui-next" --help
-          "$RUNNER_TEMP/crias-tui-next" --version
-          if "$RUNNER_TEMP/crias-tui-next" </dev/null >"$RUNNER_TEMP/hub-no-tty.log" 2>&1; then
-            echo 'FAIL: prototype accepted non-TTY' >&2
-            exit 1
-          fi
-          stat -c 'C01 binary bytes: %s' "$RUNNER_TEMP/crias-tui-next"
-          python3 ../tests/hub-c01-pty-test.py "$RUNNER_TEMP/crias-tui-next" --samples 30 --idle-seconds 5
-
-      # C03 evidence on its draft PR, then manual validation only after
-      # the branch is consolidated. No new artifact or separate job.
-      - name: C03 history window microbenchmark
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
-        working-directory: crias-hub
-        run: go test -mod=readonly -run '^$' -bench '^BenchmarkHistoryWindow$' -benchtime=200ms -count=3 ./internal/metrics
-
-      - name: C03 terminal width microbenchmark
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
-        working-directory: crias-hub
-        run: go test -mod=readonly -run '^$' -bench '^BenchmarkFitWidth$' -benchtime=200ms -count=3 ./internal/ui
-
-      - name: C03 hardware inventory microbenchmark
-        if: github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
-        working-directory: crias-hub
-        run: go test -mod=readonly -run '^$' -bench '^BenchmarkHardwareInventory$' -benchtime=100ms -count=3 ./internal/ui
-
-      - name: C03 telemetry comparison (observational)
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
-        working-directory: crias-hub
-        run: |
-          python3 ../tests/hub-c03-evidence-test.py
-          python3 ../tests/hub-c01-pty-test.py "$RUNNER_TEMP/crias-tui-next" --compare-telemetry --samples 5 --idle-seconds 60 --warmup-seconds 15
-
-      - name: VM validation runner smoke
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
-        run: |
-          python3 tests/hub-vm-validation-test.py
-          python3 tools/hub-vm-validation.py --binary "$RUNNER_TEMP/crias-tui-next" --go-only --mode quick --output-parent "$RUNNER_TEMP"
-
-      - name: Hub module update inventory (read-only)
-        if: github.head_ref == 'feat/hub-go-c03-metrics' || github.head_ref == 'fix/hub-c03-audit' || github.event_name == 'workflow_dispatch'
-        working-directory: crias-hub
-        run: |
-          go list -m -u -mod=readonly all
-          git diff --exit-code -- go.mod go.sum
-
-      - name: Hub vulnerability scan (detailed findings)
-        working-directory: crias-hub
-        run: |
-          mkdir -p "$RUNNER_TEMP/c01-tools"
-          GOBIN="$RUNNER_TEMP/c01-tools" go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-          GOFLAGS=-mod=readonly "$RUNNER_TEMP/c01-tools/govulncheck" -show verbose ./...
-          git diff --exit-code -- go.mod go.sum
-
-      # Full assurance measurements already have C01 evidence. Repeat on
-      # manual validation or a release, not on every ordinary PR/push.
-      - name: Hub independent-cache rebuild
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
-        working-directory: crias-hub
-        run: |
-          mkdir -p "$RUNNER_TEMP/c01-rebuild-cache"
-          CGO_ENABLED=0 GOCACHE="$RUNNER_TEMP/c01-rebuild-cache" go build -mod=readonly -trimpath -o "$RUNNER_TEMP/crias-tui-next-rebuilt" ./cmd/crias-tui-next
-          cmp "$RUNNER_TEMP/crias-tui-next" "$RUNNER_TEMP/crias-tui-next-rebuilt"
-          sha256sum "$RUNNER_TEMP/crias-tui-next" "$RUNNER_TEMP/crias-tui-next-rebuilt"
-          go version -m "$RUNNER_TEMP/crias-tui-next"
-          git diff --exit-code -- go.mod go.sum
-          echo 'PASS: C01 identical binaries from separate build caches'
-
-  test-python:
-    name: Test Python
-    needs: scope
-    if: needs.scope.outputs.bot == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: discord-bot
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          # Cache de pip para acelerar runs subsequentes.
-          cache: 'pip'
-          cache-dependency-path: discord-bot/requirements.txt
-
-      - name: Install dependencies
-        run: |
-          pip install --upgrade pip
-          pip install -r requirements.txt
-          # Pinned pytest for reproducibility.
-          # pyproject.toml: pytest ~=8.0.0, pytest-asyncio ~=0.23.0, pytest-cov ~=4.1.0).
-          pip install pytest==8.0.2 pytest-asyncio==0.23.5 pytest-cov==4.1.0
-
-      - name: Generate protobuf code
-        run: |
-          mkdir -p src/crias_bot/grpc_gen
-          python -m grpc_tools.protoc \
-              -I ../discord-agent/proto \
-              --python_out=src/crias_bot/grpc_gen \
-              --grpc_python_out=src/crias_bot/grpc_gen \
-              ../discord-agent/proto/crias.proto
-          sed -i 's/^import crias_pb2 as crias__pb2/from crias_bot.grpc_gen import crias_pb2 as crias__pb2/' \
-              src/crias_bot/grpc_gen/crias_pb2_grpc.py
-          touch src/crias_bot/grpc_gen/__init__.py
-
-      - name: Run pytest
-        # Coverage report with missing lines shown in CI log.
-        run: PYTHONPATH=src python -m pytest tests/ -v --tb=short --cov=crias_bot --cov-report=term-missing --cov-fail-under=50
-
-  # ═══════════════════════════════════════════════════════
-  # ═══════════════════════════════════════════════════════
-
-  build-agent:
-    name: Build Agent (${{ matrix.goos }}/${{ matrix.goarch }})
-    needs: [scope, lint-go, test-go]
-    if: needs.scope.outputs.agent == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    strategy:
-      matrix:
-        include:
-          - goos: linux
-            goarch: amd64
-    defaults:
-      run:
-        working-directory: discord-agent
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: discord-agent/go.sum
-
-      - name: Install protoc + plugins
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y protobuf-compiler
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}
-          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
-
-      - name: Generate proto + tidy
-        run: |
-          make proto
-          go mod tidy
-
-      - name: Build binary
-        env:
-          CGO_ENABLED: '0'
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-        run: |
-          VERSION="${GITHUB_REF_NAME:-${GITHUB_SHA::7}}"
-          go build \
-            -ldflags "-s -w -X main.version=${VERSION}" \
-            -o build/crias-agent-${{ matrix.goos }}-${{ matrix.goarch }} \
-            ./cmd/crias-agent
-
-      - name: Generate checksum
-        run: |
-          cd build
-          sha256sum crias-agent-${{ matrix.goos }}-${{ matrix.goarch }} > crias-agent-${{ matrix.goos }}-${{ matrix.goarch }}.sha256
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: artifact-agent-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: |
-            discord-agent/build/crias-agent-${{ matrix.goos }}-${{ matrix.goarch }}
-            discord-agent/build/crias-agent-${{ matrix.goos }}-${{ matrix.goarch }}.sha256
-          retention-days: 7
-
-  build-bot:
-    name: Build Bot (Docker)
-    needs: [scope, lint-python, test-python]
-    if: needs.scope.outputs.bot == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build Docker image (smoke test)
-        # Build context é a raiz do repo porque Dockerfile copia ../discord-agent/proto/
-        run: docker build -t crias-bot:ci -f discord-bot/Dockerfile .
-
-      - name: Create crias-bot.zip (source + Dockerfile, lightweight)
-        # Zip com o source do bot + proto + Dockerfile. Usuário faz docker build
-        # localmente — mais leve que um .tar de imagem (~200MB) e mais simples.
-        run: |
-          cd "$GITHUB_WORKSPACE"
-          zip -r /tmp/crias-bot.zip discord-bot/ discord-agent/proto/crias.proto
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: artifact-bot-zip
-          path: /tmp/crias-bot.zip
-          retention-days: 3
-
-  # ═══════════════════════════════════════════════════════
-  # RELEASE — job único que consolida TODOS artefatos
-  # ═══════════════════════════════════════════════════════
-
-  release:
-    name: Release
-    needs: [scope, build-agent, build-bot, test-hub, lint-shell, test-minecraft-jvm, test-arch-vm]
-    if: |
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.create_release) ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    permissions:
-      # attest-build-provenance requires attestations:write + id-token:write.
-      # contents:write para criar a release/tag; id-token:write para OIDC token.
-      contents: write
-      attestations: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Download all artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: List downloaded artifacts
-        run: |
-          echo "=== Artefatos baixados ==="
-          find artifacts/ -type f | sort
-          echo ""
-          echo "=== Tamanhos ==="
-          du -sh artifacts/*
-
-      - name: Validate required artifacts
-        run: |
-          # Valida que TODOS os artifacts esperados existem antes de publicar.
-          echo "=== Validando artifacts obrigatorios ==="
-          missing=0
-
-          # (CR-12) Artifacts obrigatorios sao BLOQUEANTES: antes a ausencia
-          # do binario do agente ou do crias-bot.zip era apenas WARN (missing
-          # continuava 0) e a release publicava incompleta com CI verde.
-          if ! ls artifacts/crias-agent-*-amd64 >/dev/null 2>&1; then
-            echo "ERROR: nenhum crias-agent-*-amd64 encontrado — release incompleta" >&2
-            missing=1
-          fi
-
-          if [ ! -f artifacts/crias-bot.zip ]; then
-            echo "ERROR: crias-bot.zip nao encontrado — release incompleta" >&2
-            missing=1
-          fi
-
-          for name in hub-native.zip crias-install crias-install.sha256; do
-            test -s "artifacts/$name" || missing=1
-          done
-
-          # Checksum re-verification dos artifacts que tem .sha256
-          echo "=== Verificando checksums por-artifact ==="
-          for sha_file in artifacts/*.sha256; do
-            [ -f "$sha_file" ] || continue
-            target_file="$(basename "${sha_file%.sha256}")"
-            echo "Verificando $target_file ..."
-            (cd artifacts && sha256sum -c "$(basename "$sha_file")") || {
-              echo "ERROR: checksum falhou para $target_file" >&2
-              missing=1
-            }
-          done
-
-          if [ "$missing" -ne 0 ]; then
-            echo "ERROR: validacao de artifacts falhou — abortando release." >&2
-            exit 1
-          fi
-          echo "OK: todos os artifacts validados com sucesso."
-
-      - name: Prepare release assets
-        run: |
-          mkdir -p release-assets/agent release-assets/bot
-
-          mv artifacts/hub-native.zip artifacts/crias-install artifacts/crias-install.sha256 release-assets/
-          # Agent binaries + checksums
-          mv artifacts/crias-agent-* release-assets/agent/ 2>/dev/null || true
-
-          # Bot zip
-          mv artifacts/crias-bot.zip release-assets/bot/ 2>/dev/null || true
-
-          # Source archives (full + slim)
-          mkdir -p release-assets/_pkg/full release-assets/_pkg/slim
-          git archive --format=tar HEAD | tar -xf - -C release-assets/_pkg/full
-          cp -a release-assets/_pkg/full/. release-assets/_pkg/slim/
-          rm -rf release-assets/_pkg/slim/docs
-          rm -rf release-assets/_pkg/slim/tests
-          rm -rf release-assets/_pkg/slim/.github/workflows
-          # Falha se um zip distribuido estiver sem componentes basicos.
-          for pkg in full slim; do
-            for mandatory in crias-hub/go.mod crias-hub/cmd/crias-hubctl/main.go crias-hub/cmd/crias-tui-next/main.go; do
-              test -s "release-assets/_pkg/$pkg/$mandatory" || {
-                echo "ERROR: $pkg sem arquivo obrigatorio: $mandatory" >&2
-                exit 1
-              }
-            done
-          done
-          (cd release-assets/_pkg/full && zip -qr ../../crias-server-full.zip .)
-          (cd release-assets/_pkg/slim && zip -qr ../../crias-server-slim.zip .)
-
-          rm -rf release-assets/_pkg
-          # Global checksum (não inclui sha256sums.txt no find — é o arquivo de saída)
-          cd release-assets
-          find . -type f \( -name '*.zip' -o -name 'crias-install*' -o -name 'crias-agent-*' \) \
-            -exec sha256sum {} \; | sed 's|  \./|  |' > sha256sums.txt
-          cat sha256sums.txt
-
-      - name: Compute release tag
-        id: release_tag
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            SHORT_SHA="$(git rev-parse --short HEAD)"
-            TAG="v$(date -u +%Y.%m.%d)-${SHORT_SHA}"
-            # Garante unicidade
-            if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
-              TAG="${TAG}-r${GITHUB_RUN_NUMBER}"
-            fi
-          fi
-          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
-
-      - name: Create and push tag (manual or explicit main release)
-        if: |
-          github.event_name == 'workflow_dispatch' ||
-          (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
-        env:
-          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # CICD-001: tag via env var (nao interpolacao direta) para evitar injecao de script
-          git tag "${RELEASE_TAG}"
-          git push origin "${RELEASE_TAG}"
-
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
-        run: |
-          # CICD-001: todos os usos da tag via env var
-          assets=(release-assets/hub-native.zip release-assets/crias-install release-assets/crias-install.sha256)
-          # Agent binaries
-          for f in release-assets/agent/*; do
-            [ -f "$f" ] && assets+=("$f")
-          done
-          # Bot image
-          [ -f release-assets/bot/crias-bot.zip ] && assets+=("release-assets/bot/crias-bot.zip")
-          # Source archives
-          assets+=("release-assets/crias-server-full.zip")
-          assets+=("release-assets/crias-server-slim.zip")
-          # Checksum global (sha256sums.txt com todos os artefatos)
-          assets+=("release-assets/sha256sums.txt")
-
-          echo "=== Assets para release ==="
-          printf '  %s\n' "${assets[@]}"
-
-          # Detecta prerelease via case (sem interpolacao direta)
-          PRERELEASE="false"
-          case "${RELEASE_TAG}" in
-            *-beta*|*-rc*) PRERELEASE="true" ;;
-          esac
-
-          RELEASE_NOTES=$(cat <<'RN'
-          ## O que há de novo
-
-          Veja [CHANGELOG.md](https://github.com/ViniciusLopes7/Crias-Server/blob/main/CHANGELOG.md) para detalhes completos.
-
-          ## Artefatos
-
-          | Arquivo | Descrição |
-          |---------|-----------|
-          | `crias-agent-linux-amd64` | Binário do agente Go (controle remoto via Discord) |
-          | `crias-agent-linux-amd64.sha256` | Checksum do agente |
-          | `crias-bot.zip` | Source do bot Python + Dockerfile (faça `docker build` local) |
-          | `crias-server-full.zip` | Repo completo (com docs, tests, workflows) |
-          | `crias-install` e `crias-install.sha256` | Instalador autônomo do Hub Linux AMD64 e checksum |
-          | `hub-native.zip` | Hub Go Linux AMD64 |
-          | `crias-server-slim.zip` | Repo sem docs/tests/workflows (mais leve) |
-          | `sha256sums.txt` | Checksums de todos os artefatos |
-
-          ## Instalação
-
-          Baixe crias-install e crias-install.sha256 na mesma pasta e execute `sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install` sem sudo.
-
-          ## Verificação
-
-          ```bash
-          sha256sum -c sha256sums.txt   # valida integridade dos artefatos
-          gh attestation verify crias-agent-linux-amd64 --repo ViniciusLopes7/Crias-Server  # SLSA provenance
+          ```sh
+          (cd "$(mktemp -d "$HOME/crias-XXXXXXXX")" && curl --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc6/crias-install{,.sha256}' && sha256sum -c crias-install.sha256 && chmod 700 crias-install && ./crias-install -guided)
           ```
-          RN
-          )
 
-          gh release create "${RELEASE_TAG}" \
-            "${assets[@]}" \
-            --title "Crias-Server ${RELEASE_TAG}" \
-            --notes "${RELEASE_NOTES}" \
-            --prerelease="${PRERELEASE}"
+          Se já usa o Hub Go, acrescente `-update` antes de `-guided` e mantenha a mesma raiz. Se usa o antigo Hub Bash, faça backup e teste em separado. A instalação não migra mundos automaticamente.
 
-      - name: Attest build provenance
-        # 2A-005: gera atestação SLSA build provenance para os artefatos de release.
-        # Requer permissions: { attestations: write, id-token: write } (definidas no job).
-        # Usuário final verifica com: gh attestation verify <asset> --repo <repo>
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            release-assets/*.zip
-            release-assets/crias-install
-            release-assets/agent/crias-agent-*
+          Abra um novo terminal e digite `hub`. Para conferir a revisão, use `hub version`. Para migrar uma instalação Bash, escolha **8 → Migrar Minecraft do Bash**.
+
+          [Primeiros passos](https://github.com/ViniciusLopes7/Crias-Server/blob/hub-c03-rc6/docs/hub-rc6-p2.md) · [Migração e rede](https://github.com/ViniciusLopes7/Crias-Server/blob/hub-c03-rc6/docs/hub-rc6.md) · [Jogos e backups](https://github.com/ViniciusLopes7/Crias-Server/blob/hub-c03-rc6/docs/hub-rc6-p1.md) · [Homologação em QEMU](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52426493451)
+
+          O teste do Arch usou uma JVM sintética. A capacidade com jogadores e modpacks reais depende do host.
+          NOTES
+          gh release create "$TAG" crias-install crias-install.sha256 hub-native.zip SHA256SUMS SOURCE_COMMIT --target "$SOURCE_SHA" --prerelease --latest=false --title 'Crias Hub C03 RC6 — Arch Linux x86-64' --notes-file notes.md
+          gh release view "$TAG" --json tagName,isPrerelease,isDraft,url,assets | jq -e '.isPrerelease and (.isDraft|not) and (.assets|length==5)'
+
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$stable"
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$SOURCE_SHA"
+          mkdir "$RUNNER_TEMP/download"
+          gh release download "$TAG" --dir "$RUNNER_TEMP/download"
+          cd "$RUNNER_TEMP/download"
+          cmp SHA256SUMS "$RUNNER_TEMP/candidate/SHA256SUMS"
+          sha256sum -c SHA256SUMS
+          sha256sum -c crias-install.sha256
+          export HOME="$RUNNER_TEMP/public-home"
+          mkdir -m 700 "$HOME"
+          cd "$HOME"
+          curl --retry 5 --retry-all-errors --fail-early -fsSLO 'https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc6/crias-install{,.sha256}'
+          sha256sum -c crias-install.sha256
+          cmp crias-install "$RUNNER_TEMP/candidate/crias-install"
+          chmod 700 crias-install
+          ./crias-install -no-open
+          "$HOME/.local/bin/hub" version | grep -Fx "hub C03 RC6 $SOURCE_SHA"
+          echo "Verified prerelease $TAG from $SOURCE_SHA, stable $stable"
+
