@@ -1,6 +1,6 @@
 # Terraria no Arch
 
-**RC6 em desenvolvimento** · Confira o [painel de Terraria e tModLoader](../hub-rc6-p1.md).
+**Pré-release RC7** · Confira o [painel de Terraria e tModLoader](../hub-rc6-p1.md).
 
 Use a opção **3** do menu ou `hub terraria` na RC5. O assistente trabalha com uma pasta Terraria por raiz do Hub. O catálogo de IDs de Minecraft é separado.
 

@@ -3,7 +3,7 @@ package hubversion
 
 import "runtime/debug"
 
-const Candidate = "C03 RC7-dev"
+const Candidate = "C03 RC7"
 
 // String includes the source revision so two builds of a candidate can be
 // distinguished even on a machine without Git.

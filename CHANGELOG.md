@@ -8,6 +8,13 @@ O histórico de versões antigas é mantido para rastreabilidade; não interpret
 
 ## [Unreleased]
 
+## [Hub C03 RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) — 2026-12-29
+
+- O [Amethyst Grafite](docs/hub-rc7.md) abre com `hub`. A tela inicial separa servidores e sistema, aceita mouse e teclado e oferece busca por ações.
+- A edição de memória mostra o heap e a RAM da instância, a reserva do sistema e o orçamento disponível. O Monitor inclui a consulta de processos.
+- O painel reúne formulários de administração, edição de configurações com cópia anterior, acompanhamento do diário e recuperação de mundos.
+- A [homologação no Arch com QEMU](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52638957479) verificou o painel antes e depois do reboot, a recuperação de um serviço Java de teste e a restauração de dados simulados. Os jogos completos e as integrações externas ainda precisam de testes de campo.
+
 ## [Hub C03 RC6](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc6) — 2026-12-28
 
 - [Rede e serviços](docs/hub-rc6.md) inclui migração do Bash, seleção de rede, publicação do Minecraft, início no boot e recuperação de falhas.

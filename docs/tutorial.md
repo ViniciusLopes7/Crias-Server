@@ -6,12 +6,12 @@ Use uma conta comum, com diretório pessoal gravável e acesso à rede. No Arch 
 
 | Situação | Próximo passo |
 | --- | --- |
-| Máquina nova, quero o instalador publicado | [Baixar a RC6](../README.md#instalar-a-rc6-por-download) |
-| Quero compilar a RC6 a partir do código | [Compilar a revisão homologada](hub-arch.md#pelo-repositório) |
+| Máquina nova, quero o instalador publicado | [Baixar a RC7](../README.md#instalar-a-rc7-por-download) |
+| Quero compilar a RC7 a partir do código | [Compilar a revisão homologada](hub-arch.md#pelo-repositório) |
 | Recebi os arquivos da RC5 | [Verificar o pacote](hub-rc5.md) |
 | Já tenho o Hub | Confira a versão abaixo antes de [atualizar](updates.md) |
 
-Na instalação padrão das duas versões, use estes comandos. Se escolheu `-root`, troque a primeira linha pela pasta usada.
+Na instalação padrão, use estes comandos. Se escolheu `-root`, troque a primeira linha pela pasta usada.
 
 ```sh
 raiz="$HOME/.local/share/crias-hub"
@@ -19,11 +19,11 @@ raiz="$HOME/.local/share/crias-hub"
 "$raiz/native/bin/crias-hubctl" welcome -root "$raiz"
 ```
 
-Na RC6, digitar `hub` abre o mesmo menu. Se ainda estiver no terminal da instalação, use `"$HOME/.local/bin/hub"`.
+Na RC7, digite `hub` para abrir o [Amethyst Grafite](hub-rc7.md). Use **F2** para ver a lista numerada. Se ainda estiver no terminal da instalação, use `"$HOME/.local/bin/hub"`.
 
 ## 2. Prepare o host
 
-Abra **0 · Primeira instalação guiada**. Na RC6, `hub setup` abre esse assistente diretamente.
+Abra **0 · Primeira instalação guiada**. Na RC7, `hub setup` abre esse assistente diretamente.
 
 1. Escolha Minecraft ou Terraria. Para Minecraft, escolha Vanilla, arquivo .mrpack ou a opção de Modrinth, outros loaders e retomada.
 2. Confira a memória disponível e os pacotes. No Arch, `preparar` permite instalar a cópia administrativa em `/usr/local/bin/crias-hubctl`. Enter pula essa etapa.
@@ -43,9 +43,9 @@ Em Minecraft, abra os logs com **l**. Teste a entrada de um jogador e confirme q
 
 ## Quando algo falhar
 
-| Sintoma | O que conferir na RC6 |
+| Sintoma | O que conferir na RC7 |
 | --- | --- |
-| `hub` não encontrado | Confira a versão pelo caminho completo. Na RC6, abra outro terminal e revise a [integração do shell](hub-cli.md#integração-do-terminal). |
+| `hub` não encontrado | Confira a versão pelo caminho completo. Na RC7, abra outro terminal e revise a [integração do shell](hub-cli.md#integração-do-terminal). |
 | Catálogo ocupado | Use a sessão já aberta. Antes de sair, confira quais JVMs locais serão encerradas. |
 | O mundo não aparece | Confirme o usuário, a raiz e `hub list`. Veja se o jogo foi instalado fora do catálogo ou se usa uma cópia do systemd. |
 | Minecraft não inicia | Com o painel fechado, rode `hub doctor aventura`. Confira Java, EULA, porta, RAM e espaço em disco. |

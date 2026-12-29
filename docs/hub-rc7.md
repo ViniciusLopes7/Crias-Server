@@ -1,6 +1,6 @@
-# RC7-dev · Primeiros passos com o Amethyst Grafite
+# RC7 · Primeiros passos com o Amethyst Grafite
 
-A versão em desenvolvimento está em `feat/instances-lab`. Para testar, use uma compilação dessa branch em ambiente de testes. A [pré-release RC6](../README.md#instalar-a-rc6-por-download) continua disponível para instalação.
+Para instalar, siga o [guia de download da RC7](../README.md#instalar-a-rc7-por-download). Se já usa o Hub, consulte [atualização e reversão](updates.md) antes de trocar o programa.
 
 ## Abrir e navegar
 
@@ -123,7 +123,7 @@ A agenda de backup do Terraria usa o systemd do usuário. Sem sessão aberta, el
 
 ## Operações pelo menu na P4.5
 
-Depois de instalar a compilação da RC7-dev, abra `hub` como usuário comum. Clique em **9 Ferramentas** ou use **F2 → Todas as ferramentas**. Os números identificam opções do menu. Para escolher pelo teclado, digite o número e pressione **Enter**.
+Depois de instalar a RC7, abra `hub` como usuário comum. Clique em **9 Ferramentas** ou use **F2 → Todas as ferramentas**. Os números identificam opções do menu. Para escolher pelo teclado, digite o número e pressione **Enter**.
 
 | Quero… | Caminho |
 | --- | --- |

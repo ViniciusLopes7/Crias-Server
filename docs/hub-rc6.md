@@ -2,7 +2,7 @@
 
 Para aprender a navegar, veja [Buscar ações na RC6](hub-rc6-p2.md). Para Terraria, tModLoader, atualizações, acesso remoto e cópias agendadas, veja o [guia da P1](hub-rc6-p1.md).
 
-Use a [pré-release da RC6](../README.md#instalar-a-rc6-por-download). Abra `hub` como usuário comum e escolha **8 · Rede, serviços e migração**. As setas e Enter funcionam nas listas. Esc volta. Só as ações administrativas usam sudo.
+Use a [pré-release da RC6](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc6). Abra `hub` como usuário comum e escolha **8 · Rede, serviços e migração**. As setas e Enter funcionam nas listas. Esc volta. Só as ações administrativas usam sudo.
 
 ## Escolha o que fazer
 

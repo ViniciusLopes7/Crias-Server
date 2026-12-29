@@ -1,9 +1,9 @@
-# Operar pelo painel da RC5
+# Operar pelo Amethyst Grafite da RC7
 
-**Pré-release RC6** · Veja [como buscar ações no painel](hub-rc6-p2.md) e os [menus de jogos e manutenção](hub-rc6-p1.md).
+**Pré-release RC7** · Veja [como buscar ações no painel](hub-rc7.md) e os [menus de jogos e manutenção](hub-rc6-p1.md).
 
 
-Digite `hub`. Nas listas, mova a seleção com as setas ou Tab, pressione Enter para abrir e Esc para voltar. Use **?** ou **F1** para consultar a opção destacada. Em campos de caminho, digite o caminho sem aspas. No shell, use aspas quando houver espaços.
+Digite `hub` e use **F2** para ver o menu numerado. Nas listas, mova a seleção com as setas ou Tab, pressione Enter para abrir e Esc para voltar. Use **?** ou **F1** para consultar a opção destacada. Em campos de caminho, digite o caminho sem aspas. No shell, use aspas quando houver espaços.
 
 | Menu principal | Ação equivalente |
 | --- | --- |

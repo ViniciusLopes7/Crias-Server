@@ -1,6 +1,6 @@
 # Terraria com tModLoader
 
-**RC6 em desenvolvimento** · Consulte os [novos menus e procedimentos](hub-rc6-p1.md).
+**Pré-release RC7** · Consulte os [novos menus e procedimentos](hub-rc6-p1.md).
 
 O fluxo rápido de `hub terraria` instala o servidor vanilla. Para administrar uma distribuição tModLoader já preparada, confira o runtime .NET compatível e a estrutura da pasta. O comando abaixo mostra o plano de dependências do Arch.
 
