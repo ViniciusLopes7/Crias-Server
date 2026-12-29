@@ -160,6 +160,14 @@ func serviceProfiles(st *instances.Store) (map[string]instances.Server, error) {
 func operations(root string, ask func(string) string) error {
 	action := pick("Rede e serviços", "Minecraft • escolha onde o mundo será usado", numbered(
 		"Estado e controle ao vivo", "Rede da instância local", "Publicar como serviço", "Gerenciar serviço instalado", "Migrar Minecraft do Bash", "Preparar controlador administrativo", "Retomar instalação interrompida"), ask)
+	err := operation(root, action, ask)
+	if err == nil && interactiveMenu() && action != "" && action != "1" && action != "4" {
+		ask("Enter para voltar ao início")
+	}
+	return err
+}
+
+func operation(root, action string, ask func(string) string) error {
 	switch action {
 	case "":
 		return nil
@@ -255,39 +263,84 @@ func operations(root string, ask func(string) string) error {
 }
 
 func manageService(root string, st *instances.Store, s instances.Server, ask func(string) string) error {
-	info, err := runHost(false, systemctl, "show", "-p", "ActiveState,UnitFileState,Restart", s.Unit())
-	if err != nil {
-		return err
+	var last string
+	for {
+		info, err := runHost(false, systemctl, "show", "-p", "ActiveState,UnitFileState,Restart", s.Unit())
+		if err != nil {
+			return err
+		}
+		state := serviceSummary(info)
+		opts := []option{
+			{"inspect", "Endereço e validação", "Verificar arquivos do serviço e endereço atual"},
+			{"start", "Iniciar e verificar resposta", "Aguardar o protocolo Minecraft"},
+			{"stop", "Parar", "Encerrar a JVM do serviço"},
+			{"network", "Rede do serviço", "Trocar o IP com o serviço parado"},
+			{"boot-on", "Ativar no boot", "Conferir cotas e portas dos serviços habilitados"},
+			{"boot-off", "Desativar no boot", "Manter o estado atual"},
+			{"retry-on", "Recuperar após falha", "Intervalo de 15 s • até 3 partidas em 5 min"},
+			{"retry-off", "Desligar recuperação", "Voltar à partida manual após falha"},
+			{"reset", "Limpar falha", "Zerar o limite de tentativas após corrigir a causa"},
+			{"copy", "Concluir cópia", "Somente para destino vazio"},
+			{"return", "Copiar de volta ao catálogo", "Criar outro ID com o serviço parado"},
+			{"logs", "Logs recentes", "Consultar o diário da unidade"},
+			{"adapt", "Compatibilidade RC5", "Aceitar a parada normal do Java em uma unidade anterior do Hub"},
+			{"backups", "Backups automáticos", "Agenda, registros e cópias do serviço"},
+		}
+		var choices []option
+		for i, opt := range opts {
+			key := fmt.Sprint(i + 1)
+			choices = append(choices, option{key, key + "  " + opt.label, opt.hint})
+		}
+		choice := pickFrom(s.ID+" • "+s.Root(), state, choices, ask, &last)
+		i := slices.IndexFunc(choices, func(o option) bool { return o.key == choice })
+		if i < 0 {
+			return nil
+		}
+		err = serviceOperation(root, st, s, state, opts[i], ask)
+		if err != nil || !interactiveMenu() {
+			return err
+		}
+		if opts[i].key == "return" {
+			ask("Enter para voltar ao início")
+			return nil
+		}
+		ask("Enter para voltar ao serviço")
+		profiles, err := serviceProfiles(st)
+		if err != nil {
+			return err
+		}
+		refreshed, ok := profiles[s.ID]
+		if !ok {
+			return errors.New("serviço ausente após a operação")
+		}
+		s = refreshed
 	}
-	state := strings.Join(strings.Fields(info), " • ")
-	opts := []option{
-		{"inspect", "Endereço e validação", "Verificar arquivos do serviço e endereço atual"},
-		{"start", "Iniciar e verificar resposta", "Aguardar o protocolo Minecraft"},
-		{"stop", "Parar", "Encerrar a JVM do serviço"},
-		{"network", "Rede do serviço", "Trocar o IP com o serviço parado"},
-		{"boot-on", "Ativar no boot", "Conferir cotas e portas dos serviços habilitados"},
-		{"boot-off", "Desativar no boot", "Manter o estado atual"},
-		{"retry-on", "Recuperar após falha", "Intervalo de 15 s • até 3 partidas em 5 min"},
-		{"retry-off", "Desligar recuperação", "Voltar à partida manual após falha"},
-		{"reset", "Limpar falha", "Zerar o limite de tentativas após corrigir a causa"},
-		{"copy", "Concluir cópia", "Somente para destino vazio"},
-		{"return", "Copiar de volta ao catálogo", "Criar outro ID com o serviço parado"},
-		{"logs", "Logs recentes", "Consultar o diário da unidade"},
-		{"adapt", "Compatibilidade RC5", "Aceitar a parada normal do Java em uma unidade anterior do Hub"},
-		{"backups", "Backups automáticos", "Agenda, registros e cópias do serviço"},
+}
+
+func serviceSummary(info string) string {
+	props := map[string]string{}
+	for _, line := range strings.Split(info, "\n") {
+		k, v, ok := strings.Cut(line, "=")
+		if ok {
+			props[k] = v
+		}
 	}
-	var choices []option
-	for i, opt := range opts {
-		key := fmt.Sprint(i + 1)
-		choices = append(choices, option{key, key + "  " + opt.label, opt.hint})
+	display := func(k string, labels map[string]string) string {
+		v := props[k]
+		if v == "" {
+			return "?"
+		}
+		if label, ok := labels[v]; ok {
+			return label
+		}
+		return cleanText(v)
 	}
-	choice := pick(s.ID+" • "+s.Root(), state, choices, ask)
-	i := slices.IndexFunc(choices, func(o option) bool { return o.key == choice })
-	if i < 0 {
-		return nil
-	}
-	op := opts[i].key
-	fmt.Println(opts[i].label, "•", opts[i].hint)
+	return display("ActiveState", map[string]string{"active": "Ativo", "inactive": "Parado", "failed": "Falhou", "activating": "Iniciando", "deactivating": "Parando"}) + " • Boot " + display("UnitFileState", map[string]string{"enabled": "sim", "disabled": "não"}) + " • Recuperação " + display("Restart", map[string]string{"on-failure": "após falha", "no": "não", "always": "sempre"})
+}
+
+func serviceOperation(root string, st *instances.Store, s instances.Server, state string, opt option, ask func(string) string) error {
+	op := opt.key
+	fmt.Println(opt.label, "•", opt.hint)
 	if op == "backups" {
 		return snapshotMenu(s, ask)
 	}
@@ -312,8 +365,9 @@ func manageService(root string, st *instances.Store, s instances.Server, ask fun
 	if op == "copy" {
 		return deployFromCatalog(root, st, s, false)
 	}
-	if err = unitAction(s, op); err == nil {
-		fmt.Println("Operação concluída em", s.Unit())
+	if err := unitAction(s, op); err != nil {
+		return err
 	}
-	return err
+	fmt.Println("Operação concluída em", s.Unit())
+	return nil
 }

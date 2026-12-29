@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/safefs"
 )
@@ -106,8 +108,18 @@ func TestLifecycle(t *testing.T) {
 	if e = os.Chmod(dst, 0700); e != nil {
 		t.Fatal(e)
 	}
-	if e = os.WriteFile(dst, []byte("damaged"), 0700); e != nil {
-		t.Fatal(e)
+	// The --version probe may still hold the executable briefly after exit.
+	// Retry only the fixture write, never the update or rollback under test.
+	deadline := time.Now().Add(time.Second)
+	for {
+		e = os.WriteFile(dst, []byte("damaged"), 0700)
+		if e == nil {
+			break
+		}
+		if !errors.Is(e, syscall.ETXTBSY) || time.Now().After(deadline) {
+			t.Fatal(e)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	call(false, "status")
 	call(true, "rollback")

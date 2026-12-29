@@ -15,12 +15,13 @@ import (
 )
 
 type firstWizard struct {
-	game func() string
-	ask  func(string) string
-	run  hostCommand
-	arch bool
-	root string
-	done []string
+	game   func() string
+	source func() (string, error)
+	ask    func(string) string
+	run    hostCommand
+	arch   bool
+	root   string
+	done   []string
 }
 
 func firstGame(game, source string) (plan, []string, error) {
@@ -66,7 +67,15 @@ func (w *firstWizard) start(h instances.ResourceReport) (string, []string, error
 		if h.GameBudgetMiB < 1024 {
 			return "", nil, errors.New("Minecraft exige pelo menos 1024 MiB após a reserva do host")
 		}
-		source = w.ask("Versão Vanilla ou caminho .mrpack ( / abre arquivos )  ·  Enter para Modrinth, outros loaders ou retomada")
+		if w.source != nil {
+			var err error
+			source, err = w.source()
+			if err != nil {
+				return "", nil, err
+			}
+		} else {
+			source = w.ask("Versão Vanilla ou caminho .mrpack ( / abre arquivos )  ·  Enter para Modrinth, outros loaders ou retomada")
+		}
 		if source == "/" {
 			var err error
 			source, err = browse("", ".mrpack", false, w.ask)
@@ -312,4 +321,31 @@ func (w *firstWizard) optionalSetting(label string, values []string) string {
 		return "q"
 	}
 	return value
+}
+
+func guidedSource(ask func(string) string) (string, error) {
+	var last string
+	for {
+		choice := pickFrom("Minecraft • origem", "1/5 • Escolha como começar", []option{
+			{"1", "1  Vanilla", "Informar a versão para conferir o Java"},
+			{"2", "2  Arquivo .mrpack", "Escolher um modpack no computador"},
+			{"3", "3  Modrinth, outros loaders ou retomada", "Escolher no painel após o diagnóstico"},
+		}, ask, &last)
+		switch choice {
+		case "1":
+			v := ask("Versão do Minecraft (exemplo 1.21.1) • Enter volta")
+			if v != "" {
+				return v, nil
+			}
+		case "2":
+			path, err := browse("", ".mrpack", false, ask)
+			if path != "" || err != nil {
+				return path, err
+			}
+		case "3":
+			return "", nil
+		default:
+			return "q", nil
+		}
+	}
 }

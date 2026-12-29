@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/menusearch"
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
 )
@@ -43,6 +44,16 @@ func (m picker) find(s string) int {
 			return i
 		}
 	}
+	if _, err := strconv.Atoi(s); err == nil {
+		return -1
+	}
+	if strings.TrimSpace(s) != "" {
+		for i, o := range m.items {
+			if menusearch.Matches(o.label, s) {
+				return i
+			}
+		}
+	}
 	return -1
 }
 func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -62,7 +73,7 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.help = false
 			return m, nil
 		}
-		if key == "esc" || key == "q" && m.input == "" && m.find("q") < 0 {
+		if key == "esc" || key == "q" && m.input == "" && !m.hasQShortcut() {
 			return m, tea.Quit
 		}
 		if m.width < 30 || m.height < 8 {
@@ -140,9 +151,15 @@ func (m picker) View() tea.View {
 		add(m.summary, false)
 		cur := m.items[m.index]
 		if m.help {
-			add(cur.label, true)
-			add(cur.hint, false)
-			add("Digite o atalho ou use as setas.", false)
+			for _, detail := range []string{cur.label, cur.hint} {
+				for _, line := range strings.Split(ansi.Hardwrap(cleanText(detail), w, false), "\n") {
+					if len(lines) >= m.height-4 {
+						break
+					}
+					add(line, detail == cur.label)
+				}
+			}
+			add("Digite o número ou o nome", false)
 			add("Enter escolhe • Esc volta", false)
 			add("Qualquer tecla fecha a ajuda", false)
 		} else {
@@ -162,11 +179,13 @@ func (m picker) View() tea.View {
 				if a, ok := findAction(m.input); ok && m.title == "Ferramentas" {
 					hint = "hub " + m.input + " • " + a.label
 				} else if m.find(m.input) < 0 {
-					hint += "  • sem resultado"
+					hint = "Sem resultado • " + m.input
 				}
 			}
 			add(fmt.Sprintf("%d/%d  %s", m.index+1, len(m.items), hint), false)
-			if w < 44 {
+			if w >= 58 {
+				add("↑↓ mover  Digite para buscar  Enter abrir  Esc voltar  ?", false)
+			} else if w < 44 {
 				add("↑↓  Enter  Esc  ? ajuda", false)
 			} else {
 				add("↑↓ mover  Enter abrir  Esc voltar  ? ajuda", false)
@@ -180,6 +199,11 @@ func (m picker) View() tea.View {
 
 // Return to cooked mode before asking for paths, confirmations or sudo.
 func pick(title, summary string, items []option, ask func(string) string) string {
+	return pickFrom(title, summary, items, ask, nil)
+}
+
+// Keep selection only while the parent menu is open. Dynamic lists may change order.
+func pickFrom(title, summary string, items []option, ask func(string) string, last *string) string {
 	if len(items) == 0 {
 		return ""
 	}
@@ -192,12 +216,24 @@ func pick(title, summary string, items []option, ask func(string) string) string
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
 	m := picker{title: title, summary: summary, items: items, color: !plain}
+	if last != nil {
+		for i, item := range items {
+			if item.key == *last {
+				m.index = i
+				break
+			}
+		}
+	}
 	out, err := tea.NewProgram(m).Run()
 	if err != nil {
 		fmt.Printf("Menu interrompido • %q\n", err.Error())
 		return ""
 	}
-	return out.(picker).answer
+	answer := out.(picker).answer
+	if last != nil && answer != "" {
+		*last = answer
+	}
+	return answer
 }
 
 func numbered(labels ...string) []option {
@@ -233,4 +269,13 @@ var homeMenu = []option{
 	{"7", "7  Telemetria ao vivo", "Monitorar recursos em tempo real"},
 	{"8", "8  Rede, serviços e migração", "Migrar do Bash, publicar Minecraft, configurar boot e recuperação"},
 	{"9", "9  Todas as ferramentas", "Backups, versões, arquivos, Modrinth e manutenção"},
+}
+
+func (m picker) hasQShortcut() bool {
+	for _, item := range m.items {
+		if strings.HasPrefix(item.key, "q") || strings.HasPrefix(strings.ToLower(item.label), "q") {
+			return true
+		}
+	}
+	return false
 }

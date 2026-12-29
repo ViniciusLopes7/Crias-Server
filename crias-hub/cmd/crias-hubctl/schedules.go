@@ -143,7 +143,7 @@ func mcSchedule(s instances.Server, on bool) error {
 		}
 	}
 	user := fmt.Sprintf("User=%s\nGroup=%s\nStateDirectory=crias-backups/%s\nStateDirectoryMode=0700\nEnvironment=TMPDIR=%s\nPrivateTmp=yes\nProtectSystem=strict\nProtectHome=yes\n", s.User(), s.User(), s.ID, s.TimerOutput())
-	return setTimer("/etc/systemd/system", "crias-snapshot-"+s.ID, backupUnit(user, adminController+" scheduled-copy minecraft "+s.ID), on, func(args ...string) error {
+	return setTimer("/etc/systemd/system", s.SnapshotBase(), backupUnit(user, adminController+" scheduled-copy minecraft "+s.ID), on, func(args ...string) error {
 		_, err := runHost(args[0] == "start", systemctl, args...)
 		if err != nil {
 			return fmt.Errorf("systemctl %s: %w", args[0], err)
@@ -202,7 +202,7 @@ func ttSchedule(dir string, ask func(string) string) error {
 }
 
 func snapshotMenu(s instances.Server, ask func(string) string) error {
-	base := "crias-snapshot-" + s.ID
+	base := s.SnapshotBase()
 	op := pick("Backups do serviço", "6 horas • 7 cópias • "+s.TimerOutput(), numbered("Ativar e copiar agora", "Desativar", "Próxima execução", "Ver registros", "Exportar cópia para minha conta"), ask)
 	switch op {
 	case "1", "2":

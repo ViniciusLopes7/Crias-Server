@@ -92,3 +92,28 @@ func TestPanelReport(t *testing.T) {
 		}
 	}
 }
+
+func TestPortugueseMenuSearch(t *testing.T) {
+	m := picker{items: homeMenu}
+	for query, want := range map[string]int{"MIGRACAO": 8, "minecraft instancias": 2, "guiada": 0, "desempenho": 4, "xyz": -1} {
+		if got := m.find(query); got != want {
+			t.Errorf("%s: %d", query, got)
+		}
+	}
+	m.width, m.height, m.help = 30, 8, true
+	m.items = numbered(strings.Repeat("漢ç", 120))
+	lines := strings.Split(m.View().Content, "\n")
+	if len(lines) > 7 || !strings.Contains(lines[len(lines)-1], "fecha") {
+		t.Fatal(lines)
+	}
+}
+
+func TestServiceSummary(t *testing.T) {
+	got := serviceSummary("Restart=on-failure\nUnitFileState=enabled\nActiveState=failed\n")
+	if got != "Falhou • Boot sim • Recuperação após falha" {
+		t.Fatal(got)
+	}
+	if got := serviceSummary("ActiveState=maintenance"); got != "maintenance • Boot ? • Recuperação ?" {
+		t.Fatal(got)
+	}
+}

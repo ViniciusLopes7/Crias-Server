@@ -26,6 +26,7 @@ type liveState struct {
 }
 type liveModel struct {
 	help                 bool
+	menu                 *actionMenu
 	busyTicks            int
 	selectStart          bool
 	hostView             []string
@@ -197,6 +198,7 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 				m.fleet.Running = active
 				m.pending = ""
 				m.panel.confirm = false
+				m.menu = nil
 				m.msg = "Estado alterado. Confira os logs."
 			}
 		}
@@ -338,6 +340,15 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.pack.step != "" {
 			return m.packKey(v)
+		}
+		if m.menu != nil {
+			k = m.menuKey(v)
+			if k == "" {
+				return m, nil
+			}
+		} else if (k == "tab" || k == "right") && m.pending == "" && m.logs.mode == "" && !m.backupPanel.open && m.panel.kind == "" && m.width >= 64 && m.height >= 17 {
+			m.menu = &actionMenu{}
+			return m, nil
 		}
 		if m.services {
 			return m.serviceKey(k)
@@ -601,7 +612,7 @@ func (m liveModel) View() tea.View {
 	if m.width < 64 || m.height < 17 {
 		lines = append(lines, "Amplie para 64x17")
 	} else if len(m.fleet.Servers) == 0 {
-		lines = append(lines, "Nenhuma instância cadastrada", "i instalar a primeira instância | F6 host | q sair", m.msg)
+		lines = append(lines, "Nenhuma instância cadastrada", "Tab ações  |  i instalar  |  F6 host  |  q sair", m.msg)
 	} else if m.graph {
 		lines = m.historyLines()
 	} else if m.services {
@@ -672,7 +683,7 @@ func (m liveModel) View() tea.View {
 		if !m.busy && m.pending != "" {
 			lines = append(lines, "Enter confirma  |  Esc cancela")
 		} else if !m.busy {
-			lines = append(lines, "↑ ↓ escolher   Enter iniciar/parar   b backup   r restaurar", "c console  l logs  s systemd  i instalar  m modo  q sair", "h versões  u atualizar  v reverter  t telemetria  d disco", "e perfil  p retenção  g histórico  j jogo  f teste  a agenda", "n provisionar  y sincronizar  w diagnóstico  o ajustar  F6 host")
+			lines = append(lines, "↑↓ escolher   Enter iniciar/parar   Tab ações   q sair", "b backup   c console   l logs   s serviços   ? atalhos")
 		}
 	}
 	if m.pending == "tune" && m.width >= 64 && m.height >= 17 {
@@ -695,6 +706,9 @@ func (m liveModel) View() tea.View {
 	}
 	if m.hostView != nil && m.width >= 64 && m.height >= 17 {
 		lines = append(m.hostView, "Esc voltar")
+	}
+	if m.menu != nil && m.width >= 64 && m.height >= 17 {
+		lines = m.menuLines()
 	}
 	if m.help && m.width >= 64 && m.height >= 17 {
 		lines = []string{

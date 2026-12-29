@@ -5,8 +5,9 @@ import (
 	"fmt"
 )
 
-func (s Server) BackupBase() string  { return "crias-backup-" + s.ID }
-func (s Server) TimerOutput() string { return "/var/lib/crias-backups/" + s.ID }
+func (s Server) SnapshotBase() string { return "crias-snapshot-" + s.ID }
+func (s Server) BackupBase() string   { return "crias-backup-" + s.ID }
+func (s Server) TimerOutput() string  { return "/var/lib/crias-backups/" + s.ID }
 
 // BackupFiles builds a separate opt-in image. It never changes an existing
 // provision manifest, cron job, or RCON configuration.

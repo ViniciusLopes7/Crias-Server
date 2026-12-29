@@ -203,9 +203,10 @@ func welcome(args []string) error {
 	if *guided || *direct != "" {
 		return welcomeChoice(*root, *direct, *guided, h, ask, in)
 	}
+	var last string
 	for {
 		summary := fmt.Sprintf("%s  •  partida agora %d MiB  •  jogos até %d MiB", h.Tier, h.StartBudget(), h.GameBudgetMiB)
-		choice := pick("Início", summary, homeMenu, ask)
+		choice := pickFrom("Início", summary, homeMenu, ask, &last)
 		if choice == "" || choice == "q" {
 			return in.Err()
 		}
@@ -226,7 +227,7 @@ func welcome(args []string) error {
 		if err != nil {
 			fmt.Printf("Aviso: %q\n", err.Error())
 		}
-		if interactiveMenu() && (err != nil || choice == "8" || choice == "3" || choice == "4" || choice == "5" || choice == "6") {
+		if interactiveMenu() && (err != nil || choice == "3" || choice == "4" || choice == "5" || choice == "6") {
 			ask("Enter para voltar ao início")
 		}
 		if current, e := instances.Resources(); e == nil {
@@ -245,6 +246,7 @@ func welcomeChoice(root string, choice string, guided bool, h instances.Resource
 		_, archErr := os.Stat("/etc/arch-release")
 		w := firstWizard{ask: ask, run: runHost, arch: archErr == nil, root: root}
 		if interactiveMenu() {
+			w.source = func() (string, error) { return guidedSource(ask) }
 			w.game = func() string {
 				return pick("Primeira instalação", "1/5  •  Jogo", []option{{"1", "1  Minecraft", "Servidor limpo ou modpack"}, {"3", "3  Terraria", "Servidor dedicado"}}, ask)
 			}

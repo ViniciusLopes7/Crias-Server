@@ -343,11 +343,13 @@ func toolbox(root string, ask func(string) string) error {
 		categories = append(categories, option{key, key + "  " + g.title, g.commands})
 	}
 	categories = append(categories, option{"7", "7  Atualizar pelo GitHub", "Versões oficiais do Hub"}, option{"8", "8  Selecionar modpack", "Navegar por arquivos .mrpack"}, option{"9", "9  Discord e acesso remoto", "Configurar integração, Tailscale e SSH"})
+	lastAction := make([]string, len(groups))
+	var last string
 	group := -1
 	for {
 		var choice string
 		if group < 0 {
-			choice = pick("Ferramentas", "Escolha uma categoria", categories, ask)
+			choice = pickFrom("Ferramentas", "Escolha uma categoria", categories, ask, &last)
 			if choice == "" || choice == "q" {
 				return nil
 			}
@@ -386,7 +388,7 @@ func toolbox(root string, ask func(string) string) error {
 				a, _ := findAction(name)
 				items = append(items, option{name, fmt.Sprintf("%2d  %s", i+1, a.label), "hub " + name + " " + a.fields})
 			}
-			choice = pick(g.title, "Digite um comando ou use as setas", items, ask)
+			choice = pickFrom(g.title, "Digite um comando ou use as setas", items, ask, &lastAction[group])
 			if choice == "" || choice == "q" {
 				group = -1
 				continue

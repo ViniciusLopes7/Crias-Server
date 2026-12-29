@@ -31,6 +31,7 @@ func panel(args []string) error {
 		}
 		return strings.TrimSpace(in.Text())
 	}
+	var last string
 	for {
 		labels := []string{"Saúde TCP", "Arquivos", "Hardware", "Configuração", "Backup", "Desfazer"}
 		if *game == "minecraft" {
@@ -38,7 +39,7 @@ func panel(args []string) error {
 		} else {
 			labels = append(labels, "Iniciar e controlar servidor", "Mods do tModLoader", "Backup automático", "Restaurar ZIP em outra pasta", "Console recente", "Mundo e senha")
 		}
-		choice := pick(*game, *dir, numbered(labels...), ask)
+		choice := pickFrom(*game, *dir, numbered(labels...), ask, &last)
 		if choice == "q" || choice == "" {
 			return in.Err()
 		}

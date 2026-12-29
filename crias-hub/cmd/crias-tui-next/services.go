@@ -156,14 +156,20 @@ func (m liveModel) serviceKey(k string) (tea.Model, tea.Cmd) {
 func (m liveModel) serviceLines() []string {
 	if m.backupPanel.open {
 		s := m.fleet.Servers[m.index]
-		lines := []string{"BACKUPS  /  " + s.ID, "s atualizar  Esc voltar", "Destino previsto", s.TimerOutput(), "Estado das unidades no host"}
+		lines := []string{"BACKUPS  /  " + s.ID, "s atualizar  Esc voltar", "Destino RC6", s.TimerOutput() + "/archives"}
 		if m.busy {
 			return append(lines, "Consultando systemd...")
 		}
 		if m.backupPanel.err != nil {
 			return append(lines, m.backupPanel.err.Error())
 		}
-		for _, r := range m.backupPanel.rows {
+		for i, r := range m.backupPanel.rows {
+			if i == 0 {
+				lines = append(lines, "Agenda do Hub • RC6")
+			}
+			if i == 2 {
+				lines = append(lines, "Agenda opcional via RCON")
+			}
 			lines = append(lines, r.Unit, r.Load+" "+r.Active+"/"+r.Sub)
 		}
 		return append(lines, "O estado do timer não confirma a integridade da cópia.")
@@ -193,7 +199,7 @@ func (m liveModel) serviceLines() []string {
 	if m.pending != "" {
 		return append(lines, map[string]string{"start": "Iniciar", "stop": "Parar", "restart": "Reiniciar"}[m.pending]+" "+s.Unit()+"?", "Enter confirma | Esc cancela")
 	}
-	return append(lines, m.msg, "↑ ↓ escolher  s atualizar  c conferir perfil  Esc voltar", "a iniciar  p parar  r reiniciar  l logs  e alertas  v backups")
+	return append(lines, m.msg, "↑↓ escolher  Tab ações  s atualizar  Esc voltar", "a iniciar  p parar  r reiniciar  l logs  e alertas  v backups")
 }
 
 func (m liveModel) currentTarget(rows []systembus.UnitReport) bool {
@@ -207,8 +213,7 @@ type backupResult struct {
 }
 
 func (m liveModel) readBackup() tea.Msg {
-	base := m.fleet.Servers[m.index].BackupBase()
-	rows, err := systembus.Units(m.state.java.Ctx, []string{base + ".timer", base + ".service"})
+	rows, err := systembus.Units(m.state.java.Ctx, backupUnits(m.fleet.Servers[m.index]))
 	return backupResult{true, rows, err}
 }
 
@@ -223,4 +228,8 @@ func (m liveModel) checkProfile() tea.Msg {
 		msg = err.Error()
 	}
 	return serviceResult{m.units, msg}
+}
+
+func backupUnits(s instances.Server) []string {
+	return []string{s.SnapshotBase() + ".timer", s.SnapshotBase() + ".service", s.BackupBase() + ".timer", s.BackupBase() + ".service"}
 }
