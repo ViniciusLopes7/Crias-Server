@@ -76,6 +76,16 @@ func (m liveModel) runSettings() tea.Msg {
 		return settingsResult{token: token, err: e}
 	}
 	if w.mode == "e" {
+		h, err := instances.DetectHardware()
+		if err != nil {
+			return settingsResult{err: err}
+		}
+		budget := m.fleet.Budget
+		budget.Memory = min(budget.Memory, h.GameBudget())
+		budget.CPU = min(budget.CPU, h.CPUPercent)
+		if err := profileCapacity(w.before, w.after, budget); err != nil {
+			return settingsResult{err: err}
+		}
 		return settingsResult{err: j.Store.Configure(w.before, w.after)}
 	}
 	if w.plan.DuplicatesOnly {
@@ -211,6 +221,10 @@ func (m liveModel) settingsKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.msg = err.Error()
 			return m, nil
 		}
+		if err := profileCapacity(w.before, x, m.fleet.Budget); err != nil {
+			m.msg = err.Error()
+			return m, nil
+		}
 		w.fields[0] = x.Name
 		w.after = x
 		w.reviewing = true
@@ -317,4 +331,15 @@ func (m liveModel) settingsLines() []string {
 		lines = append(lines, "RAM deve superar o heap em pelo menos 512 MiB.", "CPU 100% equivale a um núcleo.", "Java Arch 8, 16, 17, 21, 25 | Debian amd64 21-deb")
 	}
 	return append(lines, m.msg)
+}
+
+// Existing profiles may come from a larger machine. Allow unrelated changes.
+func profileCapacity(before, after instances.Server, budget instances.Budget) error {
+	if after.Limit != before.Limit && after.Limit > budget.Memory {
+		return fmt.Errorf("RAM acima do orçamento de %d MiB", budget.Memory)
+	}
+	if after.CPU != before.CPU && after.CPU > budget.CPU {
+		return fmt.Errorf("CPU acima do limite de %d%%", budget.CPU)
+	}
+	return nil
 }

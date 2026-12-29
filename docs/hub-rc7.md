@@ -36,12 +36,28 @@ O aviso de excesso conjunto permite manter perfis que serão usados alternadamen
 
 Enquanto **Sistema** está aberto, a tela atualiza a RAM, a utilização geral de CPU e o espaço livre no volume do Hub a cada dois segundos. A CPU precisa de duas amostras. Use **P** para investigar processos individuais.
 
+## Administrar o Minecraft
+
+Escolha uma instância em **Servidores** e clique em **Abrir painel**. Confira o ID exibido no topo antes de mudar algo. Para localizar as demais operações, pressione **Tab** e digite parte do nome.
+
+| Painel | Como usar |
+| --- | --- |
+| **E · Perfil** | Clique no campo, use **Limpar campo** e digite o novo valor. O Hub verifica alterações de RAM e CPU contra o orçamento da sessão e confere a capacidade do host ao salvar. |
+| **J · Jogo** | Ajuste jogadores e distâncias ou clique na dificuldade. Confira os valores anteriores e novos. O Hub cria um backup antes de gravar o arquivo `server.properties`. |
+| **A · Agenda** | Escolha 30 minutos, 2 horas ou desative. Para outro intervalo, limpe o campo e digite um valor entre `1m` e `168h`. A agenda vale para a JVM local iniciada pelo Hub. |
+| **L · Logs** | Use a roda para consultar linhas anteriores e **End Seguir** para acompanhar as novas. |
+| **C · Console** | Com o jogo em execução, digite o comando sem barra, revise o texto e confirme com **Enter**. |
+| **R · Restaurar** | Navegue pelas cópias, confira o mundo e o identificador do backup, depois revise. O Hub exige **Enter** para publicar a nova geração. |
+| **P · Retenção** | Ajuste quantas cópias manter. A exclusão continua exigindo a digitação de `EXCLUIR` e **Enter**. |
+
+Pare as JVMs locais antes de alterar perfil, propriedades, retenção ou restaurar uma cópia. Nos formulários, a roda muda o campo selecionado. O botão direito equivale a **Esc**. Em revisões de console e restauração, o primeiro **Esc** cancela a confirmação e o segundo fecha o painel.
+
 ## Compatibilidade e limites
 
 - Em terminais pequenos, amplie a janela ou use F2 na tela inicial. Ações ocultas ficam bloqueadas ao reduzir o painel.
 - Use `HUB_UI=classic hub` para entrar pelo menu anterior, `HUB_MOUSE=0 hub` para dispensar o mouse ou `NO_COLOR=1 hub` para desligar as cores.
 - O mouse depende do terminal. Alguns assistentes, confirmações e o controle de sessão do Terraria ainda usam o teclado.
-- A lista de processos é uma consulta manual de leitura em Linux. Não exibe argumentos nem variáveis de ambiente.
+- A lista de processos usa uma amostra fixa, ordenada por memória residente. Filtre pelo nome ou parte do PID. Use **F5** para atualizar e **Ctrl+U** para limpar o filtro. Não exibe argumentos nem variáveis de ambiente.
 
 ## Repetir o teste de terminal
 

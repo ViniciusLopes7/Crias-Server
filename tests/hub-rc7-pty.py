@@ -13,6 +13,8 @@ import pexpect
 def check(home, env):
     program = str(home / ".local/bin/hub")
 
+    beta_path = Path(subprocess.check_output([program, "path", "beta"], env=env, text=True).strip())
+
     def launch(rows, cols, **options):
         return pexpect.spawn(program, env={**env, **options}, encoding="utf-8",
                              dimensions=(rows, cols), timeout=12)
@@ -34,6 +36,10 @@ def check(home, env):
         see("recursos detectados")
         click(26, 8)
         see("visíveis • PID")
+        key("not-a-process-99999999999")
+        see("Nenhum processo encontrado")
+        click(30, 12)
+        see("UID")
         key("\x1b")
         see("Amethyst Grafite")
         click(5, 1)
@@ -104,6 +110,7 @@ def check(home, env):
         assert not reserve.exists()
         click(5, 1)
         see("Abrir painel")
+        beta_backups = after["instances"]["beta"].get("backups") or {}
         key("\r")
         see("2/2  beta")
         see("Enter Iniciar")
@@ -116,6 +123,54 @@ def check(home, env):
         see("Buscar")
         click(5, 6)
         see("Criar backup de beta?")
+        key("\x1b")
+        see("Enter Iniciar")
+        click(5, 8)
+        see("Perfil local")
+        click(5, 3)
+        click(5, 9)
+        key("999999")
+        key("\r")
+        see("RAM acima do orçamento")
+        click(2, 2, 2)
+        see("Enter Iniciar")
+        click(5, 10)
+        see("Jogo · server.properties")
+        for i, value in enumerate(("12", "8", "6")):
+            click(3, i + 1)
+            key("\x15" + value)
+        click(53, 5)
+        click(30, 8)
+        see("Enter cria backup")
+        click(30, 8)
+        assert json.loads(registry.read_text()) == after
+        key("\r")
+        see("Jogo salvo. Backup")
+        updated = json.loads(registry.read_text())["instances"]
+        assert len(updated["beta"]["backups"]) == len(beta_backups) + 1
+        assert updated["alpha"] == before["instances"]["alpha"]
+        assert updated["beta"]["server"]["Limit"] == 1536
+        props = (beta_path / "server.properties").read_text()
+        assert "difficulty=hard" in props and "max-players=12" in props
+        assert "view-distance=8" in props and "simulation-distance=6" in props
+        click(53, 10)
+        see("Backup 1/")
+        click(34, 5)
+        see("Publicar nova geração?")
+        click(34, 5)
+        click(1, 1, 2)
+        see("Revisar")
+        click(1, 1, 2)
+        see("Enter Iniciar")
+        click(53, 8)
+        see("End Seguir")
+        click(1, 1, 2)
+        see("Enter Iniciar")
+        click(30, 10)
+        see("AGENDAMENTO LOCAL")
+        click(28, 2)
+        key("\r")
+        see("Enter confirma")
         key("\x1b")
         see("Enter Iniciar")
         term.setwinsize(10, 38)

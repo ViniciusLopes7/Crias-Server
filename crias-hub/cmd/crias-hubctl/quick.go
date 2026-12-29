@@ -225,7 +225,7 @@ func welcome(args []string) error {
 		case "ram":
 			err = dash.editMemory(*root)
 		case "proc":
-			err = processMenu(ask)
+			err = processMenu()
 		case "open":
 			err = child(filepath.Join(*root, "native/bin", binary), "--instances", filepath.Join(*root, "instances"), "focus", "auto", dash.selected)
 		case "7":

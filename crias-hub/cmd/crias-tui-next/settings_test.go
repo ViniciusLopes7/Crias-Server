@@ -121,3 +121,19 @@ func TestCompactPanel(t *testing.T) {
 		t.Fatal("cancel")
 	}
 }
+
+func TestProfileSessionBudget(t *testing.T) {
+	f := instances.Demo().Fleet
+	before := f.Servers[0]
+	for _, field := range []string{"ram", "cpu"} {
+		after := before
+		if field == "ram" {
+			after.Limit = f.Budget.Memory + 1
+		} else {
+			after.CPU = f.Budget.CPU + 1
+		}
+		if profileCapacity(before, after, f.Budget) == nil {
+			t.Fatal(field)
+		}
+	}
+}

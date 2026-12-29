@@ -606,6 +606,9 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 func (m liveModel) View() tea.View {
+	if f, ok := m.subframe(); ok {
+		return f.View()
+	}
 	if m.showOverview() {
 		f := m.overview()
 		return f.View()
@@ -743,7 +746,7 @@ func (m liveModel) View() tea.View {
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
-	if m.menu != nil || m.pending != "" || m.hostView != nil || m.help || m.graph {
+	if !m.classic && (m.menu != nil || m.pending != "" || m.hostView != nil || m.help || m.graph || m.edit.mode != "") {
 		v.MouseMode = amethyst.MouseMode()
 	}
 	return v

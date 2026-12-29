@@ -50,6 +50,7 @@ func (m liveModel) overview() amethyst.Frame {
 	f.Buttons("enter", b("enter", "Enter "+power), b("c", "C Console"), b("b", "B Backup"))
 	f.Buttons("", b("e", "E Perfil"), b("t", "T Telemetria"), b("l", "L Logs"))
 	f.Buttons("", b("f6", "F6 Host"), b("s", "S Serviços"), b("q", "Q Sair"))
+	f.Buttons("", b("j", "J Jogo"), b("a", "A Agenda"), b("r", "R Restaurar"))
 	f.Text(m.msg)
 	f.Text(" ↑↓ selecionar   ? ajuda   Q sair encerra os jogos locais")
 	return f
@@ -63,10 +64,13 @@ func (m liveModel) pointer(v tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 	key := func(code rune) (tea.Model, tea.Cmd) { return m.Update(tea.KeyPressMsg{Code: code}) }
 	if c, ok := v.(tea.MouseClickMsg); ok && c.Button == tea.MouseRight {
-		if m.pending != "" || m.menu != nil || m.help || m.hostView != nil || m.graph {
+		if m.panel.kind != "" || m.edit.mode != "" || m.pending != "" || m.menu != nil || m.help || m.hostView != nil || m.graph {
 			return key(tea.KeyEsc)
 		}
 		return m, nil
+	}
+	if f, ok := m.subframe(); ok {
+		return m.subPointer(f, v)
 	}
 	if !m.showOverview() && m.menu == nil {
 		return m, nil

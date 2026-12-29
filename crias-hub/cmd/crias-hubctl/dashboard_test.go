@@ -125,3 +125,37 @@ func TestProcessSnapshot(t *testing.T) {
 		t.Fatal(rows, err)
 	}
 }
+func TestProcessFilterNavigation(t *testing.T) {
+	t.Setenv("HUB_MOUSE", "1")
+	t.Setenv("HUB_UI", "")
+	p := processList{width: 64, height: 17, all: []processInfo{{pid: 1, name: "init"}, {pid: 23, name: "Java"}, {pid: 45, name: "java"}}}
+	p.filter()
+	send := func(msg tea.Msg) {
+		next, cmd := p.Update(msg)
+		if cmd != nil {
+			t.Fatal("unexpected exit")
+		}
+		p = next.(processList)
+	}
+	send(tea.KeyPressMsg{Code: 'j', Text: "j"})
+	if len(p.rows) != 2 || p.rows[0].pid != 23 {
+		t.Fatal(p.rows)
+	}
+	send(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	if p.index != 1 {
+		t.Fatal(p.index)
+	}
+	send(tea.MouseClickMsg{X: 2, Y: 3, Button: tea.MouseLeft})
+	if p.index != 0 {
+		t.Fatal("click")
+	}
+	send(tea.KeyPressMsg{Code: 'x', Text: "x"})
+	if len(p.rows) != 0 || !strings.Contains(p.View().Content, "Nenhum processo") {
+		t.Fatal("empty")
+	}
+	send(tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
+	send(tea.KeyPressMsg{Code: '5', Text: "5"})
+	if len(p.rows) != 1 || p.rows[0].pid != 45 {
+		t.Fatal(p.rows)
+	}
+}
