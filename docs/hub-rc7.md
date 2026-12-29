@@ -182,4 +182,20 @@ O segundo teste usa um processo simulado que registra os comandos recebidos. Ver
 
 A matriz de testes da interface cobre 64×17, 65×18, 79×20, 80×24, 100×30, 112×32 e 160×40, com e sem cores. Ela verifica largura em células, altura, controles, extremidades das áreas de clique e espaços entre botões. Para repetir a matriz, execute `go test ./cmd/crias-tui-next -run TestAmethystVisualMatrix` em `crias-hub/`.
 
-Também foi testada localmente a atualização de uma compilação da RC6 para RC7-dev com dados de exemplo. Ainda falta validar a operação com jogo em execução, o Arch com systemd e a homologação em QEMU.
+## P5 · Homologação em 29 de dezembro de 2026
+
+A [execução 52638957479](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52638957479) passou no [commit 934a7f1](https://github.com/ViniciusLopes7/Crias-Server/commit/934a7f13dc98ec584670aefb04e3eedaf524cae8). O [job de homologação](https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52638957479/job/162895666131) levou cerca de 7 min 15 s. Os registros da VM foram reunidos no artefato temporário `qemu-arch-logs`, com retenção de 14 dias.
+
+| Ambiente | Resultado observado |
+| --- | --- |
+| Compilação local | O instalador e o ZIP foram montados e verificados. O `go vet` passou. Dos 347 testes principais com detector de corridas, 343 passaram localmente. Os quatro que exigem a VM passaram no Arch. |
+| Atualização local | A instalação da RC6 foi atualizada para RC7-dev com duas instâncias de teste. Os mundos, arquivos personalizados, histórico de backup e ZIP verificado foram preservados. A edição de um mod pelo Amethyst e a recuperação da cópia anterior restauraram o conteúdo original byte a byte. |
+| Arch em QEMU | Imagem oficial de nuvem x86-64, 2 CPUs virtuais e 3072 MiB. A instalação guiada em modo texto cobriu pular, preparar, atualizar e reutilizar o controlador administrativo. Os testes conferiram o catálogo, o systemd, o diário e os limites de recursos em cgroups. |
+| Amethyst dentro da VM | Antes e depois do reboot, o usuário comum abriu o `hub` instalado sem forçar a interface. O teste usou mouse, consultou processos, abriu o seletor de CPU e cancelou uma edição de mod. O conteúdo original foi conferido nas duas passagens. |
+| Serviço do Minecraft | A sonda Java respondeu pela rede da VM, parou normalmente pelo Hub e voltou após uma falha com outro PID, de 5812 para 5959. O teste restaurou uma cópia, exigiu mudança do identificador de boot e confirmou a resposta do serviço e a execução da agenda após reiniciar. |
+| Terraria | A agenda voltou após o reboot. O mundo de teste restaurado do ZIP foi comparado ao original. Em outro terminal isolado, o simulador recebeu os comandos de salvamento e saída somente após as confirmações previstas. |
+| Terminais do runner | Os testes dos dois painéis passaram com o instalador produzido pela execução. O percurso incluiu redimensionamento, teclado, mouse, RAM, reserva do sistema e modo clássico. |
+
+A sonda Java implementa a resposta de status do Minecraft. O Terraria usou dados e processos simulados. Ainda faltam testes com os jogos completos, jogadores, modpack real, notebook físico e contas ou equipamentos externos. A VM partiu de uma imagem de nuvem do Arch com cloud-init. A instalação manual a partir do disco e a configuração do roteador ficaram fora desta homologação.
+
+Para repetir no GitHub Actions, selecione **CI → Run workflow**, escolha a branch da RC7, marque apenas a validação do Hub em QEMU (`validate_hub_install`) e mantenha `create_release` desmarcada. O gatilho temporário da P5 foi retirado. Os testes permanecem no job **Arch VM (QEMU and systemd)** do [workflow de CI](../.github/workflows/ci.yml).
