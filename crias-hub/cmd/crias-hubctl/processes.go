@@ -130,9 +130,10 @@ func (p processList) frame() amethyst.Frame {
 		detail = fmt.Sprintf("%d/%d  ·  PID %d  ·  UID %s  ·  estado %s", p.index+1, len(p.rows), r.pid, r.uid, r.state)
 	}
 	if p.problem != "" {
-		detail = p.problem
+		f.Warning(p.problem)
+	} else {
+		f.Text(" " + detail)
 	}
-	f.Text(" " + detail)
 	f.Buttons("", amethyst.Button{ID: "f5", Label: "F5 Atualizar"}, amethyst.Button{ID: "ctrl+u", Label: "Ctrl+U Limpar"}, amethyst.Button{ID: "esc", Label: "Esc Voltar"})
 	f.Text(" ↑↓ ou roda seleciona · PgUp/PgDown muda a página")
 	return f

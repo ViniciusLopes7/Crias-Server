@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/metrics"
 	"os"
 	"path/filepath"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/amethyst"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/hubversion"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/metrics"
 )
 
 type dashboard struct {
@@ -22,6 +22,7 @@ type dashboard struct {
 	system, color           bool
 	focus, selected, answer string
 	query                   string
+	searching               bool
 	host                    instances.ResourceReport
 	catalog                 []instances.Server
 	backups                 map[string]int
@@ -96,6 +97,9 @@ func (m dashboard) frame() amethyst.Frame {
 		return f
 	}
 	b := func(id, label string) amethyst.Button { return amethyst.Button{ID: id, Label: label} }
+	if m.searching || m.query != "" {
+		f.Focus = ""
+	}
 	f.Title(" ◆ CRIAS HUB   /   " + hubversion.Candidate + "     ·     Amethyst Grafite")
 	active := "games"
 	if m.system {
@@ -144,14 +148,19 @@ func (m dashboard) frame() amethyst.Frame {
 	}
 	space()
 	f.Buttons("", b("classic", "F2 Menu"), b("9", "9 Ferramentas"), b("refresh", "F5 Atualizar"))
-	if m.query != "" {
+	if m.searching || m.query != "" {
 		label := "Sem resultado"
-		if i := (picker{items: homeMenu}).find(m.query); i >= 0 {
-			label = homeMenu[i].label
+		if m.query == "" {
+			label = "Digite para buscar · Esc cancela"
 		}
-		f.Text(" Busca • " + m.query + " → " + label)
+		f.Text(" Busca • " + m.query)
+		if i := (picker{items: homeMenu}).find(m.query); m.query != "" && i >= 0 {
+			f.Buttons("result", b("result", "Enter abrir · "+homeMenu[i].label))
+		} else {
+			f.Text(" → " + label)
+		}
 	} else {
-		f.Text(" ↑↓ Tab mover   Digite p/ buscar   Enter abrir   Esc sair")
+		f.Text(" ↑↓ Tab mover   Ctrl+F buscar   Enter abrir   Esc sair")
 	}
 	return f
 }
@@ -161,7 +170,6 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if amethyst.MouseMode() == tea.MouseModeNone {
 			return m, nil
 		}
-		m.query = ""
 	}
 	id := ""
 	delta := 0
@@ -179,7 +187,7 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.Init()
 	case tea.WindowSizeMsg:
 		m.width, m.height = v.Width, v.Height
-		m.query = ""
+		m.query, m.searching = "", false
 		return m, nil
 	case tea.MouseClickMsg:
 		if v.Button != tea.MouseLeft {
@@ -187,6 +195,12 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		f := m.frame()
 		id = f.Hit(v.X, v.Y)
+		if id == "result" {
+			return m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		}
+		if id != "" {
+			m.query, m.searching = "", false
+		}
 	case tea.MouseWheelMsg:
 		if v.Button == tea.MouseWheelUp {
 			delta = -1
@@ -195,21 +209,25 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.KeyPressMsg:
 		if m.width >= 64 && m.height >= 17 {
-			if m.query != "" {
+			if v.String() == "ctrl+f" {
+				m.searching = true
+				return m, nil
+			}
+			if m.searching || m.query != "" {
 				switch v.String() {
 				case "enter":
-					if i := (picker{items: homeMenu}).find(m.query); i >= 0 {
+					if i := (picker{items: homeMenu}).find(m.query); m.query != "" && i >= 0 {
 						m.answer = homeMenu[i].key
-						m.query = ""
+						m.query, m.searching = "", false
 						return m, tea.Quit
 					}
 					return m, nil
 				case "backspace":
 					r := []rune(m.query)
-					m.query = string(r[:len(r)-1])
+					m.query = string(r[:max(0, len(r)-1)])
 					return m, nil
 				case "esc", "ctrl+u":
-					m.query = ""
+					m.query, m.searching = "", false
 					return m, nil
 				}
 				if v.Text != "" {
@@ -218,7 +236,7 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 					return m, nil
 				}
-				m.query = ""
+				m.query, m.searching = "", false
 			}
 		}
 		switch v.String() {
@@ -267,6 +285,7 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if delta != 0 {
+		m.query, m.searching = "", false
 		regions := m.frame().Regions
 		for i, r := range regions {
 			if m.focus == r.ID {

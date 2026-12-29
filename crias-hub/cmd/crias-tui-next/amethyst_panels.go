@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/amethyst"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func button(id, label string) amethyst.Button { return amethyst.Button{ID: id, Label: label} }
@@ -74,9 +75,7 @@ func (m liveModel) subframe() (amethyst.Frame, bool) {
 		lines := m.diagnosticLines()
 		m.reportFrame(&f, "Diagnóstico · "+m.edit.before.ID, lines, m.edit.offset)
 	case "e", "a", "j", "p":
-		if m.edit.reviewing && m.edit.mode == "p" {
-			return f, false
-		}
+
 		m.formFrame(&f)
 	default:
 		if m.panel.kind == "" || len(m.fleet.Servers) == 0 {
@@ -94,9 +93,17 @@ func (m liveModel) formFrame(f *amethyst.Frame) {
 	if w.reviewing {
 		// Keep the keyboard's before/after diff, including the backup notice.
 		for _, line := range m.settingsLines()[1:] {
-			f.Text(line)
+			if strings.HasPrefix(line, "Exclusão permanente") {
+				f.Warning(line)
+			} else {
+				f.Text(line)
+			}
 		}
-		f.Buttons("", button("back", "Esc Cancelar"))
+		if w.mode == "p" && len(w.plan.Remove) > 4 {
+			f.Buttons("", button("up", "↑ Anterior"), button("down", "↓ Próxima"), button("back", "Esc Cancelar"))
+		} else {
+			f.Buttons("", button("back", "Esc Cancelar"))
+		}
 		return
 	}
 	if m.height >= 20 {
@@ -112,16 +119,16 @@ func (m liveModel) formFrame(f *amethyst.Frame) {
 	}
 	switch w.mode {
 	case "a":
-		f.Buttons("", button("30m", "30 min"), button("2h", "2 horas"), button("off", "Desativar"))
+		f.Buttons(w.fields[0], button("30m", "30 min"), button("2h", "2 horas"), button("off", "Desativar"))
 		f.Box("Política atual · "+w.previous, w.detail, "1m a 168h · cada disparo cria uma cópia completa.", "A agenda local não apaga backups antigos.")
 	case "j":
-		f.Buttons("", button("peaceful", "Pacífica"), button("easy", "Fácil"), button("normal", "Normal"), button("hard", "Difícil"))
+		f.Buttons(w.fields[3], button("peaceful", "Pacífica"), button("easy", "Fácil"), button("normal", "Normal"), button("hard", "Difícil"))
 		f.Text(" Jogadores 1–1000 · distâncias 3–32 · backup ao salvar")
 	case "e":
 		f.Text(" Heap + 512 MiB ≤ RAM · 100% de CPU equivale a um núcleo")
 		f.Text(" Java 0 = padrão · 8, 16, 17, 21, 25 ou versão-deb")
 	case "p":
-		f.Text(" F4 compara gerações idênticas a backups verificados")
+		f.Buttons("", button("duplicates", "F4 Comparar gerações com backups verificados"))
 	}
 	m.messageLines(f, 1)
 	f.Buttons("", button("clear", "Limpar campo"), button("review", "Enter Revisar"), button("back", "Esc Voltar"))
@@ -154,12 +161,13 @@ func (m liveModel) outputFrame(f *amethyst.Frame) {
 	}
 	if p.kind == "logs" {
 		f.Text(fmt.Sprintf(" Recuo %d linhas · roda navega · End segue o fim", p.offset))
+		f.Buttons("", button("message", "F8 Ler trecho sem cortes"))
 		f.Buttons("", button("up", "↑ Acima"), button("down", "↓ Abaixo"), button("end", "End Seguir"), back)
 		return
 	}
 	m.messageLines(f, 1)
 	// Use the full terminal for commands so a long command cannot be confirmed clipped.
-	f.Width = m.width - 1
+	f.Width = min(m.width-1, max(f.Width, ansi.StringWidth(p.input)+2))
 	f.Text("> " + p.input)
 	if p.confirm {
 		f.Text(" Enter envia a " + s.ID + " · Esc cancela")
@@ -175,7 +183,7 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 	id := ""
 	switch c := v.(type) {
 	case tea.MouseWheelMsg:
-		if m.help || m.hostView != nil || m.graph || (m.pending != "" && m.pending != "sync" && m.pending != "provision") || m.panel.kind == "console" || m.panel.confirm || m.edit.reviewing {
+		if m.help || m.hostView != nil || m.graph || (m.pending != "" && m.pending != "sync" && m.pending != "provision") || m.panel.kind == "console" || m.panel.confirm || (m.edit.reviewing && m.edit.mode != "p") {
 			return m, nil
 		}
 		if c.Button == tea.MouseWheelUp {
@@ -198,6 +206,8 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 		}
 	}
 	switch id {
+	case "duplicates":
+		return key(tea.KeyF4)
 	case "message":
 		return m.openMessage()
 	case "install":

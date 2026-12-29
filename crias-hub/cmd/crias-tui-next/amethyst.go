@@ -21,7 +21,7 @@ func (m liveModel) overview() amethyst.Frame {
 	if m.fleet.Mode == instances.Parallel {
 		mode = "Simultâneo"
 	}
-	f.Title(fmt.Sprintf(" ◆ CRIAS HUB   /   Minecraft   ·   %s   ·   %d ativos", mode, len(m.fleet.Running)))
+	f.Title(fmt.Sprintf(" ◆ CRIAS HUB   /   Minecraft   ·   %s   ·   Ativos %d", mode, len(m.fleet.Running)))
 	f.Buttons("", b("up", "↑ Anterior"), b("down", "↓ Próximo"), b("tab", "Tab Ações"))
 	if m.height >= 20 {
 		f.Text("")
@@ -49,8 +49,12 @@ func (m liveModel) overview() amethyst.Frame {
 		f.Text("")
 	}
 	f.Buttons("enter", b("enter", "Enter "+power), b("c", "C Console"), b("b", "B Backup"))
-	f.Buttons("", b("e", "E Perfil"), b("t", "T Telemetria"), b("l", "L Logs"))
-	f.Buttons("", b("f6", "F6 Host"), b("s", "S Serviços"), b("q", "Q Sair"))
+	telemetry := ""
+	if m.telemetry {
+		telemetry = "t"
+	}
+	f.Buttons(telemetry, b("e", "E Perfil"), b("t", "T Telemetria"), b("l", "L Logs"))
+	f.Buttons("", b("f6", "F6 Sistema"), b("s", "S Serviços"), b("q", "Q Sair"))
 	f.Buttons("", b("j", "J Jogo"), b("a", "A Agenda"), b("r", "R Restaurar"))
 	m.messageLines(&f, 1)
 	f.Text(" ↑↓ selecionar   ? ajuda   Q sair encerra os jogos locais")

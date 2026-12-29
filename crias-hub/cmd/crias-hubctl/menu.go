@@ -21,6 +21,7 @@ type picker struct {
 	index, width, height    int
 	input, answer           string
 	help, color             bool
+	details                 *amethyst.Report
 	keyboardCommit, classic bool
 	finished                <-chan struct{}
 	stopping                string
@@ -86,6 +87,30 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.reviewStop(msg)
 	}
+	if m.help && m.details != nil {
+		switch v := msg.(type) {
+		case tea.WindowSizeMsg:
+			m.width, m.height = v.Width, v.Height
+			m.details.Resize(v.Width, v.Height)
+		case tea.KeyPressMsg:
+			switch v.String() {
+			case "up", "down", "pgup", "pgdown", "home", "end":
+			default:
+				m.help = false
+				m.details = nil
+				return m, nil
+			}
+		}
+		next, cmd := m.details.Update(msg)
+		if cmd != nil {
+			m.help = false
+			m.details = nil
+		} else {
+			r := next.(amethyst.Report)
+			m.details = &r
+		}
+		return m, nil
+	}
 	switch k := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = k.Width, k.Height
@@ -112,7 +137,7 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "back":
 				return m, tea.Quit
 			case "help":
-				m.help = true
+				m.openHelp()
 				return m, nil
 			}
 			n, err := strconv.Atoi(id)
@@ -153,7 +178,11 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		if key == "?" || key == "f1" {
-			m.help = !m.help
+			if m.help {
+				m.help = false
+			} else {
+				m.openHelp()
+			}
 			return m, nil
 		}
 		if m.help {
@@ -237,6 +266,9 @@ func (m picker) rows() int      { return max(1, m.height-7) }
 func cleanText(s string) string { return amethyst.Clean(s) }
 func (m picker) firstRow() int  { return max(0, min(m.index-m.rows()/2, len(m.items)-m.rows())) }
 func (m picker) View() tea.View {
+	if m.help && m.details != nil {
+		return m.details.View()
+	}
 	if m.modern() && !m.help {
 		f := m.frame()
 		return f.View()

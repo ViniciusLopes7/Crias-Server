@@ -64,6 +64,11 @@ func (f *Frame) Title(s string) {
 func (f *Frame) Text(s string) {
 	f.Lines = append(f.Lines, f.style(fit(s, f.Width), "38;5;189;48;5;234"))
 }
+
+// Warning keeps a visible marker on terminals without color.
+func (f *Frame) Warning(text string) {
+	f.Lines = append(f.Lines, f.style(fit(" ! "+text, f.Width), "1;38;5;222;48;5;234"))
+}
 func (f *Frame) Box(title string, rows ...string) {
 	w := f.Width - 2
 	heading := ansi.Truncate(" "+Clean(title)+" ", w, "…")

@@ -159,3 +159,58 @@ func TestProcessFilterNavigation(t *testing.T) {
 		t.Fatal(p.rows)
 	}
 }
+
+func TestExplicitSearchKeepsShortcutsAsText(t *testing.T) {
+	for query, want := range map[string]string{"rede": "8", "servicos": "8", "primeira": "0"} {
+		m := dashboard{width: 64, height: 17, system: true, catalog: instances.Demo().Fleet.Servers}
+		send := func(v tea.Msg) tea.Cmd { n, c := m.Update(v); m = n.(dashboard); return c }
+		send(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
+		send(tea.KeyPressMsg{Code: tea.KeyBackspace})
+		for _, ch := range query {
+			if send(tea.KeyPressMsg{Code: ch, Text: string(ch)}) != nil {
+				t.Fatal(query)
+			}
+		}
+		send(tea.MouseClickMsg{Button: tea.MouseLeft, X: 0, Y: 0})
+		if m.query != query || send(tea.KeyPressMsg{Code: tea.KeyEnter}) == nil || m.answer != want {
+			t.Fatal(query, m)
+		}
+	}
+}
+
+func TestPickerDetailsLongHint(t *testing.T) {
+	t.Setenv("HUB_UI", "amethyst")
+	m := picker{width: 64, height: 17, title: "Teste", items: []option{{"x", "Opção", strings.Repeat("texto ", 400) + "final"}}}
+	send := func(k rune) {
+		n, c := m.Update(tea.KeyPressMsg{Code: k})
+		m = n.(picker)
+		if c != nil || m.answer != "" {
+			t.Fatal("action leaked")
+		}
+	}
+	send('?')
+	send(tea.KeyEnd)
+	if !strings.Contains(m.View().Content, "final") {
+		t.Fatal(m.View().Content)
+	}
+	send(tea.KeyEnter)
+	if m.help || m.details != nil {
+		t.Fatal("report still active")
+	}
+}
+
+func TestDashboardSearchClick(t *testing.T) {
+	t.Setenv("HUB_MOUSE", "1")
+	t.Setenv("HUB_UI", "amethyst")
+	m := dashboard{width: 64, height: 17, system: true, query: "recursos", focus: "ram"}
+	for _, b := range m.frame().Regions {
+		if b.ID == "result" {
+			n, c := m.Update(tea.MouseClickMsg{X: b.X, Y: b.Y, Button: tea.MouseLeft})
+			if c == nil || n.(dashboard).answer != "4" {
+				t.Fatal(n)
+			}
+			return
+		}
+	}
+	t.Fatal("missing search result")
+}

@@ -62,28 +62,37 @@ func inventory(label string, state metrics.Availability, n int) line {
 	return line{fmt.Sprintf("%s: %d identificados%s", label, n, partialSuffix(state)), normal}
 }
 
-func telemetryRows(s metrics.Snapshot, hardware bool) []line {
-	h := s.Hardware
+func memoryRows(s metrics.Snapshot) []line {
 	rows := []line{
 		{"Memória do host · não é heap JVM", heading},
 		{"RAM total: " + memoryText(s.Memory.Total) + " | Disponível: " + memoryText(s.Memory.Available), normal},
 		{"RAM utilizada: " + percent(s.Memory.Usage) + " | Swap usado: " + memoryText(s.Memory.SwapUsed), normal},
 	}
+	return append(rows, spaceRow(s))
+}
+func spaceRow(s metrics.Snapshot) line {
+	h := s.Hardware
 	if h.Space.State == metrics.Available {
-		rows = append(rows, line{"Espaço / disponível: " + memoryText(h.Space.Data.Available), normal})
-	} else {
-		rows = append(rows, line{"Espaço /: " + availability(h.Space.State), muted})
+		return line{"Espaço / disponível: " + memoryText(h.Space.Data.Available), normal}
 	}
+	return line{"Espaço /: " + availability(h.Space.State), muted}
+}
+func inventoryRows(s metrics.Snapshot) []line {
+	h := s.Hardware
+	return []line{
+		inventory("Políticas CPU", h.Frequencies.State, len(h.Frequencies.Data.Policies)),
+		inventory("Sensores hwmon", h.Sensors.State, len(h.Sensors.Data.Values)),
+		inventory("Zonas térmicas", h.Thermal.State, len(h.Thermal.Data.Values)),
+		inventory("Domínios de energia", h.Domains.State, len(h.Domains.Data.Values)),
+		inventory("Baterias e fontes", h.Supplies.State, len(h.Supplies.Data.Batteries)+len(h.Supplies.Data.External)),
+		inventory("Interfaces de rede", h.Network.State, len(h.Network.Data.Values)),
+		inventory("Dispositivos de bloco", h.Disk.State, len(h.Disk.Data.Values))}
+}
+func telemetryRows(s metrics.Snapshot, hardware bool) []line {
+	rows := memoryRows(s)
 	if hardware {
-		rows = append(rows,
-			line{"Controles: não validados / bloqueados", muted},
-			inventory("Políticas CPU", h.Frequencies.State, len(h.Frequencies.Data.Policies)),
-			inventory("Sensores hwmon", h.Sensors.State, len(h.Sensors.Data.Values)),
-			inventory("Zonas térmicas", h.Thermal.State, len(h.Thermal.Data.Values)),
-			inventory("Domínios de energia", h.Domains.State, len(h.Domains.Data.Values)),
-			inventory("Baterias e fontes", h.Supplies.State, len(h.Supplies.Data.Batteries)+len(h.Supplies.Data.External)),
-			inventory("Interfaces de rede", h.Network.State, len(h.Network.Data.Values)),
-			inventory("Dispositivos de bloco", h.Disk.State, len(h.Disk.Data.Values)))
+		rows = append(rows, line{"Controles: não validados / bloqueados", muted})
+		rows = append(rows, inventoryRows(s)...)
 	}
 	return append(rows, line{"Ações administrativas: ainda não conectadas.", muted})
 }

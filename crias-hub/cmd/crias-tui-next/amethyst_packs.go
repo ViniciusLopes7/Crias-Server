@@ -139,7 +139,8 @@ func (m liveModel) packFrame(f *amethyst.Frame) {
 	case "review":
 		// Retain both full digests, the Java choice and EULA even at 64×17.
 		lines := m.packLines()
-		for _, line := range lines[:len(lines)-2] {
+		f.Title(" ◆ " + lines[0])
+		for _, line := range lines[1 : len(lines)-2] {
 			f.Text(line)
 		}
 		if m.msg == "" {
@@ -190,12 +191,11 @@ func (m liveModel) packPointer(id string) (tea.Model, tea.Cmd) {
 	case "0", "1":
 		m.pack.field = int(id[0] - '0')
 	case "update", "rollback":
-		m.pack = packScreen{}
 		code := 'u'
 		if id == "rollback" {
 			code = 'v'
 		}
-		return m.Update(tea.KeyPressMsg{Code: code})
+		return send(code)
 	default:
 		if raw, ok := strings.CutPrefix(id, "src"); ok {
 			if n, e := strconv.Atoi(raw); e == nil && n >= 0 && n < len(sources) {

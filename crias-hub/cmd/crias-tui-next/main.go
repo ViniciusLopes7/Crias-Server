@@ -22,6 +22,7 @@ import (
 
 type model struct {
 	lab      *instances.Lab
+	classic  bool
 	state    app.State
 	color    bool
 	ascii    bool
@@ -52,6 +53,8 @@ func (m model) Init() tea.Cmd { return m.waitMetrics() }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case tea.MouseMsg:
+		return m.monitorPointer(v)
 	case metricsUpdate:
 		if m.engine != nil {
 			s := m.engine.Snapshot(time.Now())
@@ -92,6 +95,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // View renders state only; no host reads or effects in the render loop.
 func (m model) View() tea.View {
+	if m.modernMonitor() {
+		f := m.monitorFrame()
+		return f.View()
+	}
 	var rows []string
 	if m.lab != nil {
 		rows = m.lab.Rows()
@@ -145,7 +152,7 @@ func run(args []string, stdin, stdout *os.File, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	options := terminalOptions(os.Getenv, os.LookupEnv)
-	m := model{state: app.New(), color: options.Color, ascii: options.ASCII, basic: options.Palette16, ctx: ctx}
+	m := model{state: app.New(), classic: os.Getenv("HUB_UI") == "classic", color: options.Color, ascii: options.ASCII, basic: options.Palette16, ctx: ctx}
 	if catalog {
 		lab, err := instances.Catalog(args[1])
 		if err != nil {

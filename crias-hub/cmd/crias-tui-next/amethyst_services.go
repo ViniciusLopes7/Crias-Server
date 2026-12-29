@@ -15,7 +15,7 @@ func (m liveModel) serviceFrame(f *amethyst.Frame) {
 		for _, l := range m.logs.lines[max(0, end-rows):end] {
 			f.Text(l)
 		}
-		f.Text(" Roda ou ↑↓ para rolar · Esc volta ao serviço")
+		f.Buttons("", button("message", "F8 Ler trecho sem cortes · roda ou ↑↓ para rolar"))
 		f.Buttons("", button("l", "L Recentes"), button("e", "E Alertas"), button("b", "B Boot"), back)
 		return
 	}
@@ -35,7 +35,7 @@ func (m liveModel) serviceFrame(f *amethyst.Frame) {
 			f.Text("   " + r.Load + " · " + r.Active + "/" + r.Sub)
 		}
 		f.Text(" Timer ativo não garante a integridade da cópia.")
-		f.Buttons("", button("s", "S Atualizar"), back)
+		f.Buttons("", button("s", "S Atualizar"), button("message", "F8 Detalhes"), back)
 		return
 	}
 	f.Title(" ◆ Minecraft   /   Serviços do sistema")

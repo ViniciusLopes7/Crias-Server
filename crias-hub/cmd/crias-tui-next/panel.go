@@ -69,7 +69,7 @@ func (m liveModel) panelKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.panel.kind == "logs" {
 		switch k {
 		case "up":
-			m.panel.offset = min(m.panel.offset+1, max(0, strings.Count(m.panel.output, "\n")-1))
+			m.panel.offset = min(m.panel.offset+1, strings.Count(strings.TrimRight(m.panel.output, "\n"), "\n"))
 		case "down":
 			m.panel.offset = max(0, m.panel.offset-1)
 		case "end":

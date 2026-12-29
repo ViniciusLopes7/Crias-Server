@@ -201,7 +201,7 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.busyTicks = 0
 		}
 		if m.hostView != nil {
-			m.hostView = instances.HostLines()
+			m.hostView = instances.HostLinesForPanel(m.classic)
 		}
 		if !m.busy && m.state.mu.TryLock() {
 			active, _ := m.state.java.Active()
@@ -450,7 +450,7 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if k == "f6" {
-			m.hostView = instances.HostLines()
+			m.hostView = instances.HostLinesForPanel(m.classic)
 			return m, nil
 		}
 		if k == "i" {
@@ -638,6 +638,10 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 func (m liveModel) View() tea.View {
 	if m.message != nil {
 		return m.message.View()
+	}
+	if !m.classic && m.busy && m.width >= 64 && m.height >= 17 {
+		f := m.progressFrame()
+		return f.View()
 	}
 	if !m.classic && !m.busy && m.menu != nil && m.width >= 64 && m.height >= 17 {
 		f := m.actionsFrame()

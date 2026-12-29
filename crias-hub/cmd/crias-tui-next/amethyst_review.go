@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -18,22 +19,43 @@ func (m liveModel) messageLines(f *amethyst.Frame, limit int) {
 		return
 	}
 	for _, line := range lines {
-		f.Text(line)
+		if strings.HasPrefix(line, "Falha:") && len(line)+3 <= f.Width {
+			f.Warning(line)
+		} else {
+			f.Text(line)
+		}
 	}
 }
 func (m liveModel) openMessage() (tea.Model, tea.Cmd) {
-	if m.msg != "" && m.width >= 64 && m.height >= 17 && !m.classic && !m.busy && m.menu == nil && m.pending == "" && !m.help && m.hostView == nil && !m.graph {
-		r := amethyst.Report{Title: "Mensagem do Hub", Body: []string{m.msg}, Color: m.color}
-		r.Resize(m.width, m.height)
-		m.message = &r
+	if m.width < 64 || m.height < 17 || m.classic || m.busy || m.menu != nil || m.pending != "" || m.help || m.hostView != nil || m.graph {
+		return m, nil
 	}
+	r := amethyst.Report{Title: "Mensagem do Hub", Body: []string{m.msg}, Color: m.color}
+	switch {
+	case m.logs.mode != "":
+		r.Title = "Diário · trecho capturado"
+		r.Body = m.logs.lines
+	case m.panel.kind == "logs":
+		r.Title = "Logs · trecho capturado"
+		r.Body = []string{m.panel.output}
+	case m.backupPanel.open:
+		r.Title = "Agendas · diretório e diagnóstico"
+		r.Body = []string{m.fleet.Servers[m.index].TimerOutput() + "/archives"}
+		if err := m.backupPanel.err; err != nil {
+			r.Body = append(r.Body, err.Error())
+		}
+	case m.msg == "":
+		return m, nil
+	}
+	r.Resize(m.width, m.height)
+	m.message = &r
 	return m, nil
 }
 
 func (m liveModel) reviewFrame(f *amethyst.Frame, lines []string, navigate bool) {
 	f.Title(" ◆ " + lines[0])
 	// The last line always describes the confirmation or the blocker.
-	available := m.height - 4
+	available := m.height - 3
 	for _, line := range lines[1:min(len(lines)-1, available)] {
 		f.Text(line)
 	}
@@ -70,4 +92,59 @@ func (m liveModel) infoFrame(f *amethyst.Frame) bool {
 	}
 	f.Buttons("", button("back", "Esc voltar"))
 	return true
+}
+
+// Busy operations never expose the controls of the previous screen.
+func (m liveModel) progressFrame() amethyst.Frame {
+	f := amethyst.Frame{Width: min(112, m.width-1), Color: m.color}
+	title := "Minecraft"
+	if m.index >= 0 && m.index < len(m.fleet.Servers) {
+		title += " · " + m.fleet.Servers[m.index].ID
+	}
+	label := map[string]string{
+		"start":     "Iniciando servidor",
+		"stop":      "Salvando e parando servidor",
+		"restart":   "Reiniciando serviço",
+		"backup":    "Criando backup",
+		"restore":   "Restaurando backup",
+		"rollback":  "Revertendo atualização",
+		"command":   "Enviando comando",
+		"sync":      "Sincronizando arquivos",
+		"provision": "Preparando instâncias",
+		"storage":   "Conferindo armazenamento",
+		"tune":      "Salvando ajustes",
+	}[m.pending]
+	switch {
+	case m.automatic != "":
+		title = "Backup agendado"
+		label = "Criando cópia de " + m.automatic
+	case m.pack.step != "":
+		title = "Minecraft · " + m.pack.spec.ID
+		label = "Verificando origem e distribuição"
+		if m.pending == "install" || m.pending == "update" {
+			label = "Instalando a nova geração"
+		}
+	case label != "":
+	case m.logs.mode != "":
+		label = "Consultando diário do serviço"
+	case m.backupPanel.open:
+		label = "Consultando agendas de backup"
+	case m.services:
+		label = "Consultando serviços do sistema"
+	case m.edit.mode == "f":
+		label = "Executando diagnóstico"
+	case m.edit.mode == "p" && !m.edit.reviewing:
+		label = "Conferindo cópias e gerações"
+	case m.edit.mode == "p":
+		label = "Aplicando retenção"
+	case m.edit.mode == "j" && !m.edit.reviewing:
+		label = "Lendo configurações do jogo"
+	case m.edit.mode != "":
+		label = "Salvando configuração"
+	default:
+		label = "Processando solicitação"
+	}
+	f.Title(" ◆ " + title)
+	f.Box("Em andamento", label, fmt.Sprintf("Tempo decorrido · %d s", m.busyTicks))
+	return f
 }

@@ -73,7 +73,8 @@ func HostSignals(root fs.FS) HostStatus {
 	return s
 }
 
-func HostLines() []string {
+func HostLines() []string { return HostLinesForPanel(true) }
+func HostLinesForPanel(classic bool) []string {
 	r, err := Resources()
 	if err != nil {
 		return []string{"Recursos indisponíveis", err.Error()}
@@ -85,16 +86,24 @@ func HostLines() []string {
 		}
 		return fmt.Sprintf("%.2f%s", *n, unit)
 	}
-	return []string{"HOST  /  ARCH MINIMAL", fmt.Sprintf("RAM %d MiB  |  disponível %d MiB", r.MemoryMiB, r.AvailableMiB),
-		fmt.Sprintf("Reserva base %d MiB | folga na partida %d MiB", r.HostReserve(), r.StartMargin()),
+	reserve := "Reserva base"
+	if r.CustomReserveMiB > 0 {
+		reserve = "Reserva manual"
+	}
+	lines := []string{fmt.Sprintf("RAM %d MiB  |  disponível %d MiB", r.MemoryMiB, r.AvailableMiB),
+		fmt.Sprintf("%s %d MiB | folga na partida %d MiB", reserve, r.HostReserve(), r.StartMargin()),
 		"Inclui sistema, Hub, SSH e serviços auxiliares.",
 		fmt.Sprintf("Jogos %d MiB  |  teto de partida %d MiB", r.GameBudgetMiB, r.StartBudget()),
 		"Outras instâncias também consomem o orçamento.",
 		"Pressão de RAM (10 s) " + show(h.MemoryPressure10, "%"),
 		"Sensor mais quente " + show(h.HottestSensorC, " °C"), "Hub neste processo (RSS) " + show(h.HubRSSMiB, " MiB"),
-		"Prévia de CPU com crias-hubctl host-tuning -profile",
+	}
+	if !classic {
+		return append(lines, "", "Perfis de CPU · conforme o suporte do processador", "Econômico       powersave", "Equilibrado     schedutil", "Desempenho      performance")
+	}
+	return append(append([]string{"HOST  /  ARCH MINIMAL"}, lines...), "Prévia de CPU com crias-hubctl host-tuning -profile",
 		"eco          Econômico      powersave",
 		"balanced     Equilibrado    schedutil",
 		"performance  Desempenho     performance",
-		"Escolha conforme o suporte do processador."}
+		"Escolha conforme o suporte do processador.")
 }

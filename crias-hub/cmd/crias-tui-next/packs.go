@@ -83,6 +83,10 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "advanced":
 		w.adjust(k)
 	case "versions":
+		if !m.classic && (k == "u" || k == "v" && m.state.java.Store.Entries[w.spec.ID].Rollback != "") {
+			m.pack = packScreen{}
+			return m.Update(v)
+		}
 		if !m.classic && k == "h" {
 			history := m.state.java.Store.Entries[w.spec.ID].History
 			if len(history) > 0 {

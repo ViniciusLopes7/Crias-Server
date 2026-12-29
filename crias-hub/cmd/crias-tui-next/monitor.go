@@ -11,7 +11,7 @@ import (
 // views. Global navigation and search/help input keep their old semantics.
 func (m *model) monitorKey(key string) bool {
 	if m.engine == nil || m.snapshot == nil || m.state.Overlay != app.OverlayNone ||
-		m.state.Width < 60 || m.state.Height < 20 || m.state.Focus == app.FocusContext {
+		m.state.Focus == app.FocusContext || (!m.modernMonitor() && (m.state.Width < 60 || m.state.Height < 20)) {
 		return false
 	}
 	switch {

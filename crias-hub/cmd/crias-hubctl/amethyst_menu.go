@@ -21,6 +21,16 @@ func pollGame() tea.Cmd {
 }
 
 func (m picker) modern() bool { return !m.classic && m.width >= 64 && m.height >= 17 }
+func (m *picker) openHelp() {
+	m.help = true
+	if !m.modern() {
+		return
+	}
+	cur := m.items[m.index]
+	r := amethyst.Report{Title: "Detalhes · " + m.title, Color: m.color, Body: []string{cur.label, cur.hint, "", m.summary, "", "Esc volta à lista. Enter na lista abre a opção."}}
+	r.Resize(m.width, m.height)
+	m.details = &r
+}
 func (m picker) frame() amethyst.Frame {
 	f := amethyst.Frame{Width: min(112, m.width-1), Color: m.color, Focus: strconv.Itoa(m.index)}
 	f.Title(" ◆ CRIAS HUB   /   " + m.title)
@@ -68,7 +78,7 @@ func (m picker) frame() amethyst.Frame {
 		f.Text(" Clique seleciona · Enter abre · Esc revisa a saída")
 	} else {
 		f.Buttons("", amethyst.Button{ID: "help", Label: "? Detalhes"}, amethyst.Button{ID: "back", Label: "Esc Voltar"})
-		f.Text(" ↑↓ ou roda para mover · digite para buscar · Enter abre")
+		f.Text(" ↑↓ ou roda move · digite para buscar · clique ou Enter abre")
 	}
 	return f
 }
