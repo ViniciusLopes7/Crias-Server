@@ -1,0 +1,121 @@
+package main
+
+import (
+	"fmt"
+	"os"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/amethyst"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
+)
+
+func (m liveModel) showOverview() bool {
+	return !m.classic && m.width >= 64 && m.height >= 17 && !m.busy && m.pending == "" && m.automatic == "" && !m.graph && !m.services && !m.help && m.hostView == nil && m.edit.mode == "" && m.pack.step == "" && m.panel.kind == "" && m.menu == nil && len(m.fleet.Servers) > 0
+}
+func (m liveModel) overview() amethyst.Frame {
+	f := amethyst.Frame{Width: min(m.width-1, 112), Color: m.color}
+	b := func(id, label string) amethyst.Button { return amethyst.Button{ID: id, Label: label} }
+	s := m.fleet.Servers[m.index]
+	mode := "Exclusivo"
+	if m.fleet.Mode == instances.Parallel {
+		mode = "Simultâneo"
+	}
+	f.Text(fmt.Sprintf(" ◆ CRIAS HUB   /   Minecraft   ·   %s   ·   %d ativos", mode, len(m.fleet.Running)))
+	f.Buttons("", b("up", "↑ Anterior"), b("down", "↓ Próximo"), b("tab", "Tab Ações"))
+	if m.height >= 20 {
+		f.Text("")
+	}
+	power, status := "Iniciar", "parado"
+	if m.fleet.Running[s.ID] {
+		power, status = "Parar", "ativo"
+	}
+	info := []string{"Mundo   " + s.World, fmt.Sprintf("Porta %d   ·   Java %s   ·   Perfil %d MiB", s.Game, amethyst.JavaLabel(s.JavaLabel()), s.Limit), fmt.Sprintf("Heap %d MiB   ·   CPU planejada %d%%", s.Heap, s.CPU)}
+	if m.telemetry {
+		cpu, rss := "—", "—"
+		if u, ok := m.usage[s.ID]; ok && m.fleet.Running[s.ID] {
+			if u.Alert != "" {
+				status = "! " + u.Alert
+			}
+			rss = fmt.Sprintf("%.1f", float64(u.RSSBytes)/(1<<20))
+			if u.CPUPercent != nil {
+				cpu = fmt.Sprintf("%.1f", *u.CPUPercent)
+			}
+		}
+		info = append(info, "CPU %   "+cpu+"     RSS MiB   "+rss)
+	}
+	f.Box(fmt.Sprintf("%d/%d  %s  ·  %s", m.index+1, len(m.fleet.Servers), s.ID, status), info...)
+	if m.height >= 20 {
+		f.Text("")
+	}
+	f.Buttons("enter", b("enter", "Enter "+power), b("c", "C Console"), b("b", "B Backup"))
+	f.Buttons("", b("e", "E Perfil"), b("t", "T Telemetria"), b("l", "L Logs"))
+	f.Buttons("", b("f6", "F6 Host"), b("s", "S Serviços"), b("q", "Q Sair"))
+	f.Text(m.msg)
+	f.Text(" ↑↓ selecionar   ? ajuda   Q sair encerra os jogos locais")
+	return f
+}
+
+// Do not map a click to Enter on a confirmation. In particular, a second
+// mouse press at the same cell must never start a game or accept a backup.
+func (m liveModel) pointer(v tea.MouseMsg) (tea.Model, tea.Cmd) {
+	if m.classic || m.busy || m.width < 64 || m.height < 17 || amethyst.MouseMode() == tea.MouseModeNone {
+		return m, nil
+	}
+	key := func(code rune) (tea.Model, tea.Cmd) { return m.Update(tea.KeyPressMsg{Code: code}) }
+	if c, ok := v.(tea.MouseClickMsg); ok && c.Button == tea.MouseRight {
+		if m.pending != "" || m.menu != nil || m.help || m.hostView != nil || m.graph {
+			return key(tea.KeyEsc)
+		}
+		return m, nil
+	}
+	if !m.showOverview() && m.menu == nil {
+		return m, nil
+	}
+	switch c := v.(type) {
+	case tea.MouseWheelMsg:
+		if c.Button == tea.MouseWheelUp {
+			return key(tea.KeyUp)
+		}
+		if c.Button == tea.MouseWheelDown {
+			return key(tea.KeyDown)
+		}
+	case tea.MouseClickMsg:
+		if c.Button != tea.MouseLeft || c.X < 0 || c.X >= m.width-1 {
+			return m, nil
+		}
+		if m.menu != nil {
+			n := len(m.matches())
+			row := c.Y - 3
+			start := m.menuStart(n)
+			if row >= 0 && row < m.height-7 && start+row < n {
+				m.menu.index = start + row
+				return key(tea.KeyEnter)
+			}
+			return m, nil
+		}
+		f := m.overview()
+		id := f.Hit(c.X, c.Y)
+		if len(id) == 1 {
+			return key(rune(id[0]))
+		}
+		switch id {
+		case "up":
+			return key(tea.KeyUp)
+		case "down":
+			return key(tea.KeyDown)
+		case "tab":
+			return key(tea.KeyTab)
+		case "enter":
+			return key(tea.KeyEnter)
+		case "f6":
+			return key(tea.KeyF6)
+		}
+	}
+	return m, nil
+}
+
+func (m *liveModel) terminalOptions() {
+	_, plain := os.LookupEnv("NO_COLOR")
+	m.color = !plain
+	m.classic = os.Getenv("HUB_UI") == "classic"
+}

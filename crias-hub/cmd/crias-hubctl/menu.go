@@ -5,9 +5,9 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"unicode"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/amethyst"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/menusearch"
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
@@ -20,6 +20,7 @@ type picker struct {
 	index, width, height int
 	input, answer        string
 	help, color          bool
+	keyboardCommit       bool
 }
 
 func interactiveMenu() bool {
@@ -57,9 +58,45 @@ func (m picker) find(s string) int {
 	return -1
 }
 func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, mouse := msg.(tea.MouseMsg); mouse && amethyst.MouseMode() == tea.MouseModeNone {
+		return m, nil
+	}
 	switch k := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = k.Width, k.Height
+	case tea.MouseClickMsg:
+		if m.width < 30 || m.height < 8 || k.X < 0 || k.X >= m.width-1 {
+			return m, nil
+		}
+		if k.Button == tea.MouseRight && !m.keyboardCommit {
+			return m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+		}
+		if k.Button != tea.MouseLeft {
+			return m, nil
+		}
+		if m.help {
+			m.help = false
+			return m, nil
+		}
+		row := k.Y - 2
+		index := m.firstRow() + row
+		if row >= 0 && row < m.rows() && index < len(m.items) {
+			m.index = index
+			m.input = ""
+			if m.keyboardCommit {
+				return m, nil
+			}
+			return m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		}
+	case tea.MouseWheelMsg:
+		if !m.help {
+			if k.Button == tea.MouseWheelDown {
+				return m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+			}
+			if k.Button == tea.MouseWheelUp {
+				return m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+			}
+		}
 	case tea.KeyPressMsg:
 		key := k.String()
 		if key == "ctrl+c" {
@@ -125,22 +162,16 @@ func (m picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	return m, nil
 }
-func (m picker) rows() int { return max(1, m.height-7) }
-func cleanText(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.In(r, unicode.Cf) {
-			return ' '
-		}
-		return r
-	}, s)
-}
+func (m picker) rows() int      { return max(1, m.height-7) }
+func cleanText(s string) string { return amethyst.Clean(s) }
+func (m picker) firstRow() int  { return max(0, min(m.index-m.rows()/2, len(m.items)-m.rows())) }
 func (m picker) View() tea.View {
 	w := max(0, m.width-1)
 	var lines []string
 	add := func(s string, active bool) {
 		s = ansi.Truncate(cleanText(s), w, "…")
 		if active && m.color {
-			s = "\x1b[1;32m" + s + "\x1b[0m"
+			s = "\x1b[1;38;5;183m" + s + "\x1b[0m"
 		}
 		lines = append(lines, s)
 	}
@@ -163,7 +194,7 @@ func (m picker) View() tea.View {
 			add("Enter escolhe • Esc volta", false)
 			add("Qualquer tecla fecha a ajuda", false)
 		} else {
-			start := max(0, min(m.index-m.rows()/2, len(m.items)-m.rows()))
+			start := m.firstRow()
 			for i := start; i < min(start+m.rows(), len(m.items)); i++ {
 				o := m.items[i]
 				mark := "  "
@@ -194,6 +225,7 @@ func (m picker) View() tea.View {
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
+	v.MouseMode = amethyst.MouseMode()
 	return v
 }
 
@@ -204,6 +236,9 @@ func pick(title, summary string, items []option, ask func(string) string) string
 
 // Keep selection only while the parent menu is open. Dynamic lists may change order.
 func pickFrom(title, summary string, items []option, ask func(string) string, last *string) string {
+	return pickOptions(title, summary, items, ask, last, false)
+}
+func pickOptions(title, summary string, items []option, ask func(string) string, last *string, keyboardCommit bool) string {
 	if len(items) == 0 {
 		return ""
 	}
@@ -215,7 +250,7 @@ func pickFrom(title, summary string, items []option, ask func(string) string, la
 		return ask("Opção • Enter volta")
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
-	m := picker{title: title, summary: summary, items: items, color: !plain}
+	m := picker{title: title, summary: summary, items: items, color: !plain, keyboardCommit: keyboardCommit}
 	if last != nil {
 		for i, item := range items {
 			if item.key == *last {

@@ -1,0 +1,90 @@
+"""Exercise the installed RC7 dashboard in an isolated home (requires pexpect)."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+import pexpect
+
+
+def check(home, env):
+    program = str(home / ".local/bin/hub")
+
+    def launch(rows, cols, **options):
+        return pexpect.spawn(program, env={**env, **options}, encoding="utf-8",
+                             dimensions=(rows, cols), timeout=12)
+
+    def key(value):
+        time.sleep(.18)
+        term.send(value)
+        time.sleep(.2)
+
+    def click(x, y, button=0):
+        pos = f"{button};{x+1};{y+1}"
+        key(f"\x1b[<{pos}M\x1b[<{pos}m")
+
+    with launch(17, 64) as term:
+        see = term.expect_exact
+        see("Amethyst Grafite")
+        see("Abrir painel")
+        click(48, 1)
+        see("recursos detectados")
+        click(26, 8)
+        see("visíveis • PID")
+        key("\x1b")
+        see("Amethyst Grafite")
+        click(5, 1)
+        see("Abrir painel")
+        click(6, 2)
+        see("instância local")
+        click(3, 3)
+        see("Amethyst Grafite")
+        see("beta")
+        key("\r")
+        see("2/2  beta")
+        see("Enter Iniciar")
+        click(8, 7)
+        see("Iniciar beta?")
+        click(8, 7)
+        click(8, 7, 2)
+        see("Enter Iniciar")
+        click(51, 1)
+        see("Buscar")
+        click(5, 6)
+        see("Criar backup de beta?")
+        key("\x1b")
+        see("Enter Iniciar")
+        term.setwinsize(10, 38)
+        see("Amplie")
+        click(8, 7)
+        term.setwinsize(24, 80)
+        see("Enter Iniciar")
+        key("q")
+        see("Amethyst Grafite")
+        key("\x1b")
+        term.expect(pexpect.EOF)
+
+    with launch(24, 80, HUB_UI="classic") as term:
+        term.expect_exact("Início")
+        key("instancias\r")
+        term.expect_exact("Instâncias locais")
+        key("q")
+        term.expect_exact("Início")
+        key("\x1b")
+        term.expect(pexpect.EOF)
+
+
+if __name__ == "__main__":
+    installer = Path(sys.argv[1]).resolve()
+    smoke = Path(__file__).parent / "qemu/hub-cli.sh"
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        env = dict(os.environ, HOME=tmp, TERM="xterm-256color", SHELL="/bin/bash",
+                   NO_COLOR="1", HUB_MOUSE="1", HUB_UI="amethyst")
+        subprocess.run([installer, "-no-open"], check=True, env=env)
+        subprocess.run(["bash", smoke, "seed"], check=True, env=env)
+        check(home, env)
+        subprocess.run(["bash", smoke, "verify"], check=True, env=env)
+        print("PASS: Amethyst, PTY mouse, focus, cancellation, resize and classic")

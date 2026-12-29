@@ -1,8 +1,9 @@
 package main
 
 import (
-	tea "charm.land/bubbletea/v2"
 	"fmt"
+
+	tea "charm.land/bubbletea/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/menusearch"
 )
 
@@ -102,6 +103,10 @@ func (m *liveModel) menuKey(v tea.KeyPressMsg) string {
 	return ""
 }
 
+func (m liveModel) menuStart(n int) int {
+	rows := m.height - 7
+	return max(0, min(m.menu.index-rows/2, n-rows))
+}
 func (m liveModel) menuLines() []string {
 	target := "Local"
 	if m.services {
@@ -114,7 +119,7 @@ func (m liveModel) menuLines() []string {
 	found := m.matches()
 	rows := m.height - 7
 	pos := m.menu.index
-	start := max(0, min(pos-rows/2, len(found)-rows))
+	start := m.menuStart(len(found))
 	if len(found) == 0 {
 		lines = append(lines, "Nenhuma ação encontrada. Ctrl+U limpa a busca.")
 	}

@@ -204,13 +204,28 @@ func welcome(args []string) error {
 		return welcomeChoice(*root, *direct, *guided, h, ask, in)
 	}
 	var last string
+	var dash dashboard
 	for {
 		summary := fmt.Sprintf("%s  •  partida agora %d MiB  •  jogos até %d MiB", h.Tier, h.StartBudget(), h.GameBudgetMiB)
-		choice := pickFrom("Início", summary, homeMenu, ask, &last)
+		var choice string
+		if interactiveMenu() && os.Getenv("HUB_UI") != "classic" {
+			choice, err = dash.choose(*root, h, ask)
+			if err != nil {
+				return err
+			}
+		} else {
+			choice = pickFrom("Início", summary, homeMenu, ask, &last)
+		}
 		if choice == "" || choice == "q" {
 			return in.Err()
 		}
 		switch choice {
+		case "refresh":
+			err = nil
+		case "proc":
+			err = processMenu(ask)
+		case "open":
+			err = child(filepath.Join(*root, "native/bin", binary), "--instances", filepath.Join(*root, "instances"), "focus", "auto", dash.selected)
 		case "7":
 			err = panelRun(*root, []string{"monitor"})
 		case "8":

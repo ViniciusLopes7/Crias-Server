@@ -90,7 +90,7 @@ func manage(args []string) error {
 	op := args[1]
 	a := args[2:]
 	var val string
-	if op == "switch" && len(a) == 2 && s.Entries[a[1]] == nil {
+	if (op == "switch" || op == "focus") && len(a) == 2 && s.Entries[a[1]] == nil {
 		return fmt.Errorf("instância %q ausente • consulte hub list ou use hub install", a[1])
 	}
 	if len(s.Entries) == 0 && (op == "session" && len(a) == 1 || op == "live" && len(a) == 1 || op == "host" && len(a) == 0) {
@@ -128,7 +128,7 @@ func manage(args []string) error {
 		if err := f.Validate(); err != nil {
 			return err
 		}
-		return live(ctx, &instances.Java{Store: s, Ctx: ctx}, f, nil, true, packScreen{}, "")
+		return live(ctx, &instances.Java{Store: s, Ctx: ctx}, f, nil, true, packScreen{}, "", false)
 	case op == "services" && len(a) == 0:
 		reports, err := instances.Units(ctx, s.Fleet(0).Servers)
 		if err != nil {
@@ -259,7 +259,7 @@ func manage(args []string) error {
 			return err
 		}
 		val, e = s.Snapshot(op, v.ID, a[1], "", &instances.Entry{Server: v})
-	case op == "switch" && len(a) == 2 && s.Entries[a[1]] != nil, op == "session" && len(a) == 1,
+	case (op == "switch" || op == "focus") && len(a) == 2 && s.Entries[a[1]] != nil, op == "session" && len(a) == 1,
 		op == "setup" && (len(a) == 1 || len(a) == 3),
 		op == "live" && (len(a) == 1 || len(a) == 3 || len(a) == 4 && a[3] == "--accept-eula"):
 		h, err := instances.DetectHardware()
@@ -286,7 +286,7 @@ func manage(args []string) error {
 			var proposal *instances.Proposal
 			var wizard packScreen
 			selected := ""
-			if op == "switch" {
+			if op == "switch" || op == "focus" {
 				selected = a[1]
 			} else if op == "setup" {
 				wizard, err = setupScreen(a[1:])
@@ -299,7 +299,7 @@ func manage(args []string) error {
 					return err
 				}
 			}
-			return live(ctx, j, f, proposal, false, wizard, selected)
+			return live(ctx, j, f, proposal, false, wizard, selected, op == "switch")
 		}
 		return session(ctx, j, f)
 	default:

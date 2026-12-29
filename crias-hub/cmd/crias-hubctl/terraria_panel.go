@@ -233,7 +233,7 @@ func terrariaSession(dir string, ask func(string) string) error {
 				return err
 			default:
 			}
-			op := pick("Servidor "+l.Mode, fmt.Sprintf("PID %d • TCP %d • Esc salva e encerra", cmd.Process.Pid, l.Port), numbered("Ver console", "Jogadores", "Salvar", "Enviar aviso", "Comando do jogo", "Salvar e parar", "Salvar e reiniciar"), ask)
+			op := pickOptions("Servidor "+l.Mode, fmt.Sprintf("PID %d • TCP %d • Esc salva e encerra", cmd.Process.Pid, l.Port), numbered("Ver console", "Jogadores", "Salvar", "Enviar aviso", "Comando do jogo", "Salvar e parar", "Salvar e reiniciar"), ask, nil, true)
 			var line string
 			switch op {
 			case "1":

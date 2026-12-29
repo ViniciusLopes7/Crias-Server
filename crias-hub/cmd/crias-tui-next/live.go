@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/amethyst"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/instances"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/systembus"
 	"github.com/charmbracelet/x/ansi"
@@ -25,6 +25,7 @@ type liveState struct {
 	closed    bool
 }
 type liveModel struct {
+	color, classic       bool
 	help                 bool
 	menu                 *actionMenu
 	busyTicks            int
@@ -160,6 +161,8 @@ func (m liveModel) perform() tea.Msg {
 }
 func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := event.(type) {
+	case tea.MouseMsg:
+		return m.pointer(v)
 	case autoResult:
 		m.busy = false
 		m.automatic = ""
@@ -603,6 +606,10 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 func (m liveModel) View() tea.View {
+	if m.showOverview() {
+		f := m.overview()
+		return f.View()
+	}
 	if m.automatic != "" {
 		v := tea.NewView(fmt.Sprintf("Backup agendado • %s • %ds", m.automatic, m.busyTicks))
 		v.AltScreen = true
@@ -731,19 +738,17 @@ func (m liveModel) View() tea.View {
 	}
 	lines = lines[:min(len(lines), max(0, m.height-1))]
 	for i, l := range lines {
-		l = strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) || unicode.In(r, unicode.Cf) {
-				return ' '
-			}
-			return r
-		}, l)
+		l = amethyst.Clean(l)
 		lines[i] = ansi.Truncate(l, max(0, m.width-1), "")
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
+	if m.menu != nil || m.pending != "" || m.hostView != nil || m.help || m.graph {
+		v.MouseMode = amethyst.MouseMode()
+	}
 	return v
 }
-func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly bool, wizard packScreen, selected string) error {
+func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *instances.Proposal, hostOnly bool, wizard packScreen, selected string, start bool) error {
 	dir, err := os.MkdirTemp("", "hub-modrinth-")
 	if err != nil {
 		return err
@@ -751,12 +756,13 @@ func live(ctx context.Context, j *instances.Java, f instances.Fleet, proposal *i
 	defer os.RemoveAll(dir)
 	state := &liveState{java: j, downloads: dir}
 	model := liveModel{state: state, fleet: f, proposal: proposal, services: hostOnly, hostOnly: hostOnly, busy: hostOnly}
+	model.terminalOptions()
 	model.pack = wizard
 	if selected != "" {
 		for i, s := range f.Servers {
 			if s.ID == selected {
 				model.index = i
-				model.selectStart = true
+				model.selectStart = start
 				break
 			}
 		}

@@ -10,7 +10,7 @@ test "$(grep -Fc '>>> Crias Hub >>>' .bashrc)" = 1
 # Read the installed profile in a new interactive shell instead of sourcing it
 # in this script. Arch's default .bashrc returns early in noninteractive shells.
 bash -ic '[[ $(command -v hub) == "$HOME/.local/bin/hub" ]] && complete -p hub && hub version'
-"$hub" version | grep -E '^hub C03 RC6 [0-9a-f]{40}$'
+"$hub" version | grep -E '^hub C03 RC7-dev [0-9a-f]{40}$'
 if [[ "$1" == seed ]]; then
     mkdir -m700 "$data" "$data/vault"
     for id in alpha beta; do
@@ -44,4 +44,4 @@ done
 zip=$(jq -er .name "$data/archive.json")
 sha=$(jq -er .sha256 "$data/archive.json")
 "$hub" verify "$data/vault/$zip" "$sha" >/dev/null
-echo 'PASS: RC6 CLI, completion, worlds, settings and backup'
+echo 'PASS: RC7-dev CLI, completion, worlds, settings and backup'
