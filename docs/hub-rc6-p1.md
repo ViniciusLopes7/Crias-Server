@@ -1,6 +1,6 @@
 # RC6 · Jogos, backups e acesso remoto
 
-Este guia descreve a segunda rodada da RC6. Para a instalação do serviço Minecraft e a migração do Bash, veja [Rede e serviços](hub-rc6.md). O instalador publicado da RC5 ainda traz os menus anteriores.
+Este guia descreve a segunda rodada da RC6. A terceira acrescenta a [busca de ações](hub-rc6-p2.md). Para a instalação do serviço Minecraft e a migração do Bash, veja [Rede e serviços](hub-rc6.md). O instalador publicado da RC5 ainda traz os menus anteriores.
 
 Abra `hub` com a conta que instalou o programa. Use as setas e Enter. O menu mostra as confirmações necessárias. Os números abaixo indicam a sequência de opções desde a tela inicial.
 
