@@ -12,7 +12,7 @@ env:
   TAG: hub-c03-rc6
 jobs:
   prerelease:
-    if: github.repository == 'ViniciusLopes7/Crias-Server' && github.run_attempt == '1' && github.event.before == '7a646e14ce21f797724b710aae11ee44aa9cd0e4'
+    if: github.repository == 'ViniciusLopes7/Crias-Server' && github.run_attempt == '1' && github.event.before == 'd2e00f41d0c5434c149fa0e13d43233f28ecc203'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -60,10 +60,10 @@ jobs:
           export HOME="$RUNNER_TEMP/rc5-home"
           mkdir -m 700 "$HOME"
           cd "$HOME"
-          curl -fLsS --retry 4 -o rc5 https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc5/crias-install
-          echo "92a0977ed4697fcc76d486003049812556721a111b701416231c60d8d683edb4  rc5" | sha256sum -c -
-          chmod 700 rc5
-          ./rc5 -no-open
+          curl -fLsS --retry 4 -o crias-install https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc5/crias-install
+          echo "92a0977ed4697fcc76d486003049812556721a111b701416231c60d8d683edb4  crias-install" | sha256sum -c -
+          chmod 700 crias-install
+          ./crias-install -no-open
           sed 's/C03 RC6/C03 RC5/g; s/PASS: RC6/PASS: RC5/g' "$GITHUB_WORKSPACE/tests/qemu/hub-cli.sh" > rc5-seed.sh
           bash rc5-seed.sh seed
           "$RUNNER_TEMP/candidate/crias-install" -update -no-open
