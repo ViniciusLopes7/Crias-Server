@@ -14,10 +14,48 @@ func button(id, label string) amethyst.Button { return amethyst.Button{ID: id, L
 // Draw and hit-test the same frame. Never place a commit action in a mouse region.
 func (m liveModel) subframe() (amethyst.Frame, bool) {
 	f := amethyst.Frame{Width: min(112, m.width-1), Color: m.color}
-	if m.classic || m.busy || m.width < 64 || m.height < 17 || m.menu != nil || m.help || m.hostView != nil || m.services || m.automatic != "" || m.pending != "" {
+	if m.classic || m.busy || m.width < 64 || m.height < 17 || m.menu != nil || m.help || m.hostView != nil || m.services || m.automatic != "" {
 		return f, false
 	}
+	if m.pending != "" {
+		switch m.pending {
+		case "start", "stop", "backup", "rollback", "quit":
+			if len(m.fleet.Servers) == 0 {
+				return f, false
+			}
+			s := m.fleet.Servers[m.index]
+			notice, hint := m.confirmationText()
+			f.Text(" ◆ Minecraft   /   Revisão")
+			f.Buttons("", button("back", "Esc Cancelar"))
+			if m.pending == "quit" {
+				f.Text(fmt.Sprintf(" Instâncias ativas   %d", len(m.fleet.Running)))
+			} else {
+				f.Text(" Instância   " + s.ID + "   ·   Mundo   " + s.World)
+			}
+			if m.pending == "rollback" {
+				notice = append(notice, "Geração atual   "+m.rollbackFrom, "Backup          "+m.state.java.Store.Entries[s.ID].Rollback)
+			}
+			f.Box("Confirmação", append(notice, hint)...)
+			f.Text(" Enter confirma  ·  Esc cancela")
+			return f, true
+		default:
+			return f, false
+		}
+	}
+	if m.pack.step != "" {
+		m.packFrame(&f)
+		return f, true
+	}
+	if len(m.fleet.Servers) == 0 {
+		f.Text(" ◆ Minecraft")
+		f.Box("Catálogo local", "Nenhuma instância cadastrada", m.msg)
+		f.Buttons("", button("install", "I Instalar"), button("host", "F6 Host"), button("exit", "Q Sair"))
+		return f, true
+	}
 	switch m.edit.mode {
+	case "f":
+		lines := m.diagnosticLines()
+		m.reportFrame(&f, "Diagnóstico · "+m.edit.before.ID, lines, m.edit.offset)
 	case "e", "a", "j", "p":
 		if m.edit.reviewing && m.edit.mode == "p" {
 			return f, false
@@ -120,7 +158,7 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 	id := ""
 	switch c := v.(type) {
 	case tea.MouseWheelMsg:
-		if m.panel.kind == "console" || m.panel.confirm || m.edit.reviewing {
+		if m.pending != "" || m.panel.kind == "console" || m.panel.confirm || m.edit.reviewing {
 			return m, nil
 		}
 		if c.Button == tea.MouseWheelUp {
@@ -135,6 +173,16 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 	}
 	key := func(code rune) (tea.Model, tea.Cmd) { return m.Update(tea.KeyPressMsg{Code: code}) }
 	switch id {
+	case "install":
+		return key('i')
+	case "host":
+		return key(tea.KeyF6)
+	case "exit":
+		return key('q')
+	case "pgdown":
+		return key(tea.KeyPgDown)
+	case "pgup":
+		return key(tea.KeyPgUp)
 	case "back":
 		return key(tea.KeyEsc)
 	case "up":
@@ -157,9 +205,17 @@ func (m liveModel) subPointer(f amethyst.Frame, v tea.MouseMsg) (tea.Model, tea.
 		m.edit.cursor = 3
 		m.msg = ""
 	default:
+		if m.pack.step != "" {
+			return m.packPointer(id)
+		}
 		if i, err := strconv.Atoi(id); err == nil && i >= 0 && i < len(m.edit.labels()) {
 			m.edit.cursor = i
 		}
 	}
 	return m, nil
+}
+
+func (m liveModel) diagnosticLines() []string {
+	lines := m.settingsLines()
+	return wrapReport(lines[2:len(lines)-1], min(m.width-1, 112))
 }

@@ -52,6 +52,27 @@ Escolha uma instância em **Servidores** e clique em **Abrir painel**. Confira o
 
 Pare as JVMs locais antes de alterar perfil, propriedades, retenção ou restaurar uma cópia. Nos formulários, a roda muda o campo selecionado. O botão direito equivale a **Esc**. Em revisões de console e restauração, o primeiro **Esc** cancela a confirmação e o segundo fecha o painel.
 
+## Instalar ou atualizar um modpack
+
+No painel do Minecraft, **Tab → Ações** abre a busca. Digite parte do nome da ação, clique no resultado ou pressione **Enter**. Para criar, atualizar ou reverter uma instância, pare primeiro as JVMs locais.
+
+### Criar uma instância
+
+1. Escolha **Instalar instância** ou pressione **I**. Digite um ID como `survival-2`.
+2. Para usar um pacote, selecione **MRPack / Modrinth**. Digite ou cole o caminho de um arquivo `.mrpack` ou uma referência como `modrinth:slug@versão`. **F4** alterna os mods opcionais do servidor. Para um servidor limpo, selecione Vanilla, Fabric, Quilt, Forge ou NeoForge e informe a versão do Minecraft.
+3. Em **F3 Avançado**, escolha porta ou heap e use os botões de ajuste. **Enter** volta à origem. **Esc** cancela o assistente inteiro.
+4. Clique em **Revisar**. Confira o pacote, a versão do Minecraft, o Java, os limites e as somas de verificação. Se houver sugestão de Java, **J** alterna a seleção. Quando disponível, **F5** propõe recursos para um pacote grande.
+5. Leia a [EULA do Minecraft](https://aka.ms/MinecraftEULA). Se concordar, pressione **E** e depois **Enter** para confirmar. Alterar a escolha do Java ou aplicar a sugestão de recursos exige novo aceite.
+
+O Hub separa o texto do pacote da versão do servidor limpo enquanto você troca a origem. **Ctrl+U** limpa o campo. Terminais com suporte à colagem delimitada aceitam uma linha por vez.
+
+### Conferir uma atualização
+
+- **H · Versões** mostra o pacote, a geração ativa e quantos backups existem. Quando há gerações anteriores, **H · Histórico** lista os identificadores, começando pelo mais recente.
+- **U · Atualizar** abre a origem do novo pacote. Depois da verificação, escolha **D · Mudanças** para consultar adições, remoções, configurações locais, avisos e espaço estimado. Use a roda ou **PgUp/PgDown**. **Esc** retorna à revisão. A lista de mudanças não aplica a atualização.
+- **V · Reverter** só aparece em Versões quando há um backup de retorno. Confira os identificadores antes de confirmar. **A reversão também restaura o mundo anterior à atualização.** Se quiser preservar o progresso mais recente, crie outro backup antes.
+- **F · Diagnóstico local** verifica Java, inicialização, EULA, propriedades, portas, disco, RAM e CPU. Role a lista para ler os problemas completos. As verificações de serviços ficam em outra ação.
+
 ## Compatibilidade e limites
 
 - Em terminais pequenos, amplie a janela ou use F2 na tela inicial. Ações ocultas ficam bloqueadas ao reduzir o painel.
@@ -67,6 +88,6 @@ Na raiz do repositório, com pelo menos 3200 MiB de RAM detectável, Bash, jq, P
 python3 tests/hub-rc7-pty.py /caminho/para/crias-install
 ```
 
-O teste usa um HOME temporário, cria duas instâncias de exemplo, envia eventos de mouse e teclado, edita a segunda instância, verifica o cancelamento e o conflito de edição, salva e remove a reserva personalizada, cancela a partida e o backup, redimensiona o terminal de 64×17 para 38×10 e 80×24 e verifica o modo clássico e os dados de teste.
+O teste usa um HOME temporário, cria duas instâncias de exemplo, envia eventos de mouse e teclado, edita a segunda instância, verifica o cancelamento e o conflito de edição, salva e remove a reserva personalizada, confere versões e diagnóstico, cancela os assistentes de instalação e atualização, cancela a partida e o backup, redimensiona o terminal de 64×17 para 38×10 e 80×24 e verifica o modo clássico e os dados de teste.
 
 Na primeira rodada local também foi testada a atualização de uma compilação da RC6 para RC7-dev com dados de exemplo. Ainda falta validar a operação com jogo em execução, o Arch com systemd e a homologação em QEMU.

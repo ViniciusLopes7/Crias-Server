@@ -113,6 +113,9 @@ func (m liveModel) settingsKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.runSettings
 	}
 	if w.mode == "f" {
+		if !m.classic {
+			w.offset = scrollReport(k, w.offset, len(m.diagnosticLines()), m.pageSize())
+		}
 		return m, nil
 	}
 	if w.reviewing {

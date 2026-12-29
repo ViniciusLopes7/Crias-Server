@@ -161,6 +161,16 @@ func (m liveModel) perform() tea.Msg {
 }
 func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := event.(type) {
+	case tea.PasteMsg:
+		if !m.busy && m.width >= 64 && m.height >= 17 && (m.pack.step == "id" || m.pack.step == "file") {
+			if printable(v.Content) != v.Content || amethyst.Clean(v.Content) != v.Content || len(m.pack.input)+len(v.Content) > 4096 {
+				m.msg = "Cole uma única linha de até 4096 bytes."
+			} else {
+				m.pack.input += v.Content
+				m.msg = ""
+			}
+		}
+		return m, nil
 	case tea.MouseMsg:
 		return m.pointer(v)
 	case autoResult:
@@ -309,6 +319,7 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.edit.plan = instances.Retention{}
 		}
 		m.width, m.height = v.Width, v.Height
+		m.reflowChanges()
 		if !m.busy {
 			m.pending = ""
 			if m.selectStart && m.width >= 64 && m.height >= 17 {
@@ -606,6 +617,10 @@ func (m liveModel) Update(event tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 func (m liveModel) View() tea.View {
+	if !m.classic && !m.busy && m.menu != nil && m.width >= 64 && m.height >= 17 {
+		f := m.actionsFrame()
+		return f.View()
+	}
 	if f, ok := m.subframe(); ok {
 		return f.View()
 	}
@@ -664,31 +679,8 @@ func (m liveModel) View() tea.View {
 		}
 		s := m.fleet.Servers[m.index]
 		lines = append(lines, "", s.Name+" | mundo "+s.World, "")
-		hint := m.msg
-		if !m.busy {
-			switch m.pending {
-			case "start":
-				hint = "Iniciar " + s.ID + "?"
-				if m.fleet.Mode == instances.Exclusive {
-					for old := range m.fleet.Running {
-						lines = append(lines, "Salvar e parar "+old)
-						hint = "Depois iniciar " + s.ID + "?"
-					}
-				}
-			case "stop":
-				hint = "Salvar e parar " + s.ID + "?"
-			case "rollback":
-				lines = append(lines, "O mundo também volta ao backup pré-atualização.")
-				hint = "Reverter " + s.ID + "?"
-			case "backup":
-				hint = "Criar backup de " + s.ID + "?"
-				if m.fleet.Running[s.ID] {
-					lines = append(lines, "Pausa temporária do salvamento automático.")
-				}
-			case "quit":
-				hint = "Salvar e parar todos antes de sair?"
-			}
-		}
+		notice, hint := m.confirmationText()
+		lines = append(lines, notice...)
 		lines = append(lines, hint)
 		if !m.busy && m.pending != "" {
 			lines = append(lines, "Enter confirma  |  Esc cancela")
@@ -797,4 +789,36 @@ func (m liveModel) runAutomatic() tea.Msg {
 		return autoResult("Falha em " + id + " | " + err.Error())
 	}
 	return autoResult("Backup agendado concluído | " + id)
+}
+
+func (m liveModel) confirmationText() ([]string, string) {
+	s := m.fleet.Servers[m.index]
+	var lines []string
+	hint := m.msg
+	if !m.busy {
+		switch m.pending {
+		case "start":
+			hint = "Iniciar " + s.ID + "?"
+			if m.fleet.Mode == instances.Exclusive {
+				for old := range m.fleet.Running {
+					lines = append(lines, "Salvar e parar "+old)
+					hint = "Depois iniciar " + s.ID + "?"
+				}
+			}
+		case "stop":
+			hint = "Salvar e parar " + s.ID + "?"
+		case "rollback":
+			lines = append(lines, "O mundo também volta ao backup pré-atualização.")
+			hint = "Reverter " + s.ID + "?"
+		case "backup":
+			hint = "Criar backup de " + s.ID + "?"
+			if m.fleet.Running[s.ID] {
+				lines = append(lines, "Pausa temporária do salvamento automático.")
+			}
+		case "quit":
+			hint = "Salvar e parar todos antes de sair?"
+		}
+	}
+
+	return lines, hint
 }

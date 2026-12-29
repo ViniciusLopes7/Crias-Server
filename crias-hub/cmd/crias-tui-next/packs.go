@@ -17,6 +17,7 @@ import (
 )
 
 type packScreen struct {
+	lines                []string
 	guided               bool
 	source, field        int
 	optional             bool
@@ -33,29 +34,39 @@ type reviewed struct {
 	err  error
 }
 
+func (w *packScreen) selectSource(n int) {
+	if w.source == 0 {
+		w.packInput = w.input
+	} else {
+		w.baseInput = w.input
+	}
+	w.source = n
+	if n == 0 {
+		w.input = w.packInput
+	} else {
+		w.input = w.baseInput
+	}
+}
+
 func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := v.String()
-	if m.pack.step == "details" {
+	if m.pack.step == "history" || m.pack.step == "details" {
 		w := &m.pack
-		page := max(1, m.height-4)
-		last := max(0, len(w.plan.details)-page)
+		back, shortcut := "review", "d"
+		if w.step == "history" {
+			back, shortcut = "versions", "h"
+		}
 		switch k {
-		case "d", "esc":
-			w.step = "review"
-		case "down", "j":
-			w.offset = min(last, w.offset+1)
-		case "up", "k":
-			w.offset = max(0, w.offset-1)
-		case "pgdown":
-			w.offset = min(last, w.offset+page)
-		case "pgup":
-			w.offset = max(0, w.offset-page)
-		case "home":
+		case shortcut, "esc":
+			w.step = back
+			w.lines = nil
 			w.offset = 0
-		case "end":
-			w.offset = last
 		case "ctrl+c":
 			m.pack = packScreen{}
+		default:
+			if m.width >= 64 && m.height >= 17 {
+				w.offset = scrollReport(k, w.offset, len(w.lines), m.pageSize())
+			}
 		}
 		return m, nil
 	}
@@ -72,6 +83,17 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "advanced":
 		w.adjust(k)
 	case "versions":
+		if !m.classic && k == "h" {
+			history := m.state.java.Store.Entries[w.spec.ID].History
+			if len(history) > 0 {
+				w.step = "history"
+				w.offset = 0
+				w.lines = nil
+				for i := len(history) - 1; i >= 0; i-- {
+					w.lines = append(w.lines, fmt.Sprintf("%4d   %s", i+1, history[i]))
+				}
+			}
+		}
 		return m, nil
 	case "review":
 		if k == "f5" && w.guided && w.current == "" && w.plan.report != nil && w.plan.report.Downloads >= 100 {
@@ -94,6 +116,7 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if k == "d" && len(w.plan.details) > 0 {
 			w.step = "details"
 			w.offset = 0
+			m.reflowChanges()
 			return m, nil
 		}
 		if k == "j" && w.current == "" && w.review.Java.Suggested != nil {
@@ -103,6 +126,8 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				w.review.Spec.JavaMajor = 0
 				w.review.Spec.JavaLayout = ""
 			}
+			w.review.Accept = false
+			m.msg = "Java alterado. Revise e aceite a EULA."
 			return m, nil
 		}
 		if k == "e" {
@@ -133,21 +158,11 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if w.step == "file" && w.current == "" {
 			switch k {
 			case "left", "right":
-				if w.source == 0 {
-					w.packInput = w.input
-				} else {
-					w.baseInput = w.input
-				}
 				d := 1
 				if k == "left" {
 					d = -1
 				}
-				w.source = (w.source + len(sources) + d) % len(sources)
-				if w.source == 0 {
-					w.input = w.packInput
-				} else {
-					w.input = w.baseInput
-				}
+				w.selectSource((w.source + len(sources) + d) % len(sources))
 				return m, nil
 			case "f3":
 				w.step = "advanced"
@@ -180,6 +195,8 @@ func (m liveModel) packKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			m.busy = true
 			return m, m.reviewPack(nil)
+		case "ctrl+u":
+			w.input = ""
 		case "backspace":
 			_, n := utf8.DecodeLastRuneInString(w.input)
 			w.input = w.input[:len(w.input)-n]

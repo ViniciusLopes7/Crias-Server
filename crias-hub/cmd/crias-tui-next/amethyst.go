@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/amethyst"
@@ -64,10 +65,28 @@ func (m liveModel) pointer(v tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 	key := func(code rune) (tea.Model, tea.Cmd) { return m.Update(tea.KeyPressMsg{Code: code}) }
 	if c, ok := v.(tea.MouseClickMsg); ok && c.Button == tea.MouseRight {
-		if m.panel.kind != "" || m.edit.mode != "" || m.pending != "" || m.menu != nil || m.help || m.hostView != nil || m.graph {
+		if m.pack.step != "" || m.panel.kind != "" || m.edit.mode != "" || m.pending != "" || m.menu != nil || m.help || m.hostView != nil || m.graph {
 			return key(tea.KeyEsc)
 		}
 		return m, nil
+	}
+	if m.menu != nil {
+		if c, ok := v.(tea.MouseClickMsg); ok && c.Button == tea.MouseLeft {
+			f := m.actionsFrame()
+			id := f.Hit(c.X, c.Y)
+			switch id {
+			case "back":
+				return key(tea.KeyEsc)
+			case "clear":
+				m.menu = &actionMenu{}
+				return m, nil
+			}
+			if index, err := strconv.Atoi(id); err == nil {
+				m.menu.index = index
+				return key(tea.KeyEnter)
+			}
+			return m, nil
+		}
 	}
 	if f, ok := m.subframe(); ok {
 		return m.subPointer(f, v)
@@ -85,16 +104,6 @@ func (m liveModel) pointer(v tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 	case tea.MouseClickMsg:
 		if c.Button != tea.MouseLeft || c.X < 0 || c.X >= m.width-1 {
-			return m, nil
-		}
-		if m.menu != nil {
-			n := len(m.matches())
-			row := c.Y - 3
-			start := m.menuStart(n)
-			if row >= 0 && row < m.height-7 && start+row < n {
-				m.menu.index = start + row
-				return key(tea.KeyEnter)
-			}
 			return m, nil
 		}
 		f := m.overview()
@@ -122,4 +131,29 @@ func (m *liveModel) terminalOptions() {
 	_, plain := os.LookupEnv("NO_COLOR")
 	m.color = !plain
 	m.classic = os.Getenv("HUB_UI") == "classic"
+}
+
+func (m liveModel) actionsFrame() amethyst.Frame {
+	f := amethyst.Frame{Width: min(m.width-1, 112), Color: m.color, Focus: strconv.Itoa(m.menu.index)}
+	title := "Minecraft"
+	if m.services {
+		title = "Serviços"
+	}
+	if len(m.fleet.Servers) > 0 {
+		title += "  /  " + m.fleet.Servers[m.index].ID
+	}
+	f.Text(" ◆ Ações  /  " + title)
+	f.Text(" Buscar • " + m.menu.query)
+	f.Text("")
+	found := m.matches()
+	start := m.menuStart(len(found))
+	if len(found) == 0 {
+		f.Text(" Nenhuma ação encontrada. Ctrl+U limpa a busca.")
+	}
+	for i := start; i < min(len(found), start+m.height-7); i++ {
+		f.Buttons("", button(strconv.Itoa(i), fmt.Sprintf("%-6s %s", found[i].key, found[i].label)))
+	}
+	f.Text(fmt.Sprintf(" %d/%d   ↑↓ escolher · Enter abrir · digite para filtrar", min(m.menu.index+1, len(found)), len(found)))
+	f.Buttons("", button("clear", "Ctrl+U Limpar"), button("back", "Esc Voltar"))
+	return f
 }
