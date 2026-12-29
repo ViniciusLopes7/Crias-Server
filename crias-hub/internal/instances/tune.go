@@ -14,6 +14,7 @@ import (
 )
 
 type Hardware struct {
+	CustomReserveMiB                                   int `json:"customReserveMiB,omitempty"`
 	MemoryMiB, CPUPercent                              int
 	CgroupV2                                           bool
 	Tier                                               string
@@ -22,7 +23,11 @@ type Hardware struct {
 }
 
 func DetectHardware() (Hardware, error) {
-	return detectHardware(os.DirFS("/"), runtime.NumCPU())
+	h, err := detectHardware(os.DirFS("/"), runtime.NumCPU())
+	if err == nil {
+		h.CustomReserveMiB, err = readReserve()
+	}
+	return h, err
 }
 
 func detectHardware(root fs.FS, cores int) (Hardware, error) {
@@ -38,7 +43,12 @@ type ResourceReport struct {
 }
 
 func Resources() (ResourceReport, error) {
-	return resources(os.DirFS("/"), runtime.NumCPU())
+	r, err := resources(os.DirFS("/"), runtime.NumCPU())
+	if err == nil {
+		r.CustomReserveMiB, err = readReserve()
+		r.GameBudgetMiB = r.GameBudget()
+	}
+	return r, err
 }
 func resources(root fs.FS, cores int) (ResourceReport, error) {
 	var r ResourceReport
@@ -50,7 +60,10 @@ func resources(root fs.FS, cores int) (ResourceReport, error) {
 
 // Keep stored profile limits independent of short-lived boot and JVM load.
 // On larger dedicated hosts cap the baseline, not the measured usage.
-func (h Hardware) HostReserve() int { return min(h.MemoryMiB, 1024, max(512, h.MemoryMiB/10)) }
+func (h Hardware) HostReserve() int {
+	return min(h.MemoryMiB, max(h.BaseReserve(), h.CustomReserveMiB))
+}
+func (h Hardware) BaseReserve() int { return min(h.MemoryMiB, 1024, max(512, h.MemoryMiB/10)) }
 func (h Hardware) GameBudget() int  { return max(0, h.MemoryMiB-h.HostReserve()) }
 func (h Hardware) StartMargin() int { return min(512, max(256, h.MemoryMiB/32)) }
 

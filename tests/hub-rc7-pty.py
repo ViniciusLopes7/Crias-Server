@@ -1,4 +1,5 @@
 """Exercise the installed RC7 dashboard in an isolated home (requires pexpect)."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -42,6 +43,67 @@ def check(home, env):
         click(3, 3)
         see("Amethyst Grafite")
         see("beta")
+        registry = home / ".local/share/crias-hub/instances/registry.json"
+        reserve = home / ".config/crias-hub/reserve-mib"
+        before = json.loads(registry.read_text())
+        key("r")
+        see("Antes da alteração")
+        key("1536")
+        key("\t")
+        key("768")
+        key("\r")
+        see("Confirmar alteração?")
+        key("\x1b")
+        see("Revisar")
+        key("\x1b")
+        see("Amethyst Grafite")
+        assert before == json.loads(registry.read_text())
+        click(30, 8)
+        see("Antes da alteração")
+        key("1536")
+        key("\t")
+        key("768")
+        key("\r")
+        see("Confirmar alteração?")
+        key("\r")
+        see("Amethyst Grafite")
+        after = json.loads(registry.read_text())
+        assert after["instances"]["alpha"] == before["instances"]["alpha"]
+        beta = after["instances"]["beta"]["server"]
+        assert (beta["Limit"], beta["Heap"]) == (1536, 768)
+        key("r")
+        see("Antes da alteração")
+        key("1792")
+        key("\r")
+        see("Confirmar alteração?")
+        # Simulate another client changing the catalog during review.
+        beta["Name"] = "Updated"
+        registry.write_text(json.dumps(after))
+        key("\r")
+        see("catálogo mudou")
+        key("\r")
+        see("Amethyst Grafite")
+        assert json.loads(registry.read_text()) == after
+        click(48, 1)
+        see("recursos detectados")
+        key("r")
+        see("Antes da alteração")
+        key("1152")
+        key("\r")
+        see("Confirmar alteração?")
+        key("\r")
+        see("Amethyst Grafite")
+        assert reserve.read_text().strip() == "1152"
+        key("r")
+        see("Atual  1152 MiB")
+        key("0")
+        key("\r")
+        see("Confirmar alteração?")
+        key("\r")
+        see("Amethyst Grafite")
+        assert not reserve.exists()
+        click(5, 1)
+        see("Abrir painel")
         key("\r")
         see("2/2  beta")
         see("Enter Iniciar")

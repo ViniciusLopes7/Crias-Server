@@ -222,6 +222,8 @@ func welcome(args []string) error {
 		switch choice {
 		case "refresh":
 			err = nil
+		case "ram":
+			err = dash.editMemory(*root)
 		case "proc":
 			err = processMenu(ask)
 		case "open":

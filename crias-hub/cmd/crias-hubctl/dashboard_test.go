@@ -43,7 +43,7 @@ func TestDashboardGeometry(t *testing.T) {
 						next, cmd := m.Update(tea.MouseClickMsg{X: x, Y: r.Y, Button: tea.MouseLeft})
 						got := next.(dashboard)
 						if r.ID == "games" || r.ID == "host" {
-							if got.system != (r.ID == "host") || cmd != nil {
+							if got.system != (r.ID == "host") || (cmd != nil) != got.system {
 								t.Fatal(r)
 							}
 						} else if got.answer != r.ID || cmd == nil {

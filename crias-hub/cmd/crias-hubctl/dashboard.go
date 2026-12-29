@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/metrics"
 	"os"
 	"path/filepath"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/ViniciusLopes7/Crias-Server/crias-hub/internal/amethyst"
@@ -12,6 +14,10 @@ import (
 )
 
 type dashboard struct {
+	root                    string
+	cpu                     metrics.CPUCollector
+	usage, disk             string
+	pending, stale          bool
 	width, height           int
 	system, color           bool
 	focus, selected, answer string
@@ -24,6 +30,10 @@ type dashboard struct {
 
 func (m *dashboard) load(root string, h instances.ResourceReport) {
 	m.host = h
+	m.root = root
+	m.pending = false
+	m.stale = false
+	m.sample()
 	m.catalog = nil
 	m.problem = ""
 	m.backups = nil
@@ -60,7 +70,25 @@ func (m dashboard) selectedServer() (instances.Server, bool) {
 	}
 	return instances.Server{}, false
 }
-func (m dashboard) Init() tea.Cmd { return nil }
+
+type dashboardTick struct{}
+
+func (m *dashboard) sample() {
+	now := time.Now()
+	m.usage, m.disk = "…", "n/d"
+	if v := m.cpu.Read(os.DirFS("/proc"), now); v.Diagnostic(metrics.Percent) == metrics.Available {
+		m.usage = fmt.Sprintf("%.1f%%", v.Value)
+	}
+	if d := metrics.Space(m.root, now); d.Available.Diagnostic(metrics.Bytes) == metrics.Available {
+		m.disk = fmt.Sprintf("%.1f GiB livres", d.Available.Value/(1<<30))
+	}
+}
+func (m dashboard) Init() tea.Cmd {
+	if !m.system {
+		return nil
+	}
+	return tea.Tick(2*time.Second, func(time.Time) tea.Msg { return dashboardTick{} })
+}
 func (m dashboard) frame() amethyst.Frame {
 	f := amethyst.Frame{Width: max(0, min(112, m.width-1)), Color: m.color, Focus: m.focus}
 	if m.width < 64 || m.height < 17 {
@@ -82,13 +110,18 @@ func (m dashboard) frame() amethyst.Frame {
 	space()
 	if m.system {
 		h := m.host
-		f.Box("Notebook · recursos detectados",
+		title := "Notebook · recursos detectados"
+		if m.stale {
+			title = "Amostra anterior · falha ao atualizar RAM"
+		}
+		f.Box(title,
 			fmt.Sprintf("RAM total     %6d MiB     Disponível     %6d MiB", h.MemoryMiB, h.AvailableMiB),
-			fmt.Sprintf("Reserva base  %6d MiB     Margem inicial %6d MiB", h.HostReserve(), h.StartMargin()),
+			fmt.Sprintf("Reserva       %6d MiB     Margem inicial %6d MiB", h.HostReserve(), h.StartMargin()),
 			fmt.Sprintf("Jogos         %6d MiB     Para partida  %6d MiB", h.GameBudgetMiB, h.StartBudget()),
-			fmt.Sprintf("CPU disponível  %d%%   ·   100%% por núcleo", h.CPUPercent))
+			fmt.Sprintf("CPU host %s  ·  Disco do Hub %s", m.usage, m.disk))
 		space()
 		f.Buttons("", b("7", "7 Monitor"), b("proc", "P Processos"), b("4", "4 Recursos"))
+		f.Buttons("", b("ram", "R Reserva de RAM"))
 		f.Buttons("", b("8", "8 Rede e serviços"), b("6", "6 Auditoria"), b("5", "5 Limpeza"))
 	} else if s, ok := m.selectedServer(); ok {
 		f.Buttons("", b("choose", "S "+s.ID+" ▾"), b("new", "+ Novo / outro jogo"))
@@ -98,7 +131,7 @@ func (m dashboard) frame() amethyst.Frame {
 			fmt.Sprintf("RAM planejada  %d MiB   ·   Heap  %d MiB", s.Limit, s.Heap),
 			fmt.Sprintf("CPU  %d%%   ·   Java %s   ·   Backups %d", s.CPU, amethyst.JavaLabel(s.JavaLabel()), m.backups[s.ID]))
 		space()
-		f.Buttons("", b("open", "Abrir painel"), b("8", "Rede e serviços"))
+		f.Buttons("", b("open", "Abrir painel"), b("ram", "R Editar RAM"), b("8", "Rede e serviços"))
 	} else {
 		msg := "Nenhum Minecraft no catálogo local."
 		if m.problem != "" {
@@ -133,6 +166,17 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	id := ""
 	delta := 0
 	switch v := msg.(type) {
+	case dashboardTick:
+		m.pending = m.system
+		if m.system {
+			m.sample()
+			h, err := instances.Resources()
+			m.stale = err != nil
+			if err == nil {
+				m.host = h
+			}
+		}
+		return m, m.Init()
 	case tea.WindowSizeMsg:
 		m.width, m.height = v.Width, v.Height
 		m.query = ""
@@ -201,6 +245,12 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if m.width >= 64 && m.height >= 17 {
 				m.query = "s"
 			}
+		case "r":
+			if m.system || len(m.catalog) > 0 {
+				id = "ram"
+			} else if m.width >= 64 && m.height >= 17 {
+				m.query = "r"
+			}
 		case "p":
 			if m.system {
 				id = "proc"
@@ -232,6 +282,10 @@ func (m dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case "games", "host":
 		m.system = id == "host"
 		m.defaultFocus()
+		if m.system && !m.pending {
+			m.pending = true
+			return m, m.Init()
+		}
 		return m, nil
 	default:
 		m.answer = id
@@ -252,6 +306,7 @@ func (m *dashboard) choose(root string, h instances.ResourceReport, ask func(str
 	m.color = !plain
 	for {
 		m.defaultFocus()
+		m.pending = m.system
 		out, err := tea.NewProgram(*m).Run()
 		if err != nil {
 			return "", err
