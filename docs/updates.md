@@ -12,7 +12,11 @@
 
 ## Trocar o Hub
 
-Feche as sessões locais e guarde uma cópia externa do catálogo. Use a mesma conta e a mesma raiz da instalação original. Baixe os arquivos da versão escolhida em uma pasta nova. Para passar da RC6 à RC7, baixe `crias-install` e `crias-install.sha256` na [pré-release RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7). Na RC6, abra `hub`, escolha **9 → Atualizar pelo GitHub**, selecione **hub-c03-rc7** e confira a revisão antes de confirmar. Se atualizar pelo menu, basta reabrir o Hub.
+Feche as sessões locais e guarde uma cópia externa do catálogo. Use a mesma conta e a mesma raiz da instalação original. Para passar da RC6 à RC7, escolha um dos métodos.
+
+- **Pelo painel** · Abra `hub`, escolha **9 → Atualizar pelo GitHub**, selecione **hub-c03-rc7** e confira a revisão antes de confirmar. Reabra o Hub.
+- **Pelo comando curto** · Use o [instalador rápido](../README.md#instalar-a-rc7-por-download) em um terminal interativo na instalação padrão. Digite `atualizar` para confirmar ou pressione Enter para cancelar.
+- **Manualmente** · Baixe `crias-install` e `crias-install.sha256` na [pré-release RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) em uma pasta nova. Siga o bloco abaixo.
 
 Na pasta que contém o novo instalador e sua soma, execute apenas se confiar na origem.
 

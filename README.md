@@ -4,11 +4,20 @@ O **Crias Hub** é um painel de terminal para administrar Minecraft e Terraria e
 
 ## Instalar a RC7 por download
 
-A [pré-release C03 RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) inclui os dois binários para Linux x86-64. Depois da instalação, digite `hub` para abrir o [Amethyst Grafite](docs/hub-rc7.md). Use o mouse ou o teclado para alternar entre **Servidores** e **Sistema**. A instalação pelo pacote dispensa Git e Go.
+No Arch Linux x86-64, com Bash, curl e sha256sum, execute como usuário comum, **sem sudo**. Se já usa o Hub, feche os jogos locais e guarde uma cópia externa dos dados antes de atualizar.
 
-**Já usa o Hub?** Faça uma cópia externa dos mundos e das configurações antes de testar. No Hub Go, siga o [roteiro de atualização](docs/updates.md). Para trazer um servidor Bash, escolha **8 → Migrar Minecraft do Bash** e [revise os dados antes de copiar](docs/hub-rc6.md). A instalação por si só mantém os mundos antigos separados.
+```sh
+curl -fsSL https://viniciuslopes7.github.io/Crias-Server | bash
+```
 
-Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu diretório pessoal, baixa o instalador e confere a soma antes de abrir o assistente.
+O comando executa o [script do projeto](https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html), baixa a [pré-release RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) e compara o SHA-256 do instalador com o valor fixado no script. Na primeira instalação, abre o assistente do [Amethyst Grafite](docs/hub-rc7.md). Depois, abra um novo terminal e digite **`hub`**.
+
+O destino padrão é `~/.local/share/crias-hub`. Quem já usa a RC6 nesse destino pode confirmar a atualização digitando `atualizar`. Se a mesma RC7 já estiver instalada, o comando preserva a instalação. Para outra pasta, use o [roteiro de atualização](docs/updates.md). Para migrar do Bash, consulte [Rede e serviços](docs/hub-rc6.md).
+
+<details>
+<summary>Prefiro baixar e conferir o instalador manualmente</summary>
+
+Em uma instalação nova, use uma conta comum e execute o bloco abaixo.
 
 ```sh
 (
@@ -23,7 +32,9 @@ Use uma conta comum com `curl` e `sha256sum`. O comando cria uma pasta em seu di
 )
 ```
 
-Abra um novo terminal e digite `hub` em minúsculas. A opção **9** reúne as ferramentas por categoria. O destino padrão é `~/.local/share/crias-hub`. No assistente, escolha **1** para Minecraft ou **3** para Terraria. As alterações administrativas pedem confirmação própria. [Acompanhe a primeira instalação](docs/tutorial.md).
+</details>
+
+No Amethyst, use **F2** para ver a lista de áreas ou **9** para abrir as ferramentas. [Acompanhe a primeira instalação](docs/tutorial.md).
 
 Para consultar a versão anterior, veja a [pré-release RC6](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc6). A [homologação da RC7 no Arch](docs/hub-rc7.md#p5--homologação-em-29-de-dezembro-de-2026) descreve os testes e os limites desta versão.
 
