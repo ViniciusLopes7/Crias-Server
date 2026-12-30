@@ -77,12 +77,27 @@ crias_rc7() (
     expected='hub C03 RC7 be96a885bb9643d7d9eaca99d06fc3aa246c4b39'
     sha='5b9521aa1b7ae3e7a748bb4119c85396c2fc600353728a3b23ee06ef5b4b1596'
     url='https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc7/crias-install'
-    args=(-no-open)
+    ctl="$root/native/bin/crias-hubctl"
+    # A RC7 avisa quando o registro do shell falha, mas retorna zero.
+    # Execute essa etapa separadamente para observar o resultado real.
+    register_rc7() {
+        [[ -x "$ctl" && -x "$root/native/bin/crias-tui-next" ]] &&
+            "$ctl" native-status -root "$root" >/dev/null ||
+            fail 'Instalação incompleta ou alterada. Confira os arquivos do Hub antes de continuar.'
+        "$ctl" hub shell install ||
+            fail 'Integração do terminal incompleta. Confira o erro acima e repita a instalação para tentar o registro novamente.'
+        [[ "$(readlink "$hub")" == "$ctl" ]] &&
+            current=$("$hub" version) && [[ "$current" == "$expected" ]] ||
+            fail 'Confira o registro do comando hub e a versão instalada.'
+    }
+    fresh=true
+    args=(-no-open -no-shell)
     if [[ -e "$hub" || -L "$hub" ]]; then
         [[ "$(readlink "$hub")" == "$root/native/bin/crias-hubctl" && -x "$hub" ]] ||
             fail 'Já existe outro hub ou uma instalação personalizada. Use o atualizador dessa instalação.'
         current=$("$hub" version) || fail 'Não consegui identificar a instalação existente.'
         if [[ "$current" == "$expected" ]]; then
+            register_rc7
             echo 'RC7 já instalada. Digite hub em um novo terminal.'
             exit 0
         fi
@@ -93,7 +108,17 @@ crias_rc7() (
         echo 'Feche os jogos locais e guarde uma cópia externa dos dados.'
         read -r -p 'Digite atualizar para instalar a RC7 ou Enter para cancelar: ' answer </dev/tty
         [[ "$answer" == atualizar ]] || { echo 'Instalação preservada.'; exit 0; }
+        fresh=false
         args+=(-update)
+    elif [[ ! -L "$hub" && -x "$ctl" && -f "$ctl" ]] &&
+         [[ "$(sha256sum < "$ctl")" == '101b4d428b382fcbdbfdef175b2ec173ce9fae23a5e143b3c158d9c93b82a2c3  -' ]]; then
+        # Interrupção entre a instalação da RC7 oficial e a criação do atalho.
+        "$tty" || fail 'Atalho ausente. Abra um terminal para confirmar o registro.'
+        read -r -p 'RC7 sem atalho. Digite registrar para ativar hub ou Enter para cancelar: ' answer </dev/tty
+        [[ "$answer" == registrar ]] || { echo 'Instalação preservada.'; exit 0; }
+        register_rc7
+        echo 'RC7 já instalada. Digite hub em um novo terminal.'
+        exit 0
     elif [[ -e "$root/native" || -L "$root/native" || -e "$root/.crias-native" ]] || command -v hub >/dev/null; then
         fail 'Outra instalação detectada. Confira a origem antes de atualizar.'
     fi
@@ -102,15 +127,15 @@ crias_rc7() (
     trap 'rm -rf -- "$tmp"' EXIT
     echo 'Baixando Crias Hub RC7 · Amethyst Grafite…'
     curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 600 -o "$tmp/crias-install" "$url"
-    (cd "$tmp"; printf '%s  crias-install\n' "$sha" | sha256sum -c -) || fail 'Arquivo inválido. Instalação interrompida.'
+    (cd "$tmp" && printf '%s  crias-install\n' "$sha" | sha256sum -c -) || fail 'Arquivo inválido. Instalação interrompida.'
     chmod 700 "$tmp/crias-install"
-    "$tmp/crias-install" "${args[@]}"
-    [[ "$(readlink "$hub")" == "$root/native/bin/crias-hubctl" && "$("$hub" version)" == "$expected" ]] ||
-        fail 'Confira o registro do comando hub e a versão instalada.'
+    echo 'Instalando arquivos do Hub…'
+    "$tmp/crias-install" "${args[@]}" >/dev/null
+    register_rc7
     rm -rf -- "$tmp"
     trap - EXIT
     echo 'RC7 instalada. Em um novo terminal, digite hub.'
-    if "$tty"; then "$hub" setup </dev/tty; fi
+    if "$tty" && "$fresh"; then "$hub" setup </dev/tty; fi
 )
 # </script>
 crias_rc7 # FIM_RC7
