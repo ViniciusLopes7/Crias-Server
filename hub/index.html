@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Crias Hub · Servidores de Minecraft e Terraria no Arch Linux</title>
 <meta name="description" content="Conheça o Amethyst Grafite, painel de terminal do Crias Hub. Gerencie servidores, recursos e backups pelo teclado ou mouse no Arch Linux.">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=4">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header><nav class="wrap">
@@ -59,22 +59,28 @@
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5l3-9 4 18 3-9h3"/></svg><h3>Inicialização automática</h3><p>Use o systemd para iniciar o Minecraft no boot e tentar recuperá-lo após uma falha. Consulte os registros pelo painel.</p></article>
 </div></section>
 <section id="instalar" class="wrap section">
-<div class="label"><span>03</span> Instalação</div><h2>Instale a RC7</h2>
-<p class="sub">No Arch Linux x86-64, use sua conta comum, sem <code>sudo</code>. Se for atualizar, feche os jogos e guarde uma cópia externa dos dados.</p>
-<div class="actions"><a class="button" href="hub.sh" download="hub.sh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Baixar hub.sh</a><a class="outline" href="#ssh">Via SSH</a></div>
-<p>Abra o terminal na pasta onde salvou o arquivo e execute</p>
-<div class="command"><code>bash hub.sh</code><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div>
-<p>Se faltarem pacotes, confira a lista e digite <code>instalar</code> para autorizar ou pressione Enter para cancelar. O script confere o SHA-256 do instalador antes de abrir o assistente. Depois, digite <code>hub</code> em um novo terminal.</p>
-<details id="ssh"><summary>Instalar pelo terminal ou SSH</summary>
-<p>No Bash do servidor, cole a linha completa. Ela espera o download terminar e confere a marca final do <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html">script</a> antes de executá-lo.</p>
-<div class="command"><code>(s=$(curl -qfsS https://viniciuslopes7.github.io/<wbr>Crias-Server/)&amp;&amp;[[ $s = *FIM_RC7 ]]&amp;&amp;bash&lt;&lt;&lt;$s)</code><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div>
-<p>Sem curl, use wget. O script poderá instalar o curl com sua autorização.</p>
-<div class="command"><code>(s=$(wget -nv -t1 -O- https://viniciuslopes7.github.io/<wbr>Crias-Server/)&amp;&amp;[[ $s = *FIM_RC7 ]]&amp;&amp;bash&lt;&lt;&lt;$s)</code><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div>
-<p>Sem os dois, transfira <code>hub.sh</code> para o servidor e rode <code>bash hub.sh</code> na pasta do arquivo. Consulte o <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/docs/tutorial.md">guia do Arch Minimal</a>.</p></details>
+<div class="label"><span>03</span> Instalação</div><h2>Instale pelo terminal</h2>
+<p class="sub">Arch Linux x86-64 · RC7</p>
+<p>Abra o Bash no servidor ou por SSH, com sua conta comum e sem <code>sudo</code>. Cole o bloco inteiro de uma vez.</p>
+<div class="command" id="ssh"><div class="cmd-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Bash <i>·</i> curl</span><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>(s=$(curl -qf https://viniciuslopes7.github.io/<wbr>Crias-Server/)&amp;&amp;
+[[ $s = *FIM_RC7 ]]&amp;&amp;bash&lt;&lt;&lt;$s)</code></pre></div>
+<p class="typing">Digitando à mão? Pressione Enter depois de <code>&amp;&amp;</code> e continue na linha seguinte. O Bash mostra <code>&gt;</code> automaticamente.</p>
+<ol class="steps">
+<li><strong>Confira os pacotes</strong><p>Se faltar algo, digite <code>instalar</code> para autorizar o pacman ou pressione Enter para cancelar.</p></li>
+<li><strong>Abra o Amethyst</strong><p>Na primeira instalação, siga o assistente. Depois, basta digitar <code>hub</code> em um novo terminal.</p></li>
+</ol>
+<details><summary>Estou sem curl</summary>
+<p>Se tiver wget, use este bloco. O instalador oferecerá a instalação do curl.</p>
+<div class="command" id="wget"><div class="cmd-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Bash <i>·</i> wget</span><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>(s=$(wget -nv -t1 -O- https://viniciuslopes7.github.io/<wbr>Crias-Server/)&amp;&amp;
+[[ $s = *FIM_RC7 ]]&amp;&amp;bash&lt;&lt;&lt;$s)</code></pre></div>
+<p>Sem os dois, instale o curl pelo pacman com uma conta administrativa ou transfira o <a href="hub.sh" download="hub.sh">hub.sh</a> para o servidor. Na pasta do arquivo, execute <code>bash hub.sh</code>. Veja o <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/docs/tutorial.md">guia do Arch Minimal</a>.</p></details>
+<details><summary>O que o comando verifica?</summary>
+<p>A primeira linha baixa o <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html">script</a> por HTTPS e espera o fim da transferência. A segunda exige a marca <code>FIM_RC7</code> antes de executar o conteúdo. O script confere o SHA-256 do binário antes de abri-lo.</p>
+<p>Se o download falhar, confira a conexão e repita o bloco inteiro. Para ver o código de saída, digite <code>echo $?</code> logo após a tentativa.</p></details>
 <details><summary>O assistente não abriu. O que faço?</summary><p>O assistente só abre na primeira instalação em um terminal interativo. Se o Hub já estiver instalado, abra outro terminal e digite <code>hub</code>. Se o registro falhar, confira o erro e repita a instalação após corrigir a causa. Se faltar o atalho da RC7, digite <code>registrar</code> quando solicitado.</p></details>
 <details><summary>Já tenho a RC6. Como atualizo?</summary><p>Feche os jogos locais e guarde uma cópia externa dos dados. Na instalação padrão, execute o instalador e digite <code>atualizar</code>. Para cancelar, pressione Enter. Se você usou outra pasta, siga o <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/docs/updates.md">guia de atualização</a>.</p></details>
 <details><summary>Posso baixar e conferir o instalador manualmente?</summary><p>Na <a href="https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7">pré-release RC7</a>, baixe <code>crias-install</code> e <code>crias-install.sha256</code> na mesma pasta. Confira os passos de <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/README.md#instalar-a-rc7-por-download">instalação manual</a>. Os jogos e seus runtimes são instalados separadamente.</p></details>
 <details><summary>O que foi testado nesta pré-release?</summary><p>A <a href="https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52638957479">homologação em Arch Linux no QEMU</a> verificou instalação, reinicialização, recuperação e backups com uma sonda Java e dados simulados. Jogos completos, hardware físico e integrações externas ainda precisam de testes de campo.</p></details>
 </section></main>
 <footer class="wrap"><a class="brand" href="#inicio"><img src="mark.svg" width="22" alt="">Crias Hub</a><a href="https://github.com/ViniciusLopes7/Crias-Server/blob/hub-c03-rc7/docs/hub-rc7.md">Documentação</a><a href="https://github.com/ViniciusLopes7/Crias-Server/issues">Relatar problema <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a></footer>
-<script src="screens.js?v=3"></script><script src="demo.js?v=3"></script><script src="app.js?v=4"></script></body></html>
+<script src="screens.js?v=3"></script><script src="demo.js?v=3"></script><script src="app.js?v=5"></script></body></html>
