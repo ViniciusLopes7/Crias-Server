@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+trap 'printf "%s\n" "Crias Hub · Transferência incompleta. Tente novamente." >&2; exit 1' EXIT
 # A página encaminha navegadores ao site. O Bash ignora o HTML abaixo.
 : <<'CRIAS_PAGINA'
 <meta charset="utf-8">
@@ -8,6 +9,29 @@
 <a href="./hub/">Conheça o Crias Hub →</a>
 <script type="text/plain">
 CRIAS_PAGINA
+# O Bash lê o restante como dados. Só inicia a instalação após chegar ao EOF.
+crias_read_rc7() {
+    local digest source
+    local LC_ALL=C
+    local expected='da7f96636b9f6989deeeb23f3d6dd7ef773094411bc3e1076dd0f041e4d5f3f3'
+    if [[ $- != *s* ]]; then
+        # Compatibilidade com a chamada anterior por bash -c.
+        source=${BASH_EXECUTION_STRING-}
+        if [[ -z $source ]]; then source=$(<"$0") || exit 1; fi
+        payload=${source#*$'\ncrias_read_rc7 && exec /bin/bash -s <<< "$payload"\n'}
+        payload=${payload%$'\n'}$'\n'
+    else
+        # Um NUL ou mais bytes que o previsto também invalidam a entrada.
+        if IFS= read -r -d '' -n 7030 payload; then exit 1; else [[ $? == 1 ]] || exit 1; fi
+    fi
+    [[ ${#payload} == 7029 && $payload == *$'\ncrias_rc7 # FIM_RC7\n' ]] || exit 1
+    if type -P sha256sum >/dev/null; then
+        digest=$(printf '%s' "$payload" | sha256sum) || exit 1
+        [[ ${digest%% *} == "$expected" ]] || exit 1
+    fi
+    trap - EXIT
+}
+crias_read_rc7 && exec /bin/bash -s <<< "$payload"
 # Crias Hub C03 RC7 · Linux x86-64
 # https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7
 crias_rc7() (

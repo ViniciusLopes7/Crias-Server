@@ -61,26 +61,30 @@
 <section id="instalar" class="wrap section">
 <div class="label"><span>03</span> Instalação</div><h2>Instale pelo terminal</h2>
 <p class="sub">Arch Linux x86-64 · RC7</p>
-<p>Abra o Bash no servidor ou por SSH, com sua conta comum e sem <code>sudo</code>. Cole o bloco inteiro de uma vez.</p>
-<div class="command" id="ssh"><div class="cmd-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Bash <i>·</i> curl</span><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>(s=$(curl -qf https://viniciuslopes7.github.io/<wbr>Crias-Server/)&amp;&amp;
-[[ $s = *FIM_RC7 ]]&amp;&amp;bash&lt;&lt;&lt;$s)</code></pre></div>
-<p class="typing">Digitando à mão? Pressione Enter depois de <code>&amp;&amp;</code> e continue na linha seguinte. O Bash mostra <code>&gt;</code> automaticamente.</p>
+<p>Abra o Bash no servidor ou por SSH, com sua conta comum e sem <code>sudo</code>.</p>
+<div class="command" id="ssh"><div class="cmd-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Bash <i>·</i> curl</span><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>curl -qfsS https://viniciuslopes7.<wbr>github.io/Crias-Server/ | bash</code></pre></div>
+<p class="typing">Use este comando em um terminal interativo. Em scripts, use a <a href="#automacao">opção para automação</a>.</p>
 <ol class="steps">
 <li><strong>Confira os pacotes</strong><p>Se faltar algo, digite <code>instalar</code> para autorizar o pacman ou pressione Enter para cancelar.</p></li>
 <li><strong>Abra o Amethyst</strong><p>Na primeira instalação, siga o assistente. Depois, basta digitar <code>hub</code> em um novo terminal.</p></li>
 </ol>
 <details><summary>Estou sem curl</summary>
-<p>Se tiver wget, use este bloco. O instalador oferecerá a instalação do curl.</p>
+<p>Se tiver wget, cole estas duas linhas juntas. O instalador oferecerá a instalação do curl.</p>
 <div class="command" id="wget"><div class="cmd-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Bash <i>·</i> wget</span><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>(s=$(wget -nv -t1 -O- https://viniciuslopes7.github.io/<wbr>Crias-Server/)&amp;&amp;
 [[ $s = *FIM_RC7 ]]&amp;&amp;bash&lt;&lt;&lt;$s)</code></pre></div>
 <p>Sem os dois, instale o curl pelo pacman com uma conta administrativa ou transfira o <a href="hub.sh" download="hub.sh">hub.sh</a> para o servidor. Na pasta do arquivo, execute <code>bash hub.sh</code>. Veja o <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/docs/tutorial.md">guia do Arch Minimal</a>.</p></details>
-<details><summary>O que o comando verifica?</summary>
-<p>A primeira linha baixa o <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html">script</a> por HTTPS e espera o fim da transferência. A segunda exige a marca <code>FIM_RC7</code> antes de executar o conteúdo. O script confere o SHA-256 do binário antes de abri-lo.</p>
-<p>Se o download falhar, confira a conexão e repita o bloco inteiro. Para ver o código de saída, digite <code>echo $?</code> logo após a tentativa.</p></details>
+<details id="automacao"><summary>Instalar em scripts e automações</summary>
+<p>Cole o bloco inteiro no Bash. Ele espera o curl terminar com sucesso e exige a marca final antes de iniciar o instalador. Uma resposta vazia ou incompleta retorna erro.</p>
+<div class="command" id="strict"><div class="cmd-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Bash <i>·</i> automação</span><button class="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">Copiar</span></button></div><pre><code>(s=$(curl -qf https://viniciuslopes7.github.io/<wbr>Crias-Server/)&amp;&amp;
+[[ $s = *FIM_RC7 ]]&amp;&amp;bash&lt;&lt;&lt;$s)</code></pre></div>
+<p>O comando curto pode retornar sucesso se o curl falhar sem enviar dados ao Bash. A versão acima preserva o código de erro do curl. Para instalar pacotes ou confirmar uma atualização, é necessário um terminal interativo.</p></details>
+<details><summary>O que o instalador verifica?</summary>
+<p>O <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html">código inicial</a> recebe o restante do script em memória e confere tamanho e marca final. Se houver <code>sha256sum</code>, também confere o conteúdo. O SHA-256 do binário da RC7 é obrigatório em todos os casos.</p>
+<p>Use apenas o endereço oficial por HTTPS. O código inicial vem do próprio site. Se o curl mostrar um erro, confira a conexão e tente novamente.</p></details>
 <details><summary>O assistente não abriu. O que faço?</summary><p>O assistente só abre na primeira instalação em um terminal interativo. Se o Hub já estiver instalado, abra outro terminal e digite <code>hub</code>. Se o registro falhar, confira o erro e repita a instalação após corrigir a causa. Se faltar o atalho da RC7, digite <code>registrar</code> quando solicitado.</p></details>
 <details><summary>Já tenho a RC6. Como atualizo?</summary><p>Feche os jogos locais e guarde uma cópia externa dos dados. Na instalação padrão, execute o instalador e digite <code>atualizar</code>. Para cancelar, pressione Enter. Se você usou outra pasta, siga o <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/docs/updates.md">guia de atualização</a>.</p></details>
 <details><summary>Posso baixar e conferir o instalador manualmente?</summary><p>Na <a href="https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7">pré-release RC7</a>, baixe <code>crias-install</code> e <code>crias-install.sha256</code> na mesma pasta. Confira os passos de <a href="https://github.com/ViniciusLopes7/Crias-Server/blob/feat/instances-lab/README.md#instalar-a-rc7-por-download">instalação manual</a>. Os jogos e seus runtimes são instalados separadamente.</p></details>
 <details><summary>O que foi testado nesta pré-release?</summary><p>A <a href="https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52638957479">homologação em Arch Linux no QEMU</a> verificou instalação, reinicialização, recuperação e backups com uma sonda Java e dados simulados. Jogos completos, hardware físico e integrações externas ainda precisam de testes de campo.</p></details>
 </section></main>
 <footer class="wrap"><a class="brand" href="#inicio"><img src="mark.svg" width="22" alt="">Crias Hub</a><a href="https://github.com/ViniciusLopes7/Crias-Server/blob/hub-c03-rc7/docs/hub-rc7.md">Documentação</a><a href="https://github.com/ViniciusLopes7/Crias-Server/issues">Relatar problema <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a></footer>
-<script src="screens.js?v=3"></script><script src="demo.js?v=3"></script><script src="app.js?v=5"></script></body></html>
+<script src="screens.js?v=3"></script><script src="demo.js?v=3"></script><script src="app.js?v=6"></script></body></html>
