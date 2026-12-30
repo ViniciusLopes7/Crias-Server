@@ -15,7 +15,7 @@ a:hover,.links a:hover,footer a:hover{color:var(--lav)}
 .github:hover,.outline:hover{background:#262236;color:white;border-color:#9382bc}
 .hero{isolation:isolate;position:relative;background:#100e20;overflow:hidden}
 .hero canvas,.hero:after{z-index:-2;position:absolute;right:0;top:0;width:75%;height:100%;object-fit:cover;object-position:68% 60%;image-rendering:pixelated}
-.hero:after{content:"";width:100%;z-index:-1;background:linear-gradient(0deg,var(--bg),transparent 19%),linear-gradient(90deg,#100e20 25%,#100e20ee 31%,#100e20ba 41%,#100e201c 59%,transparent 78%)}
+.hero:after{content:"";width:100%;z-index:-1;background:linear-gradient(0deg,var(--bg),transparent 10%),linear-gradient(90deg,#100e20 25%,#100e20ee 31%,#100e20ba 41%,#100e201c 59%,transparent 78%)}
 .intro{padding:clamp(80px,7.4vw,132px) 0 clamp(108px,9.8vw,168px);width:50%}
 .badge{width:fit-content;padding:5px 13px;gap:9px;border-radius:24px;background:#231b39d9;border:1px solid #4b3969;font-size:13px;font-weight:550;color:#d9c3ff}
 .badge i,.bar i{display:block;width:7px;height:7px;border-radius:100%;background:#b994ff;box-shadow:0 0 10px #ba88ff}
@@ -57,12 +57,20 @@ figure{max-width:960px;margin:auto}
 .bar svg:not([fill]){width:16px;height:16px}
 .viewport{overflow:auto;scrollbar-color:#8774a6 #242329}
 .viewport:focus-visible{outline-offset:-3px}
+dialog{background:#1c1c1c;border:1px solid #464355;border-radius:14px;overflow:hidden;box-shadow:0 16px 70px #05050d90}
+.bar{padding:9px 15px;gap:6px;background:#201e2b;color:var(--muted);font:13px monospace}
+.bar i{background:#676379;box-shadow:none;width:9px;height:9px}
+.bar span{margin-left:10px}
+.bar button{margin-left:auto;padding:7px 9px;font:14px system-ui;color:#dfcffd;border-color:#514765}
+.bar svg:not([fill]){width:16px;height:16px}
+.viewport{overflow:auto;scrollbar-color:#8774a6 #242329}
+.viewport:focus-visible{outline-offset:-3px}
 .screen{display:block;width:100%;font:16.61px "DejaVu Sans Mono",monospace;white-space:pre}
 figure .screen{cursor:zoom-in}
 .screen[hidden]{display:none}
 dialog{padding:0;width:min(97vw,1370px);max-width:98vw}
-dialog .viewport{max-height:calc(90dvh - 62px)}
-dialog .screen{min-width:900px}
+dialog .viewport{max-height:calc(88dvh - 206px)}
+dialog .display{min-width:900px}
 dialog::backdrop{background:#080710e5}
 body:has(dialog[open]){overflow:hidden}
 figcaption{color:#c8c2db;text-align:center;margin-top:18px;font-size:16px}
@@ -85,8 +93,8 @@ details[open] summary:after{content:"−"}
 details p{margin-bottom:24px}
 footer{gap:26px;padding:32px 0 48px;color:var(--muted);font-size:14px}
 footer .brand{margin-right:auto;color:white;font-size:17px}
-@media(min-width:1700px){.hero canvas{max-width:1400px}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 19%),linear-gradient(90deg,#100e20 calc(100% - 1400px),transparent calc(100% - 730px))}}
-@media(max-width:1040px){.wrap{width:90%}.links{gap:19px}.intro{width:54%}.actions a{padding:0 16px}.hero canvas{width:83%;object-position:59% 50%}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 20%),linear-gradient(90deg,#100e20 17%,#100e20df 32%,#100e2080 48%,transparent 74%)}}
+@media(min-width:1700px){.hero canvas{max-width:1400px}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 10%),linear-gradient(90deg,#100e20 calc(100% - 1400px),transparent calc(100% - 730px))}}
+@media(max-width:1040px){.wrap{width:90%}.links{gap:19px}.intro{width:54%}.actions a{padding:0 16px}.hero canvas{width:83%;object-position:59% 50%}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 11%),linear-gradient(90deg,#100e20 17%,#100e20df 32%,#100e2080 48%,transparent 74%)}}
 @media(max-width:840px){.links{display:none}.hero canvas{top:auto;bottom:0;width:100%;height:57vw;object-position:center bottom}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 9%),linear-gradient(0deg,transparent 49vw,#100e20 57vw)}.intro{padding:55px 0 54vw;width:100%}.intro p{max-width:525px}.section,#painel{padding:56px 0}.features{grid-template-columns:1fr;gap:32px}.command{flex-direction:column;align-items:stretch;padding:18px}#copy{justify-content:center}.sub{font-size:16px}}
 @media(max-width:530px){nav{height:65px}.brand{font-size:18px;gap:8px}.brand img{width:24px}.github{font-size:13px;padding:7px 12px}.intro{padding-top:40px;padding-bottom:61vw}.hero canvas{height:65vw;object-position:83% 50%}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 8%),linear-gradient(0deg,transparent 53vw,#100e20 65vw)}h1{font-size:16vw;margin:25px 0 3px}.intro p{font-size:18px}.actions{gap:9px;margin:23px 0 16px}.actions a{font-size:clamp(12px,3.55vw,15px);height:48px;gap:6px;padding:0 11px;flex:1}.platform{font-size:12px}.bar{font-size:11px;padding:12px}.section,#painel{padding:40px 0}.terminal{border-radius:10px}footer{flex-wrap:wrap;gap:15px}footer .brand{width:100%}.command code{font-size:14px}figcaption{font-size:12px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
@@ -98,4 +106,44 @@ footer .brand{margin-right:auto;color:white;font-size:17px}
  .bar i{display:none}.bar span{margin:0}.bar{padding:8px}
  figcaption{font-size:15px;text-align:left}
 
+}
+
+.display{position:relative;min-width:640px;outline:none;background:#101012}
+.display:focus-visible{box-shadow:inset 0 0 0 2px var(--lav)}
+.display svg{display:block;width:100%;font:16.61px "DejaVu Sans Mono",monospace;white-space:pre}
+.display button{position:absolute;padding:0;background:transparent;border:0}
+.display button:hover{background:#bc92ff24;box-shadow:inset 0 0 0 1px #e2cfff}
+.controls,.note{display:flex;flex-wrap:wrap;align-items:center;gap:7px;background:#201e2b;padding:10px 15px}
+.controls button{background:#2d293c;color:#e6dcfc;border:1px solid #504968;border-radius:6px;font:14px system-ui;padding:6px 12px;min-height:34px}
+.controls button:hover{background:#43345f}
+#restart{margin-left:auto}
+.note{font:14px/1.45 system-ui;background:#17151f;color:#cbbfe3;min-height:45px}
+dialog{overflow-y:auto}
+@media(max-width:740px){
+ .controls{gap:5px;padding:8px}
+ .controls button{padding:6px 9px}
+ #restart{margin-left:0}
+ .display{min-width:720px}
+ .bar span{font-size:12px}
+ .note{font-size:13px}
+}
+
+.touch,#typing{display:none}
+.bar button,.note,.controls button{font-family:system-ui,sans-serif}
+@media(max-width:740px){
+ figure .display{min-width:0}
+ .touch{display:block;margin-top:6px}
+}
+@media(pointer:coarse),(max-width:740px){
+ #typing:not([hidden]){display:block;background:#100e20;border:1px solid #675c83;padding:7px 9px;font-size:16px;border-radius:7px;width:100%}
+ dialog .display{min-width:890px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ dialog{width:99vw;max-width:99vw;max-height:98dvh}
+ dialog .bar{padding:2px 10px}
+ dialog .viewport{max-height:max(150px,calc(98dvh - 88px))}
+ dialog .display{min-width:690px}
+ dialog .controls{padding:5px 10px}
+ dialog .note{padding:5px 10px;min-height:30px}
+ dialog #typing{width:145px}
 }

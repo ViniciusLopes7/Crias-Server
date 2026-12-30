@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Crias Hub · Servidores de Minecraft e Terraria no Arch Linux</title>
 <meta name="description" content="Conheça o Amethyst Grafite, painel de terminal do Crias Hub. Gerencie servidores, recursos e backups pelo teclado ou mouse no Arch Linux.">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=2">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header><nav class="wrap">
@@ -15,7 +15,7 @@
 <main id="inicio">
 <section class="hero">
 <canvas width="420" height="260" aria-hidden="true"></canvas>
-<script src="sky.js?v=2"></script>
+<script src="sky.js?v=3"></script>
 <div class="wrap"><div class="intro">
 <a class="badge" href="https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7"><i></i> RC7 disponível <b>·</b> Pré-release <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
 <h1>Crias <em>Hub</em></h1>
@@ -26,7 +26,7 @@
 </section>
 <section id="painel" class="wrap section">
 <div class="label"><span>01</span> Interface</div><h2>Conheça o Amethyst Grafite</h2>
-<p class="sub">Digite <code>hub</code> para abrir o painel. Explore abaixo seis capturas da RC7 com dados de exemplo.</p>
+<p class="sub">Clique nos botões do terminal ou use as setas e Enter. A demonstração simula a RC7 no navegador, sem alterar seu computador.</p>
 <div class="explore">
 <div class="choices" role="group" aria-label="Selecionar tela">
 <button data-view="servers" aria-pressed="true" data-desc="Escolha a instância e confira o mundo, a porta e os backups."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v6H3zM3 14h18v6H3zM7 7h1m-1 10h1"/></svg>Servidores</button>
@@ -38,262 +38,17 @@
 </div>
 <figure>
 <div class="terminal"><div class="bar"><i></i><i></i><i></i><span>crias@arch ~ $ hub</span><button id="zoom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>Ampliar</button></div>
-<div class="viewport">
-<svg class="screen" id="servers" role="img" aria-label="Captura da RC7 · Servidores" viewBox="0 0 780 340" fill="#1c1c1c" xml:space="preserve">
-<rect x="10" y="10" width="750" height="20" fill="#262626"/>
-<text x="10" y="25" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline"> ◆ CRIAS HUB   /   C03 RC7     ·     Amethyst Grafite                      </text>
-<rect x="10" y="30" width="370" height="20" fill="#5f5f87"/>
-<text x="10" y="45" fill="#ffd7ff" textLength="370" lengthAdjust="spacingAndGlyphs">◆[ Servidores                       ]</text>
-<rect x="390" y="30" width="370" height="20" fill="#3a3a3a"/>
-<text x="390" y="45" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [ Sistema  F6                      ]</text>
-<rect x="10" y="50" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="70" width="370" height="20" fill="#3a3a3a"/>
-<text x="10" y="85" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [S alpha ▾                         ]</text>
-<rect x="390" y="70" width="370" height="20" fill="#3a3a3a"/>
-<text x="390" y="85" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [+ Novo / outro jogo               ]</text>
-<rect x="10" y="90" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="110" width="750" height="20" fill="#262626"/>
-<text x="10" y="125" fill="#d7afff" textLength="750" lengthAdjust="spacingAndGlyphs">╭ Minecraft · catálogo local ─────────────────────────────────────────────╮</text>
-<rect x="10" y="130" width="750" height="20" fill="#262626"/>
-<text x="10" y="145" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Mundo   world   ·   Porta 25565                                         │</text>
-<rect x="10" y="150" width="750" height="20" fill="#262626"/>
-<text x="10" y="165" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ RAM planejada  2048 MiB   ·   Heap  1024 MiB                            │</text>
-<rect x="10" y="170" width="750" height="20" fill="#262626"/>
-<text x="10" y="185" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ CPU  150%   ·   Java padrão   ·   Backups 1                             │</text>
-<rect x="10" y="190" width="750" height="20" fill="#262626"/>
-<text x="10" y="205" fill="#8787af" textLength="750" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────────────────────────╯</text>
-<rect x="10" y="210" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="230" width="240" height="20" fill="#d7afff"/>
-<text x="10" y="245" fill="#1c1c1c" textLength="240" lengthAdjust="spacingAndGlyphs" font-weight="bold">›[Abrir painel         ]</text>
-<rect x="260" y="230" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="245" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [R Editar RAM         ]</text>
-<rect x="510" y="230" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="245" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [Rede e serviços       ]</text>
-<rect x="10" y="250" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="270" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="285" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [F2 Menu              ]</text>
-<rect x="260" y="270" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="285" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [9 Ferramentas        ]</text>
-<rect x="510" y="270" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="285" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [F5 Atualizar          ]</text>
-<rect x="10" y="290" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="305" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> ↑<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg> Tab mover   Ctrl+F buscar   Enter abrir   Esc sair                     </text>
-</svg>
-<svg class="screen" id="game" role="img" aria-label="Captura da RC7 · Minecraft" viewBox="0 0 780 340" fill="#1c1c1c" xml:space="preserve" hidden="">
-<rect x="10" y="10" width="750" height="20" fill="#262626"/>
-<text x="10" y="25" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline"> ◆ CRIAS HUB   /   Minecraft   ·   Exclusivo   ·   Ativos 0                </text>
-<rect x="10" y="30" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="45" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [↑ Anterior           ]</text>
-<rect x="260" y="30" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="45" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg> Próximo            ]</text>
-<rect x="510" y="30" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="45" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [Tab Ações             ]</text>
-<rect x="10" y="50" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="70" width="750" height="20" fill="#262626"/>
-<text x="10" y="85" fill="#d7afff" textLength="750" lengthAdjust="spacingAndGlyphs">╭ 1/2  alpha  ·  parado ──────────────────────────────────────────────────╮</text>
-<rect x="10" y="90" width="750" height="20" fill="#262626"/>
-<text x="10" y="105" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Mundo   world                                                           │</text>
-<rect x="10" y="110" width="750" height="20" fill="#262626"/>
-<text x="10" y="125" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Porta 25565   ·   Java padrão   ·   Perfil 2048 MiB                     │</text>
-<rect x="10" y="130" width="750" height="20" fill="#262626"/>
-<text x="10" y="145" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Heap 1024 MiB   ·   CPU planejada 150%                                  │</text>
-<rect x="10" y="150" width="750" height="20" fill="#262626"/>
-<text x="10" y="165" fill="#8787af" textLength="750" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────────────────────────╯</text>
-<rect x="10" y="170" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="190" width="240" height="20" fill="#5f5f87"/>
-<text x="10" y="205" fill="#ffd7ff" textLength="240" lengthAdjust="spacingAndGlyphs">◆[Enter Iniciar        ]</text>
-<rect x="260" y="190" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="205" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [C Console            ]</text>
-<rect x="510" y="190" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="205" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [B Backup              ]</text>
-<rect x="10" y="210" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="225" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [E Perfil             ]</text>
-<rect x="260" y="210" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="225" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [T Telemetria         ]</text>
-<rect x="510" y="210" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="225" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [L Logs                ]</text>
-<rect x="10" y="230" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="245" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [F6 Sistema           ]</text>
-<rect x="260" y="230" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="245" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [S Serviços           ]</text>
-<rect x="510" y="230" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="245" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [Q Sair                ]</text>
-<rect x="10" y="250" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="265" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [J Jogo               ]</text>
-<rect x="260" y="250" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="265" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [A Agenda             ]</text>
-<rect x="510" y="250" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="265" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [R Restaurar           ]</text>
-<rect x="10" y="270" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="290" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="305" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> ↑<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg> selecionar   ? ajuda   Q sair encerra os jogos locais                  </text>
-</svg>
-<svg class="screen" id="ram" role="img" aria-label="Captura da RC7 · Memória" viewBox="0 0 780 340" fill="#1c1c1c" xml:space="preserve" hidden="">
-<rect x="10" y="10" width="750" height="20" fill="#262626"/>
-<text x="10" y="25" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline"> ◆ Minecraft · alpha                                                       </text>
-<rect x="10" y="30" width="750" height="20" fill="#262626"/>
-<text x="10" y="45" fill="#d7afff" textLength="750" lengthAdjust="spacingAndGlyphs">╭ Antes da alteração ─────────────────────────────────────────────────────╮</text>
-<rect x="10" y="50" width="750" height="20" fill="#262626"/>
-<text x="10" y="65" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Atual  2048 MiB de RAM  ·  1024 MiB de heap                             │</text>
-<rect x="10" y="70" width="750" height="20" fill="#262626"/>
-<text x="10" y="85" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Vale na próxima partida local. Serviços são separados.                  │</text>
-<rect x="10" y="90" width="750" height="20" fill="#262626"/>
-<text x="10" y="105" fill="#8787af" textLength="750" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────────────────────────╯</text>
-<rect x="10" y="110" width="750" height="20" fill="#d7afff"/>
-<text x="10" y="125" fill="#1c1c1c" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold">›[RAM planejada   2048 MiB                                                ]</text>
-<rect x="10" y="130" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="145" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [Heap Java   1024 MiB                                                    ]</text>
-<rect x="10" y="150" width="370" height="20" fill="#3a3a3a"/>
-<text x="10" y="165" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [− 128 MiB                         ]</text>
-<rect x="390" y="150" width="370" height="20" fill="#3a3a3a"/>
-<text x="390" y="165" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [+ 128 MiB                         ]</text>
-<rect x="10" y="170" width="750" height="20" fill="#262626"/>
-<text x="10" y="185" fill="#d7afff" textLength="750" lengthAdjust="spacingAndGlyphs">╭ Se todos os perfis rodarem juntos ──────────────────────────────────────╮</text>
-<rect x="10" y="190" width="750" height="20" fill="#262626"/>
-<text x="10" y="205" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ RAM 4096 / 8971 MiB    CPU 300 / 900%                                   │</text>
-<rect x="10" y="210" width="750" height="20" fill="#262626"/>
-<text x="10" y="225" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ RAM e CPU dentro do orçamento                                           │</text>
-<rect x="10" y="230" width="750" height="20" fill="#262626"/>
-<text x="10" y="245" fill="#8787af" textLength="750" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────────────────────────╯</text>
-<rect x="10" y="250" width="370" height="20" fill="#3a3a3a"/>
-<text x="10" y="265" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [Revisar                           ]</text>
-<rect x="390" y="250" width="370" height="20" fill="#3a3a3a"/>
-<text x="390" y="265" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [Cancelar                          ]</text>
-<rect x="10" y="270" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="285" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> Digite MiB · Tab muda campo · ↑<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg> ajusta · Enter revisa                    </text>
-</svg>
-<svg class="screen" id="system" role="img" aria-label="Captura da RC7 · Sistema" viewBox="0 0 780 340" fill="#1c1c1c" xml:space="preserve" hidden="">
-<rect x="10" y="10" width="750" height="20" fill="#262626"/>
-<text x="10" y="25" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline"> ◆ CRIAS HUB   /   C03 RC7     ·     Amethyst Grafite                      </text>
-<rect x="10" y="30" width="370" height="20" fill="#3a3a3a"/>
-<text x="10" y="45" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [ Servidores                       ]</text>
-<rect x="390" y="30" width="370" height="20" fill="#5f5f87"/>
-<text x="390" y="45" fill="#ffd7ff" textLength="370" lengthAdjust="spacingAndGlyphs">◆[ Sistema  F6                      ]</text>
-<rect x="10" y="50" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="70" width="750" height="20" fill="#262626"/>
-<text x="10" y="85" fill="#d7afff" textLength="750" lengthAdjust="spacingAndGlyphs">╭ Notebook · recursos detectados ─────────────────────────────────────────╮</text>
-<rect x="10" y="90" width="750" height="20" fill="#262626"/>
-<text x="10" y="105" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ RAM total       9967 MiB     Disponível       8979 MiB                  │</text>
-<rect x="10" y="110" width="750" height="20" fill="#262626"/>
-<text x="10" y="125" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Reserva          996 MiB     Margem inicial    311 MiB                  │</text>
-<rect x="10" y="130" width="750" height="20" fill="#262626"/>
-<text x="10" y="145" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ Jogos           8971 MiB     Para partida    8668 MiB                   │</text>
-<rect x="10" y="150" width="750" height="20" fill="#262626"/>
-<text x="10" y="165" fill="#eeeeee" textLength="750" lengthAdjust="spacingAndGlyphs">│ CPU host 0.4%  ·  Disco do Hub 4.5 GiB livres                           │</text>
-<rect x="10" y="170" width="750" height="20" fill="#262626"/>
-<text x="10" y="185" fill="#8787af" textLength="750" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────────────────────────╯</text>
-<rect x="10" y="190" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="210" width="240" height="20" fill="#d7afff"/>
-<text x="10" y="225" fill="#1c1c1c" textLength="240" lengthAdjust="spacingAndGlyphs" font-weight="bold">›[7 Monitor            ]</text>
-<rect x="260" y="210" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="225" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [P Processos          ]</text>
-<rect x="510" y="210" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="225" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [4 Recursos            ]</text>
-<rect x="10" y="230" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="245" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [R Reserva de RAM                                                        ]</text>
-<rect x="10" y="250" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="265" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [8 Rede e serviços    ]</text>
-<rect x="260" y="250" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="265" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [6 Auditoria          ]</text>
-<rect x="510" y="250" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="265" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [5 Limpeza             ]</text>
-<rect x="10" y="270" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="290" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="305" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [F2 Menu              ]</text>
-<rect x="260" y="290" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="305" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [9 Ferramentas        ]</text>
-<rect x="510" y="290" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="305" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [F5 Atualizar          ]</text>
-<rect x="10" y="310" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="325" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> ↑<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg> Tab mover   Ctrl+F buscar   Enter abrir   Esc sair                     </text>
-</svg>
-<svg class="screen" id="monitor" role="img" aria-label="Captura da RC7 · Monitor" viewBox="0 0 780 420" fill="#1c1c1c" xml:space="preserve" hidden="">
-<rect x="10" y="10" width="750" height="20" fill="#262626"/>
-<text x="10" y="25" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline"> ◆ Sistema   /   Monitor   ·   Visão geral                                 </text>
-<rect x="10" y="30" width="240" height="20" fill="#5f5f87"/>
-<text x="10" y="45" fill="#ffd7ff" textLength="240" lengthAdjust="spacingAndGlyphs">◆[1 Visão geral        ]</text>
-<rect x="260" y="30" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="45" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [2 Servidores         ]</text>
-<rect x="510" y="30" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="45" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [3 Hardware            ]</text>
-<rect x="10" y="50" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="65" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [4 Backups            ]</text>
-<rect x="260" y="50" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="65" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [5 Sistema            ]</text>
-<rect x="510" y="50" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="65" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [6 Configurações       ]</text>
-<rect x="10" y="70" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="85" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> CPU host: 0.1% | RAM host: 994 MiB                                        </text>
-<rect x="10" y="90" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="105" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> Térmico: indisponível                                                     </text>
-<rect x="10" y="110" width="750" height="20" fill="#262626"/>
-<text x="10" y="125" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Memória do host · não é heap JVM                                          </text>
-<rect x="10" y="130" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="145" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> RAM total: 9967 MiB | Disponível: 8974 MiB                                </text>
-<rect x="10" y="150" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="165" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> RAM utilizada: 10.0% | Swap usado: 0 MiB                                  </text>
-<rect x="10" y="170" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="185" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> Espaço / disponível: 4982 MiB                                             </text>
-<rect x="10" y="190" width="750" height="20" fill="#262626"/>
-<text x="10" y="205" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Histórico 1 min | H: janela                                               </text>
-<rect x="10" y="210" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="225" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> CPU mín/média/máx: 0.1/0.1/0.1%                                           </text>
-<rect x="10" y="230" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="245" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> 3 válidas | 1 ausentes | cobertura 3s | lacunas                           </text>
-<rect x="10" y="250" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="265" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> RAM mín/média/máx: 9.9/10.0/10.0%                                         </text>
-<rect x="10" y="270" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="285" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> 4 válidas | 0 ausentes | cobertura 3s                                     </text>
-<rect x="10" y="290" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="310" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="330" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="350" width="750" height="20" fill="#1c1c1c"/>
-<rect x="10" y="370" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="385" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [H Janela                                                                ]</text>
-<rect x="10" y="390" width="240" height="20" fill="#3a3a3a"/>
-<text x="10" y="405" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [/ Buscar             ]</text>
-<rect x="260" y="390" width="240" height="20" fill="#3a3a3a"/>
-<text x="260" y="405" fill="#dadada" textLength="240" lengthAdjust="spacingAndGlyphs"> [? Ajuda              ]</text>
-<rect x="510" y="390" width="250" height="20" fill="#3a3a3a"/>
-<text x="510" y="405" fill="#dadada" textLength="250" lengthAdjust="spacingAndGlyphs"> [Q Sair                ]</text>
-</svg>
-<svg class="screen" id="tools" role="img" aria-label="Captura da RC7 · Ferramentas" viewBox="0 0 780 340" fill="#1c1c1c" xml:space="preserve" hidden="">
-<rect x="10" y="10" width="750" height="20" fill="#262626"/>
-<text x="10" y="25" fill="#ffd7ff" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline"> ◆ CRIAS HUB   /   Ferramentas                                             </text>
-<rect x="10" y="30" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="45" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> Escolha uma categoria                                                     </text>
-<rect x="10" y="50" width="750" height="20" fill="#d7afff"/>
-<text x="10" y="65" fill="#1c1c1c" textLength="750" lengthAdjust="spacingAndGlyphs" font-weight="bold">›[1  Minecraft e sessão local                                             ]</text>
-<rect x="10" y="70" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="85" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [2  Serviços systemd                                                     ]</text>
-<rect x="10" y="90" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="105" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [3  Backups, versões e recuperação                                       ]</text>
-<rect x="10" y="110" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="125" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [4  Recursos e manutenção                                                ]</text>
-<rect x="10" y="130" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="145" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [5  Modrinth e Terraria                                                  ]</text>
-<rect x="10" y="150" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="165" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [6  Hub e terminal                                                       ]</text>
-<rect x="10" y="170" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="185" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [7  Atualizar pelo GitHub                                                ]</text>
-<rect x="10" y="190" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="205" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [8  Selecionar modpack                                                   ]</text>
-<rect x="10" y="210" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="225" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [9  Discord e acesso remoto                                              ]</text>
-<rect x="10" y="230" width="750" height="20" fill="#3a3a3a"/>
-<text x="10" y="245" fill="#dadada" textLength="750" lengthAdjust="spacingAndGlyphs"> [10  Operações avançadas                                                 ]</text>
-<rect x="10" y="250" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="265" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> 1/10  install play session switch list path manage console import profile…</text>
-<rect x="10" y="270" width="370" height="20" fill="#3a3a3a"/>
-<text x="10" y="285" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [? Detalhes                        ]</text>
-<rect x="390" y="270" width="370" height="20" fill="#3a3a3a"/>
-<text x="390" y="285" fill="#dadada" textLength="370" lengthAdjust="spacingAndGlyphs"> [Esc Voltar                        ]</text>
-<rect x="10" y="290" width="750" height="20" fill="#1c1c1c"/>
-<text x="10" y="305" fill="#d7d7ff" textLength="750" lengthAdjust="spacingAndGlyphs"> ↑<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg> ou roda move · digite para buscar · clique ou Enter abre               </text>
-</svg>
+<div id="playground">
+<div class="viewport"><div class="display" tabindex="0" role="application" aria-label="Simulador do Hub. Setas para navegar, Enter para abrir, Escape para voltar. Shift Tab sai do terminal."></div></div>
+<div class="controls">
+<input id="typing" autocomplete="off" spellcheck="false" hidden>
+<button data-key="escape">Esc</button><button data-key="arrowup" aria-label="Acima">↑</button><button data-key="arrowdown" aria-label="Abaixo">↓</button><button data-key="tab">Tab</button><button data-key="enter">Enter</button>
+<button data-key="f6">F6</button><button id="restart">Reiniciar demo</button>
+</div>
+<div class="note" role="status"></div>
 </div></div>
-<figcaption aria-live="polite">Escolha a instância e confira o mundo, a porta e os backups.</figcaption></figure>
-<dialog aria-label="Captura ampliada"><div class="bar"><strong></strong><button id="close">Fechar <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div><div class="viewport" tabindex="0"></div></dialog>
+<figcaption>Dados de exemplo · 76 × 21 · Use Shift + Tab para sair do terminal. <span class="touch">Para ler em tamanho maior, toque em Ampliar e deslize para os lados.</span></figcaption></figure>
+<dialog aria-label="Amethyst ampliado"><div class="bar"><strong>Amethyst · Demo</strong><button id="close">Fechar <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div></dialog>
 </div>
 </section>
 <section id="recursos" class="wrap section">
@@ -313,4 +68,4 @@
 <details><summary>O que foi testado nesta pré-release?</summary><p>A <a href="https://github.com/ViniciusLopes7/Crias-Server/actions/runs/52638957479">homologação em Arch Linux no QEMU</a> verificou instalação, reinicialização, recuperação e backups com uma sonda Java e dados simulados. Jogos completos, hardware físico e integrações externas ainda precisam de testes de campo.</p></details>
 </section></main>
 <footer class="wrap"><a class="brand" href="#inicio"><img src="mark.svg" width="22" alt="">Crias Hub</a><a href="https://github.com/ViniciusLopes7/Crias-Server/blob/hub-c03-rc7/docs/hub-rc7.md">Documentação</a><a href="https://github.com/ViniciusLopes7/Crias-Server/issues">Relatar problema <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a></footer>
-<script src="app.js?v=2"></script></body></html>
+<script src="screens.js?v=3"></script><script src="demo.js?v=3"></script><script src="app.js?v=3"></script></body></html>

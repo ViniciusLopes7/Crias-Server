@@ -84,8 +84,7 @@ function land(start,base,end,dir){
  }
 }
 land(240,199,190,1);land(162,226,172,-1)
-for(let x of [245,249,253]){box(x,198,4,80,x===249?'#8e80de':'#645cc3'); for(let i=0;i<10;i++)box(x+r(4),198+r(52),1,4+r(6),'#a69eff')}
-box(245,196,12,2,'#d1b0ff')
+seed=3891
 pine(285,173,75,'#151630','#3d3263')
 pine(378,181,125,'#121329','#392961')
 pine(394,181,95,'#100f24','#282042')
@@ -114,4 +113,69 @@ for(let x of [267,294,357]){
 }
 for(let i=0;i<45;i++){let x=245+r(142),y=126+r(74);box(x,y,1,1,'#ffc68f');glow(x,y,4,'#ff905a55')}
 pine(410,217,167,'#0c0c1a','#19172e');pine(117,245,146,'#101020','#272044')
+// O riacho passa pela borda rochosa e cai na enseada.
+const snapshot=g.getImageData(200,165,105,95)
+function cascade(t){
+ g.putImageData(snapshot,200,165)
+ seed=718
+ // Leito, margem iluminada e saliências na rocha.
+ for(let i=0;i<36;i++){
+  let x=284-i,y=174+Math.floor(i*.32),depth=2+Math.floor(i*.19)
+  box(x,y,1,depth+2,'#413973')
+  box(x,y,1,depth,r(3)?'#967cdc':'#c2a1e5')
+  if((i-t+144)%12<4)box(x,y+1,1,1,'#e7dcfd')
+  if(i%4<2)box(x,y+depth,1,1,'#ebbbec')
+ }
+ for(let i=0;i<19;i++)box(255+r(17),198+r(24),2+r(4),1+r(3),'#393162')
+ const left=y=>Math.round(249-11*Math.sqrt((y-185)/40))
+ const width=y=>Math.round(13+3*Math.sin((y-185)/9)+Math.max(0,y-217)*.65)
+ for(let y=185;y<=225;y++){
+  let x=left(y),w=width(y)
+  box(x-1,y,w+5,1,'#342e67')
+  box(x,y,w,1,'#6962bf')
+  box(x,y,Math.floor(w*.57),1,'#9292ea')
+  box(x,y,2,1,'#d6ccff')
+  box(x+Math.round(w*.7),y,2,1,'#aca6ff')
+  if(y<191)box(x,y,w,1,y<188?'#ffe2ff':'#c4bdff')
+ }
+ // Os fios de água aceleram durante a queda.
+ for(let i=0;i<40;i++){
+  const p=((t+r(42))%42)/42,k=r(13)/13
+  const y=185+Math.floor(40*(p*.3+p*p*.7)),len=2+r(4)+Math.floor(p*4)
+  for(let j=y;j<Math.min(y+len,225);j++)box(left(j)+Math.floor(width(j)*k),j,1,1,i%3?'#f6e9ff9c':'#4c57b384')
+ }
+ for(let y=223;y<239;y++){
+  let w=26-Math.abs(y-228)
+  box(245-w,y,2*w,1,'#584593')
+  for(let i=0;i<6;i++)box(245-w+r(w*2-5),y,r(6)+1,1,r(2)?'#a488dc':'#675eaf')
+ }
+ for(let i=0;i<4;i++){
+  let age=(t+12*i)%48,span=Math.round(13+age*.5)
+  for(let side of [-1,1])for(let dx=0;dx<span;dx++){
+   let y=225+Math.round(Math.sqrt(span*span-dx*dx)*.32)
+   if((dx+i)%9<6)box(245+dx*side,y,1,1,age<24?'#dcc4ff':'#9f85c9')
+  }
+ }
+ glow(244,223,22,'#cbbdff8f')
+ for(let i=0;i<32;i++){
+  let age=(t+r(21))%21,x=245+r(33)-16,y=225-Math.round((1-Math.abs(x-245)/22)*(3+r(5))*Math.sin(age*.15))
+  box(x,y,1+r(3),1+r(3),i<16?'#b4aefa':'#efe5ff')
+  box(x,225+r(4),2+r(4),1,i<16?'#b4aefa':'#efdbff')
+ }
+ for(let i=0;i<22;i++){
+  let p=((t+r(24))%24)/24
+  box(245+(i%2?1:-1)*(6+Math.floor(p*17)),224-Math.sin(p*Math.PI)*(4+r(8)),1,1,'#fff2fc')
+ }
+}
+cascade(0)
+const calm=matchMedia('(prefers-reduced-motion: reduce)')
+let timer=0,visible=false,tick=0
+function schedule(){
+ clearInterval(timer)
+ if(calm.matches) cascade(0)
+ else if(visible&&!document.hidden)timer=setInterval(()=>cascade(++tick),90)
+}
+new IntersectionObserver(([item])=>{visible=item.isIntersecting;schedule()}).observe(c)
+calm.addEventListener('change',schedule)
+document.addEventListener('visibilitychange',schedule)
 })()
