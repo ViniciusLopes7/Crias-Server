@@ -28,17 +28,30 @@ O **Amethyst Grafite** é o painel do Crias Hub para Minecraft e Terraria no Arc
 
 No Arch Minimal x86-64, abra o **Bash** no servidor ou por SSH com sua conta comum, **sem sudo**. Antes de atualizar, feche os jogos locais e guarde uma cópia externa dos dados.
 
-Cole as duas linhas juntas. Se estiver digitando, pressione Enter após o primeiro `&&` e continue quando aparecer `>`. O Bash só inicia o download ao receber a segunda linha.
+Para instalar pelo terminal, execute
+
+```bash
+curl -qfsS https://viniciuslopes7.github.io/Crias-Server/ | bash
+```
+
+1. Se faltarem pacotes, confira a lista e digite **`instalar`** para autorizar o pacman ou pressione **Enter** para cancelar. Só essa etapa exige privilégios de administrador. O pacman pode pedir outra confirmação.
+2. Na primeira instalação, siga o assistente do [Amethyst Grafite](docs/hub-rc7.md). Depois, abra outro terminal e digite **`hub`**.
+
+O [código inicial](https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html) espera o fim da entrada e confere o tamanho e a marca final do instalador. Se `sha256sum` estiver disponível, confere também o conteúdo. A verificação do SHA-256 do binário da [RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) é obrigatória antes de executá-lo.
+
+**Para automação, use o bloco abaixo.** O comando curto pode retornar sucesso se o curl falhar sem entregar dados. [Entenda os erros do primeiro download](docs/tutorial.md#se-o-primeiro-download-falhar).
+
+<details>
+<summary>Preservar o código de saída do curl em scripts</summary>
+
+Cole as duas linhas juntas no Bash. O instalador só começa depois de o curl concluir a transferência com sucesso e o Bash confirmar a marca final. As confirmações de pacotes e atualizações ainda exigem um terminal interativo.
 
 ```bash
 (s=$(curl -qf https://viniciuslopes7.github.io/Crias-Server/)&&
 [[ $s = *FIM_RC7 ]]&&bash<<<$s)
 ```
 
-O Bash espera o curl terminar e confere a marca final `FIM_RC7` antes de executar o [script](https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html). O script verifica o SHA-256 do binário da [RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) antes de abri-lo. [Falha no download?](docs/tutorial.md#se-o-primeiro-download-falhar)
-
-1. Se faltarem pacotes, confira a lista e digite **`instalar`** para autorizar o pacman ou pressione **Enter** para cancelar. Só essa etapa exige privilégios de administrador. O pacman pode pedir outra confirmação.
-2. Na primeira instalação, siga o assistente do [Amethyst Grafite](docs/hub-rc7.md). Depois, abra outro terminal e digite **`hub`**.
+</details>
 
 <details>
 <summary>Estou sem curl</summary>

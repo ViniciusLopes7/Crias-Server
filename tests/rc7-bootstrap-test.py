@@ -1,4 +1,5 @@
 """Teste isolado do index.html da gh-pages. Uso: python3 rc7-bootstrap-test.py index.html (requer pexpect)."""
+from hashlib import sha256
 import os
 from pathlib import Path
 import subprocess
@@ -22,6 +23,13 @@ def check(name, absent, response, expected, mode="sudo", interactive=True):
         # Nunca usar os caminhos administrativos do host durante o teste.
         script = source.replace("/usr/bin/", str(admin) + "/").replace(
             "/etc/arch-release", str(root / "arch")).replace("/etc/ssl/", str(root / "ssl") + "/")
+        # Recalcular os metadados apenas para os caminhos simulados deste teste.
+        marker = "# Crias Hub C03 RC7"
+        old = source[source.index(marker):].encode()
+        new = script[script.index(marker):].encode()
+        script = script.replace(sha256(old).hexdigest(), sha256(new).hexdigest())
+        script = script.replace(f"-n {len(old)+1} ", f"-n {len(new)+1} ")
+        script = script.replace(f"== {len(old)} ", f"== {len(new)} ")
         (root / "arch").touch()
         if "tls" not in absent:
             (root / "ssl").mkdir()

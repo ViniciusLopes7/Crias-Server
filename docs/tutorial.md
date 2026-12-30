@@ -2,7 +2,7 @@
 
 Use uma conta comum, com diretório pessoal gravável e acesso à rede. Execute o painel **sem sudo**.
 
-Para [instalar a RC7 pelo terminal](../README.md#instalar-a-rc7-por-download), use o Bash localmente ou por SSH, com curl ou wget e HTTPS funcionando. Cole as duas linhas de uma vez. Ao digitar à mão, o Bash espera a segunda linha antes de iniciar a transferência. Se errar, pressione Ctrl+C e recomece.
+Para [instalar a RC7 pelo terminal](../README.md#instalar-a-rc7-por-download), use o Bash localmente ou por SSH, com curl ou wget e HTTPS funcionando. O comando com curl ocupa uma linha. Se usar a opção de automação ou wget, cole as duas linhas juntas. Se errar, pressione Ctrl+C e recomece.
 
 Se nenhum dos dois programas estiver disponível, use `pacman -S curl ca-certificates` em uma conta administrativa e volte à conta comum. Outra opção é transferir o arquivo `hub.sh` para o servidor e executar `bash hub.sh` na pasta de destino.
 
@@ -14,15 +14,17 @@ O script repete a verificação antes de baixar o instalador. Se a execução fa
 
 ### Se o primeiro download falhar
 
-Use o [bloco completo de instalação](../README.md#instalar-a-rc7-por-download) no Bash. Se tiver um comando antigo salvo com `| bash`, substitua-o. Ele pode ocultar o erro do primeiro download.
+**No terminal**, confira a mensagem do curl e a confirmação de instalação do Hub. O Bash inicia o código recebido pelo endereço oficial por HTTPS. Esse código lê o restante em memória até o fim da entrada e confere o número de bytes e a marca `FIM_RC7` antes de iniciar qualquer instalação. Com `sha256sum` já presente, também verifica o SHA-256 desse trecho. Sem ele, a verificação de dependências pode oferecer o pacote coreutils. O binário só é executado após a conferência obrigatória do seu SHA-256.
 
-O comando atual guarda o script na memória até curl ou wget terminar com sucesso. Confira o resultado com `echo $?` imediatamente após o comando, no mesmo terminal.
+O código inicial e o valor de referência do script vêm do mesmo endereço. A conferência detecta corrupção acidental e depende da confiança nesse endereço. Se precisar revisar o código antes de executar, consulte a [instalação manual](../README.md#instalar-a-rc7-por-download).
 
-- Se a transferência falhar, o comando retorna o código do programa de download. Por exemplo, o curl retorna `22` para um erro HTTP com a opção `-f` e `18` para uma transferência menor que o tamanho anunciado.
-- Se a transferência terminar com sucesso, mas o conteúdo estiver vazio ou sem a marca final `FIM_RC7`, o comando retorna `1` sem iniciar o script. Confira a conexão e o endereço e tente novamente.
-- Se o script começar, o código de saída passa a ser o dele. Uma instalação existente da mesma RC7 pode retornar `0` sem abrir o assistente. Digite `hub` em um novo terminal.
+**Em automações**, use a opção de duas linhas no README. Com `curl | bash`, o status padrão é o do Bash. Uma resposta vazia pode retornar zero. Se o curl detectar uma falha depois de entregar o conteúdo completo, o Bash pode iniciar a instalação mesmo assim. Habilitar `pipefail` ajuda a sinalizar erros, mas não impede esse início.
 
-A marca final ajuda a detectar cortes no fim do script. A verificação de integridade do binário é separada e usa o SHA-256 fixado no script.
+Na opção de automação, confira `echo $?` imediatamente após a tentativa.
+
+- Uma falha de transferência preserva o código do curl, como `22` para erro HTTP ou `18` para transferência parcial.
+- Uma resposta vazia ou sem a marca final retorna `1` sem iniciar o script.
+- Uma transferência completa com a marca correta retorna o resultado do instalador. A RC7 já instalada pode retornar `0` sem abrir o assistente.
 
 ### Se o comando hub não aparecer
 
