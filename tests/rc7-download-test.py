@@ -36,7 +36,7 @@ class Response(BaseHTTPRequestHandler):
 
 def test(server, tool):
     flags = "-qfsS" if tool == "curl" else "-nv -t1 -O-"
-    cmd = f'(s=$({tool} {flags} {URL}) && [[ $s = *FIM_RC7 ]] && bash -c "$s")'
+    cmd = f'(s=$({tool} {flags} {URL})&&[[ $s = *FIM_RC7 ]]&&bash<<<$s)'
     assert cmd in readme and cmd + "</code>" in site
     if tool == "curl":
         assert '<code id="cmd">' + cmd + "</code>" in site

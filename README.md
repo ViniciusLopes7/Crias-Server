@@ -29,7 +29,7 @@ O **Amethyst Grafite** é o painel do Crias Hub para Minecraft e Terraria no Arc
 No Arch Linux x86-64, abra o **Bash** em uma conta comum, **sem sudo**. Cole a linha inteira, incluindo os parênteses. Se já usa o Hub, feche os jogos locais e guarde uma cópia externa dos dados antes de atualizar.
 
 ```bash
-(s=$(curl -qfsS https://viniciuslopes7.github.io/Crias-Server/) && [[ $s = *FIM_RC7 ]] && bash -c "$s")
+(s=$(curl -qfsS https://viniciuslopes7.github.io/Crias-Server/)&&[[ $s = *FIM_RC7 ]]&&bash<<<$s)
 ```
 
 O comando aguarda o curl terminar e confere a marca final `FIM_RC7` antes de executar o script. Se o download falhar, vier vazio ou sem essa marca, a instalação não começa. [Veja como identificar o erro](docs/tutorial.md#se-o-primeiro-download-falhar).
@@ -42,7 +42,7 @@ Se faltar alguma ferramenta como `sha256sum`, o script mostra os pacotes necess�
 Se já tiver Bash e wget, execute o comando abaixo. O script poderá instalar o curl com sua autorização.
 
 ```bash
-(s=$(wget -nv -t1 -O- https://viniciuslopes7.github.io/Crias-Server/) && [[ $s = *FIM_RC7 ]] && bash -c "$s")
+(s=$(wget -nv -t1 -O- https://viniciuslopes7.github.io/Crias-Server/)&&[[ $s = *FIM_RC7 ]]&&bash<<<$s)
 ```
 
 Sem Bash, sem um programa de download ou sem certificados para abrir o site por HTTPS, peça ao administrador para preparar `bash`, `curl` e `ca-certificates`. Consulte o [guia do Arch Minimal](docs/tutorial.md).
