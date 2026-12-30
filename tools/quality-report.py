@@ -39,10 +39,23 @@ def shell_function_spans(source: str) -> list[tuple[str, int, int]]:
     ]
 
 
+def is_test_code(rel: str) -> bool:
+    path = Path(rel)
+    return ("tests" in path.parts or "test" in path.parts
+            or path.name.endswith(("_test.go", "-test.sh"))
+            or path.suffix == ".py" and (path.name.startswith("test_") or path.name.endswith("_test.py")))
+
+
+def is_generated_code(rel: str, source: str) -> bool:
+    return (rel.endswith((".pb.go", "_pb2.py", "_pb2_grpc.py"))
+            or any("Code generated" in line and "DO NOT EDIT" in line
+                   for line in source.splitlines()[:10]))
+
+
 def report(root: Path = ROOT, ref: str | None = None) -> dict:
     files = tracked_files(root, ref)
     extension_counts: Counter[str] = Counter()
-    test_files = docs_files = production_lines = 0
+    test_files = docs_files = production_lines = test_code_files = generated_code_files = 0
     hotspots: list[dict] = []
     duplicate_names: dict[str, list[str]] = defaultdict(list)
     largest: list[dict] = []
@@ -65,10 +78,17 @@ def report(root: Path = ROOT, ref: str | None = None) -> dict:
         except UnicodeError:
             continue
         lines = len(source.splitlines())
-        if path.suffix in (".sh", ".go", ".py") and not rel.startswith("tests/"):
+        code = path.suffix in (".sh", ".go", ".py")
+        test = code and is_test_code(rel)
+        generated = code and is_generated_code(rel, source)
+        if test:
+            test_code_files += 1
+        if generated:
+            generated_code_files += 1
+        if code and not test and not generated:
             production_lines += lines
             largest.append({"path": rel, "lines": lines})
-        if path.suffix == ".sh" and not rel.startswith("tests/"):
+        if path.suffix == ".sh" and not test and not generated:
             for name, line, span in shell_function_spans(source):
                 duplicate_names[name].append(rel)
                 if span >= 80:
@@ -77,7 +97,7 @@ def report(root: Path = ROOT, ref: str | None = None) -> dict:
                 for name, paths in sorted(duplicate_names.items())
                 if len(set(paths)) > 1]
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "git_sha": git_output(root, "rev-parse", f"{ref}^{{commit}}" if ref else "HEAD").decode().strip(),
         "tracked_files": len(files),
         "shell_files": extension_counts[".sh"],
@@ -85,6 +105,8 @@ def report(root: Path = ROOT, ref: str | None = None) -> dict:
         "python_files": extension_counts[".py"],
         "markdown_files": extension_counts[".md"],
         "test_directory_files": test_files,
+        "test_code_files": test_code_files,
+        "generated_code_files": generated_code_files,
         "docs_directory_markdown": docs_files,
         "production_code_lines": production_lines,
         "largest_production_files": sorted(largest, key=lambda e: (-e["lines"], e["path"]))[:15],
@@ -100,7 +122,9 @@ def as_markdown(data: dict, comparison: dict | None = None) -> str:
         ("Arquivos Go", "go_files"),
         ("Arquivos Python", "python_files"),
         ("Markdown", "markdown_files"),
-        ("Arquivos em tests/", "test_directory_files"),
+        ("Arquivos em tests/ (raiz)", "test_directory_files"),
+        ("Arquivos de código de teste", "test_code_files"),
+        ("Arquivos de código gerado", "generated_code_files"),
         ("Markdown em docs/", "docs_directory_markdown"),
         ("Linhas de código de produção (aprox.)", "production_code_lines"),
     )
@@ -144,6 +168,7 @@ def main() -> None:
                 key: current[key] - previous[key]
                 for key in ("tracked_files", "shell_files", "go_files", "python_files",
                             "markdown_files", "test_directory_files",
+                            "test_code_files", "generated_code_files",
                             "docs_directory_markdown", "production_code_lines")
             }
         print(json.dumps(current, ensure_ascii=False, indent=2, sort_keys=True))

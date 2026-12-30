@@ -28,6 +28,11 @@ class QualityReportTests(unittest.TestCase):
             (root / "tools").mkdir()
             (root / "tests").mkdir()
             (root / "docs").mkdir()
+            (root / "discord-bot" / "tests").mkdir(parents=True)
+            (root / "crias-hub").mkdir()
+            (root / "discord-bot" / "tests" / "test_bot.py").write_text("assert True\n")
+            (root / "crias-hub" / "main_test.go").write_text("package main\n")
+            (root / "crias-hub" / "generated.pb.go").write_text("package main\n")
             (root / "app.sh").write_text("main() {\n  true\n}\n", encoding="utf-8")
             (root / "tests" / "case.sh").write_text("exit 0\n", encoding="utf-8")
             (root / "docs" / "guide.md").write_text("# Guia\n", encoding="utf-8")
@@ -43,7 +48,9 @@ class QualityReportTests(unittest.TestCase):
             self.assertEqual(report["test_directory_files"], 1)
             self.assertEqual(report["docs_directory_markdown"], 1)
             self.assertEqual(report["production_code_lines"], 3)
-            self.assertEqual(report["tracked_files"], 4)
+            self.assertEqual(report["tracked_files"], 7)
+            self.assertEqual(report["test_code_files"], 3)
+            self.assertEqual(report["generated_code_files"], 1)
             baseline = subprocess.check_output(
                 ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
             ).strip()
@@ -60,7 +67,7 @@ class QualityReportTests(unittest.TestCase):
             cwd=ROOT, text=True,
         )
         data = json.loads(result)
-        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["schema_version"], 2)
         self.assertGreater(data["tracked_files"], 100)
         self.assertGreater(data["shell_files"], 50)
         text = subprocess.check_output(
