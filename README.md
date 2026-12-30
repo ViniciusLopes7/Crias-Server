@@ -26,21 +26,23 @@ O **Amethyst Grafite** é o painel do Crias Hub para Minecraft e Terraria no Arc
 
 ## Instalar a RC7 por download
 
-No Arch Linux x86-64, execute o comando em uma conta comum, **sem sudo**. Se já usa o Hub, feche os jogos locais e guarde uma cópia externa dos dados antes de atualizar.
+No Arch Linux x86-64, abra o **Bash** em uma conta comum, **sem sudo**. Cole a linha inteira, incluindo os parênteses. Se já usa o Hub, feche os jogos locais e guarde uma cópia externa dos dados antes de atualizar.
 
-```sh
-curl -fsSL https://viniciuslopes7.github.io/Crias-Server | bash
+```bash
+(s=$(curl -qfsS https://viniciuslopes7.github.io/Crias-Server/) && [[ $s = *FIM_RC7 ]] && bash -c "$s")
 ```
 
-O comando precisa de Bash e curl para começar. Se faltar alguma ferramenta como `sha256sum`, o script mostra os pacotes necessários. Digite **`instalar`** para autorizar o uso do pacman ou pressione **Enter** para cancelar. O pacman pode solicitar uma segunda confirmação. Só a instalação dos pacotes usa privilégios de administrador.
+O comando aguarda o curl terminar e confere a marca final `FIM_RC7` antes de executar o script. Se o download falhar, vier vazio ou sem essa marca, a instalação não começa. [Veja como identificar o erro](docs/tutorial.md#se-o-primeiro-download-falhar).
+
+Se faltar alguma ferramenta como `sha256sum`, o script mostra os pacotes necessários. Digite **`instalar`** para autorizar o uso do pacman ou pressione **Enter** para cancelar. O pacman pode solicitar uma segunda confirmação. Só a instalação dos pacotes usa privilégios de administrador.
 
 <details>
 <summary>Não tenho curl ou faltam outros requisitos</summary>
 
 Se já tiver Bash e wget, execute o comando abaixo. O script poderá instalar o curl com sua autorização.
 
-```sh
-wget -O- https://viniciuslopes7.github.io/Crias-Server | bash
+```bash
+(s=$(wget -nv -t1 -O- https://viniciuslopes7.github.io/Crias-Server/) && [[ $s = *FIM_RC7 ]] && bash -c "$s")
 ```
 
 Sem Bash, sem um programa de download ou sem certificados para abrir o site por HTTPS, peça ao administrador para preparar `bash`, `curl` e `ca-certificates`. Consulte o [guia do Arch Minimal](docs/tutorial.md).

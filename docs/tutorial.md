@@ -8,6 +8,18 @@ Se faltar algo, confira a lista e o comando do pacman. Digite **`instalar`** par
 
 O script repete a verificação antes de baixar o instalador. Se a execução falhar, verifique os erros do pacman e o PATH. Sem terminal interativo ou acesso administrativo, peça ao administrador para instalar os pacotes indicados e repita o comando. A etapa de dependências do jogo ocorre depois, no assistente.
 
+### Se o primeiro download falhar
+
+Use a [linha completa de instalação](../README.md#instalar-a-rc7-por-download) no Bash. Se tiver um comando antigo salvo com `| bash`, substitua-o. Ele pode ocultar o erro do primeiro download.
+
+O comando atual guarda o script na memória até curl ou wget terminar com sucesso. Confira o resultado com `echo $?` imediatamente após o comando, no mesmo terminal.
+
+- Se a transferência falhar, o comando retorna o código do programa de download. Por exemplo, o curl retorna `22` para um erro HTTP com a opção `-f` e `18` para uma transferência menor que o tamanho anunciado.
+- Se a transferência terminar com sucesso, mas o conteúdo estiver vazio ou sem a marca final `FIM_RC7`, o comando retorna `1` sem iniciar o script. Confira a conexão e o endereço e tente novamente.
+- Se o script começar, o código de saída passa a ser o dele. Uma instalação existente da mesma RC7 pode retornar `0` sem abrir o assistente. Digite `hub` em um novo terminal.
+
+A marca final ajuda a detectar cortes no fim do script. A verificação de integridade do binário é separada e usa o SHA-256 fixado no script.
+
 ## 1. Identifique a instalação
 
 | Situação | Próximo passo |
