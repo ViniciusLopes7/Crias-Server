@@ -1,6 +1,12 @@
 # Do Arch ao primeiro servidor
 
-Use uma conta comum, com diretório pessoal gravável e acesso à rede. No Arch Minimal, confira se `curl` e `sha256sum` estão disponíveis antes de usar o download. Se precisar instalar pacotes, solicite ao administrador. Execute o painel **sem sudo**.
+Use uma conta comum, com diretório pessoal gravável e acesso à rede. Execute o painel **sem sudo**.
+
+Na [instalação rápida da RC7](../README.md#instalar-a-rc7-por-download), o primeiro download precisa de Bash e de curl ou wget, além de HTTPS funcionando. Antes de baixar o binário, o script procura curl, uname, sha256sum, mktemp, chmod, rm e readlink. No Arch, também confere se há um arquivo de certificados TLS.
+
+Se faltar algo, confira a lista e o comando do pacman. Digite **`instalar`** para prosseguir. Qualquer outra resposta cancela. A autenticação usa sudo ou, se ele não estiver instalado, su com a senha de root. O pacman pode oferecer a reinstalação de um pacote cujo executável desapareceu. Confira a transação antes de confirmar.
+
+O script repete a verificação antes de baixar o instalador. Se a execução falhar, verifique os erros do pacman e o PATH. Sem terminal interativo ou acesso administrativo, peça ao administrador para instalar os pacotes indicados e repita o comando. A etapa de dependências do jogo ocorre depois, no assistente.
 
 ## 1. Identifique a instalação
 

@@ -26,11 +26,26 @@ O **Amethyst Grafite** é o painel do Crias Hub para Minecraft e Terraria no Arc
 
 ## Instalar a RC7 por download
 
-No Arch Linux x86-64, com Bash, curl e sha256sum, execute como usuário comum, **sem sudo**. Se já usa o Hub, feche os jogos locais e guarde uma cópia externa dos dados antes de atualizar.
+No Arch Linux x86-64, execute o comando em uma conta comum, **sem sudo**. Se já usa o Hub, feche os jogos locais e guarde uma cópia externa dos dados antes de atualizar.
 
 ```sh
 curl -fsSL https://viniciuslopes7.github.io/Crias-Server | bash
 ```
+
+O comando precisa de Bash e curl para começar. Se faltar alguma ferramenta como `sha256sum`, o script mostra os pacotes necessários. Digite **`instalar`** para autorizar o uso do pacman ou pressione **Enter** para cancelar. O pacman pode solicitar uma segunda confirmação. Só a instalação dos pacotes usa privilégios de administrador.
+
+<details>
+<summary>Não tenho curl ou faltam outros requisitos</summary>
+
+Se já tiver Bash e wget, execute o comando abaixo. O script poderá instalar o curl com sua autorização.
+
+```sh
+wget -O- https://viniciuslopes7.github.io/Crias-Server | bash
+```
+
+Sem Bash, sem um programa de download ou sem certificados para abrir o site por HTTPS, peça ao administrador para preparar `bash`, `curl` e `ca-certificates`. Consulte o [guia do Arch Minimal](docs/tutorial.md).
+
+</details>
 
 O comando executa o [script do projeto](https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html), baixa a [pré-release RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) e compara o SHA-256 do instalador com o valor fixado no script. Na primeira instalação, abre o assistente do [Amethyst Grafite](docs/hub-rc7.md). Depois, abra um novo terminal e digite **`hub`**.
 
@@ -39,7 +54,7 @@ O destino padrão é `~/.local/share/crias-hub`. Quem já usa a RC6 nesse destin
 <details>
 <summary>Prefiro baixar e conferir o instalador manualmente</summary>
 
-Em uma instalação nova, use uma conta comum e execute o bloco abaixo.
+O download manual exige curl, mktemp, sha256sum e chmod já instalados. Em uma instalação nova, use uma conta comum e execute o bloco abaixo.
 
 ```sh
 (
