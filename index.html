@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Crias Hub C03 RC7 · Linux x86-64
+# https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7
+crias_rc7() (
+    set -eu
+    umask 077
+    fail() { printf 'Crias Hub · %s\n' "$*" >&2; exit 1; }
+    [ "$EUID" -ne 0 ] || fail 'Use sua conta comum, sem sudo.'
+    [ "$(uname -sm)" = "Linux x86_64" ] || fail 'A RC7 requer Linux x86-64.'
+    [[ "$HOME" = /* && "$HOME" != / && -w "$HOME" ]] || fail 'Confira sua pasta pessoal.'
+    for cmd in curl sha256sum mktemp chmod rm readlink; do
+        command -v "$cmd" >/dev/null || fail "Instale $cmd e tente novamente."
+    done
+
+    root="$HOME/.local/share/crias-hub"
+    hub="$HOME/.local/bin/hub"
+    expected='hub C03 RC7 be96a885bb9643d7d9eaca99d06fc3aa246c4b39'
+    sha='5b9521aa1b7ae3e7a748bb4119c85396c2fc600353728a3b23ee06ef5b4b1596'
+    url='https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc7/crias-install'
+    args=(-no-open)
+    tty=false
+    if [[ -t 1 ]] && (: </dev/tty) 2>/dev/null; then tty=true; fi
+    if [[ -e "$hub" || -L "$hub" ]]; then
+        [[ "$(readlink "$hub")" == "$root/native/bin/crias-hubctl" && -x "$hub" ]] ||
+            fail 'Já existe outro hub ou uma instalação personalizada. Use o atualizador dessa instalação.'
+        current=$("$hub" version) || fail 'Não consegui identificar a instalação existente.'
+        if [[ "$current" == "$expected" ]]; then
+            echo 'RC7 já instalada. Digite hub em um novo terminal.'
+            exit 0
+        fi
+        [[ "$current" =~ ^hub\ C03\ RC[4-6]\ [a-f0-9]{40}$ ]] ||
+            fail 'Versão diferente da esperada. Instalação preservada.'
+        "$tty" || fail 'Abra um terminal interativo para confirmar a atualização.'
+        echo "Versão atual · $current"
+        echo 'Feche os jogos locais e guarde uma cópia externa dos dados.'
+        read -r -p 'Digite atualizar para instalar a RC7 ou Enter para cancelar: ' answer </dev/tty
+        [[ "$answer" == atualizar ]] || { echo 'Instalação preservada.'; exit 0; }
+        args+=(-update)
+    elif [[ -e "$root/native" || -L "$root/native" || -e "$root/.crias-native" ]] || command -v hub >/dev/null; then
+        fail 'Outra instalação detectada. Confira a origem antes de atualizar.'
+    fi
+
+    tmp=$(mktemp -d "$HOME/.crias-rc7.XXXXXXXX")
+    trap 'rm -rf -- "$tmp"' EXIT
+    echo 'Baixando Crias Hub RC7 · Amethyst Grafite…'
+    curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 600 -o "$tmp/crias-install" "$url"
+    (cd "$tmp"; printf '%s  crias-install\n' "$sha" | sha256sum -c -) || fail 'Arquivo inválido. Instalação interrompida.'
+    chmod 700 "$tmp/crias-install"
+    "$tmp/crias-install" "${args[@]}"
+    [[ "$(readlink "$hub")" == "$root/native/bin/crias-hubctl" && "$("$hub" version)" == "$expected" ]] ||
+        fail 'Confira o registro do comando hub e a versão instalada.'
+    rm -rf -- "$tmp"
+    trap - EXIT
+    echo 'RC7 instalada. Em um novo terminal, digite hub.'
+    if "$tty"; then "$hub" setup </dev/tty; fi
+)
+crias_rc7
