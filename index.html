@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+# A página encaminha navegadores ao site. O Bash ignora o HTML abaixo.
+: <<'CRIAS_PAGINA'
+<meta charset="utf-8">
+<title>Crias Hub · Amethyst Grafite</title>
+<meta http-equiv="refresh" content="0; url=./hub/">
+<style>body{background:#0d0c16;color:transparent}a{color:#cfb5ff;font:20px system-ui}</style>
+<a href="./hub/">Conheça o Crias Hub →</a>
+<script type="text/plain">
+CRIAS_PAGINA
 # Crias Hub C03 RC7 · Linux x86-64
 # https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7
 crias_rc7() (
@@ -55,3 +64,4 @@ crias_rc7() (
     if "$tty"; then "$hub" setup </dev/tty; fi
 )
 crias_rc7
+# </script>
