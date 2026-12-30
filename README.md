@@ -1,36 +1,33 @@
+<p align="center">
+  <a href="#instalação-rápida"><img src="assets/images/branding/crias-server-banner.png" width="100%" alt="Crias-Server — Minecraft e Terraria no Arch Linux"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ViniciusLopes7/Crias-Server/releases/latest"><img src="https://img.shields.io/github/v/release/ViniciusLopes7/Crias-Server?label=est%C3%A1vel&color=78dab4&style=flat&labelColor=302b43" alt="Última versão estável"></a>
+  <a href="https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7"><img src="https://img.shields.io/badge/pr%C3%A9--release-RC7-bc9aff?logo=go&logoColor=white&style=flat&labelColor=302b43" alt="Pré-release RC7 em Go"></a>
+  <a href="https://github.com/ViniciusLopes7/Crias-Server/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/ViniciusLopes7/Crias-Server/ci.yml?branch=main&label=CI%20main&logo=githubactions&logoColor=white&style=flat&labelColor=302b43" alt="CI da branch main"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ViniciusLopes7/Crias-Server?label=licen%C3%A7a&color=94bbf7&style=flat&labelColor=302b43" alt="Licença MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://viniciuslopes7.github.io/Crias-Server/hub/">Site do projeto</a> · <a href="https://viniciuslopes7.github.io/Crias-Server/hub/#painel">Experimentar a RC7</a> · <a href="docs/README.md">Documentação</a> · <a href="https://github.com/ViniciusLopes7/Crias-Server/releases">Versões</a>
+</p>
+
 # Crias-Server
 
-<p align="center">
-  <img src="assets/images/branding/EscudoCrias.png" alt="Escudo do Crias-Server" width="150">
-</p>
+Esta página ensina a instalar e usar a **versão estável em Bash**. Com o painel `sudo crias-tui`, você administra servidores de Minecraft e Terraria no Arch Linux, configura backups e acompanha os serviços do sistema. O acesso remoto por Tailscale e o controle por Discord são opcionais.
 
-<p align="center">
-  <strong>Instalação e gerenciamento de servidores Minecraft e Terraria no Arch Linux.</strong>
-</p>
-
-<p align="center">
-  <a href="https://github.com/ViniciusLopes7/Crias-Server/releases"><img src="https://img.shields.io/github/v/release/ViniciusLopes7/Crias-Server?style=flat-square" alt="Última release"></a>
-  <a href="https://github.com/ViniciusLopes7/Crias-Server/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ViniciusLopes7/Crias-Server/ci.yml?style=flat-square" alt="Estado do CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/ViniciusLopes7/Crias-Server?style=flat-square" alt="Licença"></a>
-</p>
-
-O **Crias-Server** reúne um instalador interativo, scripts de operação e serviços `systemd` para hospedar **Minecraft** ou **Terraria** em um computador com Arch Linux. Ele configura o servidor, aplica ajustes iniciais de hardware e oferece ferramentas de administração e backup. Recursos como Tailscale e controle por Discord são opcionais.
-
-## Qualidade e contribuição
-
-As alterações seguem uma política de qualidade antes de expansão: [CONTRIBUTING.md](CONTRIBUTING.md), [critérios de engenharia](docs/engineering-quality.md), [arquitetura](docs/architecture.md) e [linha de base](docs/quality-baseline.md). Métricas são sinais para revisão, não metas de redução de linhas. Mudanças críticas exigem testes e documentação no mesmo PR.
+> **Quer conhecer o novo Hub em Go?** A [RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) traz o painel Amethyst Grafite com mouse e teclado. [Experimente no navegador](https://viniciuslopes7.github.io/Crias-Server/hub/#painel) ou [siga o guia de instalação da RC7](https://github.com/ViniciusLopes7/Crias-Server/tree/feat/instances-lab#instalar-a-rc7-por-download). O instalador e os comandos são diferentes dos usados na versão estável.
 
 ## Instalação rápida
 
-**Requisitos:** Arch Linux instalado, acesso `sudo` e conexão com a internet. O projeto não distribui mais uma ISO personalizada; use a [imagem oficial do Arch Linux](https://archlinux.org/download/) para instalar o sistema primeiro.
-
-No terminal do Arch Linux:
+Você precisa do [Arch Linux](https://archlinux.org/download/) instalado, acesso a `sudo`, conexão com a internet e `curl`. Execute o comando abaixo no terminal para instalar a versão estável.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ViniciusLopes7/Crias-Server/main/crias-bootstrap.sh | sudo bash
 ```
 
-O bootstrap baixa a **última release publicada**, verifica o checksum SHA-256 do pacote e abre o instalador. Siga os menus para escolher o jogo, a versão, os mods e as opções do sistema.
+O bootstrap baixa a **última versão estável**, verifica o checksum SHA-256 do pacote e abre o instalador. Siga os menus para escolher o jogo, a versão, os mods e as opções do sistema.
 
 > **Atenção:** a `main` pode conter correções mais recentes que a última release. Consulte [Releases](https://github.com/ViniciusLopes7/Crias-Server/releases) antes de atualizar um servidor existente. Faça backup dos mundos e configurações antes de reinstalar ou trocar modpacks.
 
@@ -104,6 +101,10 @@ bash tests/run-all.sh
 
 Veja o [guia de validação](docs/testing-qemu.md) antes de considerar uma instalação pronta para jogadores: o teste final com o modpack completo e clientes conectados deve ocorrer em hardware real.
 
-## Contribuição e licença
+## Qualidade e contribuição
+
+Antes de enviar uma alteração, consulte [Como contribuir](CONTRIBUTING.md), os [critérios de engenharia](docs/engineering-quality.md), a [arquitetura](docs/architecture.md) e a [linha de base](docs/quality-baseline.md). Inclua os testes e a documentação de mudanças críticas no mesmo PR.
+
+### Contribuição e licença
 
 Bugs e sugestões podem ser registrados em [Issues](https://github.com/ViniciusLopes7/Crias-Server/issues). Para detalhes internos, consulte os [diretórios do projeto](docs/README.md) e o histórico das alterações. O projeto é distribuído sob licença [MIT](LICENSE).
