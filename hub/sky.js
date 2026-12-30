@@ -13,11 +13,11 @@ for(let i=0;i<300;i++){
  box(x,y,1,1,'#ebdafa'+(30+r(65)))
  if(i%24===0){box(x-1,y,3,1,'#eed6ff');box(x,y-1,1,3,'#fff4eb');glow(x,y,8,'#d7c5ff77')}
 }
-let mx=220,my=76
+let mx=220,my=70
 glow(mx,my,94,'#eaaeff88');glow(mx,my,48,'#ffbfea99')
-for(let y=-24;y<=24;y++){let a=Math.round(Math.sqrt(594-y*y));box(mx-a,my+y,2*a,1,y<3?'#fff3de':y<16?'#ffe4d5':'#ffd6dd')}
+for(let y=-24;y<=24;y++){let a=Math.round(Math.sqrt(594-y*y));box(mx-a,my+y,2*a+1,1,y<3?'#fff3de':y<16?'#ffe4d5':'#ffd6dd')}
 for(let i=0;i<18;i++){
- let x=r(390),y=81+r(62)
+ let x=r(390),y=110+r(30)
  for(let j=0;j<10;j++){
  let xx=x+r(44),yy=y-r(6),w=10+r(41)
  box(xx,yy,w,1+r(3),'#8e59b0aa');box(xx,yy+3,w-5,1,'#ffc4d855')
@@ -40,14 +40,21 @@ function ridge(points,shade,lit,offset){
 ridge([[0,142],[66,99],[155,155],[180,126],[199,145],[221,133],[247,151],[288,108],[309,127],[344,81],[396,134],[420,106]],'#7753a1','#b77cc0',4)
 ridge([[0,136],[74,122],[108,148],[138,130],[161,150],[190,166],[209,148],[227,165],[256,143],[267,147],[291,124],[350,150],[409,121],[420,120]],'#503982','#9363ab',2)
 function pine(x,y,h,dark,light){
- box(x-1,y-h,2,h,dark)
- for(let j=2;j<h*.87;j+=Math.max(2,Math.floor(h/11))){
- let width=Math.floor(j*.215)+1
- for(let i=-width;i<=width;i++){
- let yy=y-h+j+Math.floor(Math.abs(i)*.78)-r(2)
- box(x+i,yy,1,Math.ceil(h/9)+r(2),dark)
- if(light&&i<0&&r(4)!==1)box(x+i,yy,1,1+r(2),light)
- }
+ const trunk=Math.max(1,Math.floor(h/32))
+ box(x,y-h,1,h,dark)
+ box(x-Math.floor(trunk/2),y-Math.floor(h*.65),trunk,Math.floor(h*.65),dark)
+ const step=Math.max(2,Math.floor(h*.095))
+ for(let j=2;j<h*.8;j+=Math.min(step,Math.ceil(j*.4))){
+  const radius=Math.ceil(j*.26)
+  for(const side of [-1,1]){
+   const end=radius-r(Math.ceil(radius*.22))
+   for(let i=0;i<=end;i++){
+    const t=i/end,yy=y-h+j+Math.floor(Math.min(j,step)*t*.95)+r(2)
+    const len=Math.max(1,Math.floor(Math.min(j,step)*(1.7-t*1.45)))+r(1+Math.ceil(h/42))
+    box(x+side*i,yy,1,len,dark)
+    if(light&&side<0&&t>.48&&r(4))box(x-i,yy,1,1+r(2),light)
+   }
+  }
  }
 }
 let heights=ridge([[0,149],[98,146],[140,154],[202,185],[230,176],[255,168],[347,152],[420,139]],'#352967',null)
@@ -62,8 +69,8 @@ function shore(begin,end,y,col){
  box(x,h,3,5,col);if(r(2))pine(x,h+2,8+r(20),col)}
 }
 shore(0,173,188,'#241e4d');shore(237,420,187,'#261e51')
-for(let i=0;i<33;i++)pine(307+r(130),186,44+r(91),'#211938','#463275')
-for(let i=0;i<9;i++)pine(118+r(27),208,45+r(63),'#181735','#312456')
+for(let i=0;i<16;i++)pine(301+r(130),186,35+r(72),'#211938','#463275')
+for(let i=0;i<7;i++)pine(109+r(36),208,45+r(63),'#181735','#312456')
 function land(start,base,end,dir){
  for(let i=0;i<end;i+=6){
  let x=start+i*dir,y=base-Math.min(24,Math.floor(i/12)*6)+r(2)
@@ -80,13 +87,13 @@ land(240,199,190,1);land(162,226,172,-1)
 for(let x of [245,249,253]){box(x,198,4,80,x===249?'#8e80de':'#645cc3'); for(let i=0;i<10;i++)box(x+r(4),198+r(52),1,4+r(6),'#a69eff')}
 box(245,196,12,2,'#d1b0ff')
 pine(285,173,75,'#151630','#3d3263')
-pine(366,181,125,'#121329','#392961')
-pine(387,181,95,'#100f24','#282042')
+pine(378,181,125,'#121329','#392961')
+pine(394,181,95,'#100f24','#282042')
 // Chalé, vigas e janelas
 box(300,141,50,34,'#482743')
 for(let y=142;y<175;y+=4){box(300,y,50,2,'#63334a');box(301,y,23,1,'#a15057')}
 box(335,108,7,23,'#392040');box(334,106,9,3,'#582c47')
-for(let i=0;i<10;i++)box(336+Math.sin(i*.7)*4,101-i*4,5+r(4),5,'#e2b7ec50')
+for(let i=0;i<11;i++)box(336+Math.sin(i*.7)*3+i*.8,102-i*3,4+r(4),4,'#e2b7ec'+(65-i*5))
 for(let i=0;i<=14;i++){
  box(312-i*1.5,114+i*2,23+i*3+7,3,'#201837')
  box(312-i*1.5,114+i*2,23+i*3+7,1,'#583366')
@@ -106,5 +113,5 @@ for(let x of [267,294,357]){
  box(x,158,2,10,'#3a2130');glow(x,157,14,'#ff7d2ddd');box(x-1,155,4,5,'#ff933d');box(x,155,2,4,'#fff3aa')
 }
 for(let i=0;i<45;i++){let x=245+r(142),y=126+r(74);box(x,y,1,1,'#ffc68f');glow(x,y,4,'#ff905a55')}
-pine(410,217,167,'#0c0c1a','#19172e');pine(117,245,162,'#101020','#272044')
+pine(410,217,167,'#0c0c1a','#19172e');pine(117,245,146,'#101020','#272044')
 })()
