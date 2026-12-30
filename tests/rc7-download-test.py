@@ -1,6 +1,6 @@
 """Uso: python3 tests/rc7-download-test.py /caminho/gh-pages/index.html
 
-Usa Bash, curl e wget reais com um servidor HTTP local. Nenhum pacote é instalado.
+Usa pexpect, Bash, curl e wget reais com um servidor HTTP local. Nenhum pacote é instalado.
 """
 from html import unescape
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -53,9 +53,11 @@ class Response(BaseHTTPRequestHandler):
 
 
 def test(server, tool):
-    flags = "-qfsS" if tool == "curl" else "-nv -t1 -O-"
-    cmd = f'(s=$({tool} {flags} {URL})&&[[ $s = *FIM_RC7 ]]&&bash<<<$s)'
+    flags = "-qf" if tool == "curl" else "-nv -t1 -O-"
+    cmd = f'(s=$({tool} {flags} {URL})&&\n[[ $s = *FIM_RC7 ]]&&bash<<<$s)'
     assert cmd in readme and cmd + "</code>" in site
+    assert max(map(len, cmd.splitlines())) <= 72
+    assert len(cmd) <= (95 if tool == "curl" else 104)
     assert not re.search(r"Crias-Server/?\s*\|\s*bash", readme + site)
 
     with tempfile.TemporaryDirectory() as directory:
@@ -80,12 +82,14 @@ exec "{binary}" "$@"
         # Um comando válido logo no início detecta execução prematura por pipe.
         probe = b'echo early >> "$HOME/trace"\n'
         cases = [
+            ("HTTP 500 com corpo", 500, probe, 0, 22 if tool == "curl" else 8),
             ("HTTP 404", 404, b"", 0, 22 if tool == "curl" else 8),
             ("HTTP 204", 204, b"", 0, 1),
             ("HTTP 200 vazio", 200, b"", 0, 1),
             ("HTML", 200, b"<html>erro</html>", 0, 1),
             ("corte sem erro HTTP", 200, probe, 0, 1),
             ("corte após a chamada", 200, script[:-5], 0, 1),
+            ("apenas parte da marca", 200, probe+b"# FIM_RC", 0, 1),
             ("marcador fora do final", 200, probe+b"# FIM_RC7 extra", 0, 1),
             ("corte no início", 200, script[:35], 100, 18 if tool == "curl" else 4),
             ("corte no meio", 200, script[:len(script)//2], 100, 18 if tool == "curl" else 4),
@@ -103,6 +107,25 @@ exec "{binary}" "$@"
             assert not list(root.glob(".crias-rc7.*"))
             assert not (root / ".local").exists()
             print("PASS", tool, title, status)
+
+        # O primeiro Enter não deve disparar o download antes da segunda linha.
+        import pexpect
+        env.update(PS1="start> ", PS2="next> ", TERM="dumb")
+        trace.unlink()
+        with pexpect.spawn("/bin/bash", ["--norc", "-i"], env=env, timeout=6, encoding="utf8") as term:
+            term.expect_exact("start> ")
+            first, second = command.splitlines()
+            term.sendline(first)
+            term.expect_exact("next> ")
+            assert not trace.exists()
+            term.sendline(second)
+            term.expect_exact("start> ")
+            term.sendline('echo rc=$?')
+            term.expect_exact("rc=28")
+            assert trace.read_text() == "binary\n"
+            term.sendline("exit")
+            term.expect(pexpect.EOF)
+        print("PASS", tool, "entrada manual em terminal")
 
         # Mesmo que o download do binário termine com sucesso, o SHA deve conferir.
         (root / "curl").write_text("""#!/bin/bash

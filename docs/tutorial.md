@@ -2,7 +2,11 @@
 
 Use uma conta comum, com diretório pessoal gravável e acesso à rede. Execute o painel **sem sudo**.
 
-Na [instalação rápida da RC7](../README.md#instalar-a-rc7-por-download), baixe `hub.sh` pelo navegador ou transfira o arquivo para o servidor. Abra o terminal na pasta do arquivo e execute `bash hub.sh`. Essa opção requer Bash e permite preparar o curl e os certificados antes de acessar a rede pelo script. Para instalar diretamente pelo terminal, o primeiro download exige Bash, curl ou wget e HTTPS funcionando. Antes de baixar o binário, o script procura curl, uname, sha256sum, mktemp, chmod, rm e readlink. No Arch, também confere se há um arquivo de certificados TLS.
+Para [instalar a RC7 pelo terminal](../README.md#instalar-a-rc7-por-download), use o Bash localmente ou por SSH, com curl ou wget e HTTPS funcionando. Cole as duas linhas de uma vez. Ao digitar à mão, o Bash espera a segunda linha antes de iniciar a transferência. Se errar, pressione Ctrl+C e recomece.
+
+Se nenhum dos dois programas estiver disponível, use `pacman -S curl ca-certificates` em uma conta administrativa e volte à conta comum. Outra opção é transferir o arquivo `hub.sh` para o servidor e executar `bash hub.sh` na pasta de destino.
+
+Antes de baixar o binário, o script procura curl, uname, sha256sum, mktemp, chmod, rm e readlink. No Arch, também confere se há um arquivo de certificados TLS.
 
 Se faltar algo, confira a lista e o comando do pacman. Digite **`instalar`** para prosseguir. Qualquer outra resposta cancela. A autenticação usa sudo ou, se ele não estiver instalado, su com a senha de root. O pacman pode oferecer a reinstalação de um pacote cujo executável desapareceu. Confira a transação antes de confirmar.
 
@@ -10,9 +14,7 @@ O script repete a verificação antes de baixar o instalador. Se a execução fa
 
 ### Se o primeiro download falhar
 
-Se baixou o arquivo pelo navegador, confirme que o download terminou e que o arquivo se chama `hub.sh`. Caso esteja vazio ou incompleto, baixe-o de novo. O próprio arquivo só consegue detectar um corte se a parte que faz a conferência estiver presente.
-
-Por SSH, use a [linha completa de instalação](../README.md#instalar-a-rc7-por-download) no Bash. Se tiver um comando antigo salvo com `| bash`, substitua-o. Ele pode ocultar o erro do primeiro download.
+Use o [bloco completo de instalação](../README.md#instalar-a-rc7-por-download) no Bash. Se tiver um comando antigo salvo com `| bash`, substitua-o. Ele pode ocultar o erro do primeiro download.
 
 O comando atual guarda o script na memória até curl ou wget terminar com sucesso. Confira o resultado com `echo $?` imediatamente após o comando, no mesmo terminal.
 
