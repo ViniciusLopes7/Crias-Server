@@ -2,7 +2,7 @@
 
 Use uma conta comum, com diretório pessoal gravável e acesso à rede. Execute o painel **sem sudo**.
 
-Na [instalação rápida da RC7](../README.md#instalar-a-rc7-por-download), o primeiro download precisa de Bash e de curl ou wget, além de HTTPS funcionando. Antes de baixar o binário, o script procura curl, uname, sha256sum, mktemp, chmod, rm e readlink. No Arch, também confere se há um arquivo de certificados TLS.
+Na [instalação rápida da RC7](../README.md#instalar-a-rc7-por-download), baixe `hub.sh` pelo navegador ou transfira o arquivo para o servidor. Abra o terminal na pasta do arquivo e execute `bash hub.sh`. Essa opção requer Bash e permite preparar o curl e os certificados antes de acessar a rede pelo script. Para instalar diretamente pelo terminal, o primeiro download exige Bash, curl ou wget e HTTPS funcionando. Antes de baixar o binário, o script procura curl, uname, sha256sum, mktemp, chmod, rm e readlink. No Arch, também confere se há um arquivo de certificados TLS.
 
 Se faltar algo, confira a lista e o comando do pacman. Digite **`instalar`** para prosseguir. Qualquer outra resposta cancela. A autenticação usa sudo ou, se ele não estiver instalado, su com a senha de root. O pacman pode oferecer a reinstalação de um pacote cujo executável desapareceu. Confira a transação antes de confirmar.
 
@@ -10,7 +10,9 @@ O script repete a verificação antes de baixar o instalador. Se a execução fa
 
 ### Se o primeiro download falhar
 
-Use a [linha completa de instalação](../README.md#instalar-a-rc7-por-download) no Bash. Se tiver um comando antigo salvo com `| bash`, substitua-o. Ele pode ocultar o erro do primeiro download.
+Se baixou o arquivo pelo navegador, confirme que o download terminou e que o arquivo se chama `hub.sh`. Caso esteja vazio ou incompleto, baixe-o de novo. O próprio arquivo só consegue detectar um corte se a parte que faz a conferência estiver presente.
+
+Por SSH, use a [linha completa de instalação](../README.md#instalar-a-rc7-por-download) no Bash. Se tiver um comando antigo salvo com `| bash`, substitua-o. Ele pode ocultar o erro do primeiro download.
 
 O comando atual guarda o script na memória até curl ou wget terminar com sucesso. Confira o resultado com `echo $?` imediatamente após o comando, no mesmo terminal.
 
@@ -19,6 +21,14 @@ O comando atual guarda o script na memória até curl ou wget terminar com suces
 - Se o script começar, o código de saída passa a ser o dele. Uma instalação existente da mesma RC7 pode retornar `0` sem abrir o assistente. Digite `hub` em um novo terminal.
 
 A marca final ajuda a detectar cortes no fim do script. A verificação de integridade do binário é separada e usa o SHA-256 fixado no script.
+
+### Se o comando hub não aparecer
+
+O script verifica a instalação nativa e registra o atalho e a conclusão por Tab. A RC7 publicada pode emitir apenas um aviso ao executar `crias-install` diretamente. Pelo site, um erro nessa etapa interrompe a instalação e retorna falha.
+
+- Em caso de conflito com outro `hub`, confira a origem com `type -a hub`. Preserve a instalação existente até identificar qual quer usar.
+- Se a mensagem citar `.bashrc` ou `.zshrc`, o Hub preserva links simbólicos, arquivos inseguros e blocos personalizados. Para abrir o painel sem editar o perfil, use `"$HOME/.local/share/crias-hub/native/bin/crias-hubctl" hub`. Resolva o conflito antes de repetir o instalador.
+- Se o atalho estiver ausente e a RC7 oficial for reconhecida, digite `registrar` para recriá-lo. Se houver arquivos danificados, preserve os dados e consulte o [guia de recuperação](updates.md).
 
 ## 1. Identifique a instalação
 

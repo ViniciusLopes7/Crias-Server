@@ -26,32 +26,42 @@ O **Amethyst Grafite** é o painel do Crias Hub para Minecraft e Terraria no Arc
 
 ## Instalar a RC7 por download
 
-No Arch Linux x86-64, abra o **Bash** em uma conta comum, **sem sudo**. Cole a linha inteira, incluindo os parênteses. Se já usa o Hub, feche os jogos locais e guarde uma cópia externa dos dados antes de atualizar.
+Use uma conta comum no Arch Linux x86-64, **sem sudo**. Antes de atualizar, feche os jogos locais e guarde uma cópia externa dos dados.
+
+1. No [site do Crias Hub](https://viniciuslopes7.github.io/Crias-Server/hub/#instalar), clique em **Baixar hub.sh**.
+2. Abra o terminal na pasta onde salvou o arquivo e execute
+
+```bash
+bash hub.sh
+```
+
+3. Se faltarem pacotes, confira a lista. Digite **`instalar`** para autorizar o pacman ou pressione **Enter** para cancelar. Só essa etapa exige privilégios de administrador. O pacman pode pedir uma segunda confirmação.
+4. Na primeira instalação, siga o assistente do [Amethyst Grafite](docs/hub-rc7.md). Depois, abra um novo terminal e digite **`hub`**.
+
+<details>
+<summary>Estou no terminal ou por SSH, sem navegador</summary>
+
+No Bash do servidor, cole a linha inteira, incluindo os parênteses.
 
 ```bash
 (s=$(curl -qfsS https://viniciuslopes7.github.io/Crias-Server/)&&[[ $s = *FIM_RC7 ]]&&bash<<<$s)
 ```
 
-O comando aguarda o curl terminar e confere a marca final `FIM_RC7` antes de executar o script. Se o download falhar, vier vazio ou sem essa marca, a instalação não começa. [Veja como identificar o erro](docs/tutorial.md#se-o-primeiro-download-falhar).
-
-Se faltar alguma ferramenta como `sha256sum`, o script mostra os pacotes necessários. Digite **`instalar`** para autorizar o uso do pacman ou pressione **Enter** para cancelar. O pacman pode solicitar uma segunda confirmação. Só a instalação dos pacotes usa privilégios de administrador.
-
-<details>
-<summary>Não tenho curl ou faltam outros requisitos</summary>
-
-Se já tiver Bash e wget, execute o comando abaixo. O script poderá instalar o curl com sua autorização.
+Se tiver wget em vez de curl, use a alternativa abaixo. O script poderá instalar o curl com sua autorização.
 
 ```bash
 (s=$(wget -nv -t1 -O- https://viniciuslopes7.github.io/Crias-Server/)&&[[ $s = *FIM_RC7 ]]&&bash<<<$s)
 ```
 
-Sem Bash, sem um programa de download ou sem certificados para abrir o site por HTTPS, peça ao administrador para preparar `bash`, `curl` e `ca-certificates`. Consulte o [guia do Arch Minimal](docs/tutorial.md).
+Os dois comandos aguardam a transferência completa e exigem a marca final `FIM_RC7` antes de executar o [script](https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html). [Veja como identificar o erro](docs/tutorial.md#se-o-primeiro-download-falhar).
+
+Sem curl ou wget, transfira o arquivo `hub.sh` para o servidor e execute-o na pasta de destino com Bash. Consulte o [guia do Arch Minimal](docs/tutorial.md).
 
 </details>
 
-O comando executa o [script do projeto](https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/index.html), baixa a [pré-release RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) e compara o SHA-256 do instalador com o valor fixado no script. Na primeira instalação, abre o assistente do [Amethyst Grafite](docs/hub-rc7.md). Depois, abra um novo terminal e digite **`hub`**.
+O [hub.sh](https://github.com/ViniciusLopes7/Crias-Server/blob/gh-pages/hub/hub.sh) e a instalação pelo terminal conferem o SHA-256 do binário da [RC7](https://github.com/ViniciusLopes7/Crias-Server/releases/tag/hub-c03-rc7) antes de executá-lo. O destino padrão é `~/.local/share/crias-hub`.
 
-O destino padrão é `~/.local/share/crias-hub`. Quem já usa a RC6 nesse destino pode confirmar a atualização digitando `atualizar`. Se a mesma RC7 já estiver instalada, o comando preserva a instalação. Para outra pasta, use o [roteiro de atualização](docs/updates.md). Para migrar do Bash, consulte [Rede e serviços](docs/hub-rc6.md).
+Na RC6 padrão, digite `atualizar` para confirmar a atualização. Se a RC7 já estiver instalada, o script verifica os arquivos e tenta concluir o registro do comando, sem baixar o binário novamente. Se o atalho estiver ausente, confirme com `registrar`. Para outra pasta, use o [roteiro de atualização](docs/updates.md). Para migrar do Bash, consulte [Rede e serviços](docs/hub-rc6.md).
 
 <details>
 <summary>Prefiro baixar e conferir o instalador manualmente</summary>

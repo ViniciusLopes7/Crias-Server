@@ -151,13 +151,16 @@ func quickInstall(args []string) error {
 	tui := filepath.Join(*root, "native/bin", binary)
 	area := filepath.Join(*root, "instances")
 	ctl := filepath.Join(*root, "native/bin", controller)
-	fmt.Printf("Hub instalado em %q\nMenu: %q welcome -root %q\nPainel: %q --instances %q live auto\n", *root, ctl, *root, tui, area)
 	if !*noShell {
-		if e := registerHub(*root, false); e != nil {
-			fmt.Fprintf(os.Stderr, "Integração do terminal incompleta: %v. Use %q welcome -root %q.\n", e, ctl, *root)
-		} else {
-			fmt.Println("Abra outro terminal e digite hub. Use Tab para completar comandos e instâncias. Agora: ~/.local/bin/hub")
+		if err := installShell(*root); err != nil {
+			return err
 		}
+	}
+	fmt.Printf("Hub instalado em %q\n", *root)
+	if *noShell {
+		fmt.Printf("Menu: %q welcome -root %q\nPainel: %q --instances %q live auto\n", ctl, *root, tui, area)
+	} else {
+		fmt.Println("Abra outro terminal e digite hub. Use Tab para completar comandos e instâncias. Agora: ~/.local/bin/hub")
 	}
 	if *noOpen || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return nil
@@ -167,6 +170,14 @@ func quickInstall(args []string) error {
 		argv = append(argv, "-guided")
 	}
 	return syscall.Exec(ctl, argv, os.Environ())
+}
+
+func installShell(root string) error {
+	if err := registerHub(root, false); err != nil {
+		ctl := filepath.Join(root, "native/bin", controller)
+		return fmt.Errorf("arquivos instalados em %q, integração do terminal incompleta: %w. Após corrigir, execute %q hub shell install", root, err, ctl)
+	}
+	return nil
 }
 
 func welcome(args []string) error {

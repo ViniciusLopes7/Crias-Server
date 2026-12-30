@@ -21,6 +21,24 @@ site = unescape((page.parent / "hub/index.html").read_text()).replace("<wbr>", "
 readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
 assert os.geteuid() != 0, "Execute como usuário comum"
 
+standalone = page.parent / "hub/hub.sh"
+assert 'href="hub.sh" download="hub.sh"' in site
+assert 'bash hub.sh' in readme and '<code>bash hub.sh</code>' in site
+# A versão para download e a página devem executar o mesmo instalador.
+def body(data):
+    return data[data.index(b"crias_rc7() ("):].replace(b"# </script>\n", b"")
+
+
+assert body(standalone.read_bytes()) == body(script)
+with tempfile.TemporaryDirectory() as directory:
+    partial = Path(directory) / "hub.sh"
+    partial.write_bytes(standalone.read_bytes()[:-5])
+    result = subprocess.run(["bash", partial], env=dict(HOME=directory, PATH="/bin"),
+                            timeout=3, capture_output=True)
+    assert result.returncode == 1 and b"Arquivo incompleto" in result.stderr
+    print("PASS hub.sh incompleto")
+
+
 # Até um retorno vazio do servidor é um erro, mesmo com HTTP 200.
 class Response(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -38,8 +56,6 @@ def test(server, tool):
     flags = "-qfsS" if tool == "curl" else "-nv -t1 -O-"
     cmd = f'(s=$({tool} {flags} {URL})&&[[ $s = *FIM_RC7 ]]&&bash<<<$s)'
     assert cmd in readme and cmd + "</code>" in site
-    if tool == "curl":
-        assert '<code id="cmd">' + cmd + "</code>" in site
     assert not re.search(r"Crias-Server/?\s*\|\s*bash", readme + site)
 
     with tempfile.TemporaryDirectory() as directory:
