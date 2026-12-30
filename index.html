@@ -15,11 +15,62 @@ crias_rc7() (
     umask 077
     fail() { printf 'Crias Hub · %s\n' "$*" >&2; exit 1; }
     [ "$EUID" -ne 0 ] || fail 'Use sua conta comum, sem sudo.'
-    [ "$(uname -sm)" = "Linux x86_64" ] || fail 'A RC7 requer Linux x86-64.'
+    [[ $OSTYPE == linux* && $HOSTTYPE == x86_64 ]] || fail 'A RC7 requer Linux x86-64.'
     [[ "$HOME" = /* && "$HOME" != / && -w "$HOME" ]] || fail 'Confira sua pasta pessoal.'
-    for cmd in curl sha256sum mktemp chmod rm readlink; do
-        command -v "$cmd" >/dev/null || fail "Instale $cmd e tente novamente."
-    done
+    tty=false
+    if [[ -t 1 ]] && (: </dev/tty) 2>/dev/null; then tty=true; fi
+
+    # Só nomes fixos podem entrar na transação, inclusive no caminho via su.
+    inventory() {
+        local tool core=false
+        missing=()
+        packages=()
+        for tool in uname sha256sum mktemp chmod rm readlink; do
+            if ! type -P "$tool" >/dev/null; then
+                missing+=("$tool")
+                core=true
+            fi
+        done
+        if "$core"; then packages+=(coreutils); fi
+        if ! type -P curl >/dev/null; then
+            missing+=(curl)
+            packages+=(curl)
+        fi
+        if [[ -f /etc/arch-release && ! -s /etc/ssl/certs/ca-certificates.crt && ! -s /etc/ssl/cert.pem ]]; then
+            missing+=('certificados TLS')
+            packages+=(ca-certificates ca-certificates-mozilla)
+        fi
+    }
+    inventory
+    if (( ${#missing[@]} )); then
+        printf 'Crias Hub · Faltam %s\n' "${missing[*]}"
+        printf 'Pacotes do Arch Linux · %s\n' "${packages[*]}"
+        [[ -f /etc/arch-release && -x /usr/bin/pacman ]] ||
+            fail 'A instalação automática requer Arch Linux com pacman. Instale os requisitos e tente novamente.'
+        # Sem --needed, o pacman também recupera executáveis de pacotes já registrados.
+        printf 'Comando proposto · /usr/bin/pacman -S %s\n' "${packages[*]}"
+        "$tty" || fail 'Sem terminal para confirmar. Execute novamente em um terminal interativo.'
+        if [[ -x /usr/bin/sudo ]]; then
+            admin=(/usr/bin/sudo -- /usr/bin/pacman -S "${packages[@]}")
+            echo 'Apenas a instalação dos pacotes usará sudo.'
+        elif [[ -x /usr/bin/su ]]; then
+            admin=(/usr/bin/su --login root -c "/usr/bin/pacman -S ${packages[*]}")
+            echo 'Sem sudo. O su pedirá a senha de root para instalar os pacotes.'
+        else
+            fail 'Sem sudo ou su. Peça ao administrador para executar o comando proposto.'
+        fi
+        echo 'O pacman poderá reinstalar pacotes registrados e solicitar outra confirmação.'
+        IFS= read -r -p 'Digite instalar para continuar ou Enter para cancelar: ' answer </dev/tty ||
+            fail 'Confirmação não recebida. Instalação cancelada.'
+        [[ "$answer" == instalar ]] || fail 'Instalação cancelada. Nenhum pacote foi solicitado.'
+        (umask 022; "${admin[@]}" </dev/tty) || fail 'Falha ou cancelamento no pacman. Confira a mensagem acima e tente novamente.'
+        hash -r
+        inventory
+        if (( ${#missing[@]} )); then
+            fail "Ainda faltam ${missing[*]}. Confira os pacotes e o PATH antes de tentar novamente."
+        fi
+    fi
+    [[ "$(uname -sm)" == 'Linux x86_64' ]] || fail 'A RC7 requer Linux x86-64.'
 
     root="$HOME/.local/share/crias-hub"
     hub="$HOME/.local/bin/hub"
@@ -27,8 +78,6 @@ crias_rc7() (
     sha='5b9521aa1b7ae3e7a748bb4119c85396c2fc600353728a3b23ee06ef5b4b1596'
     url='https://github.com/ViniciusLopes7/Crias-Server/releases/download/hub-c03-rc7/crias-install'
     args=(-no-open)
-    tty=false
-    if [[ -t 1 ]] && (: </dev/tty) 2>/dev/null; then tty=true; fi
     if [[ -e "$hub" || -L "$hub" ]]; then
         [[ "$(readlink "$hub")" == "$root/native/bin/crias-hubctl" && -x "$hub" ]] ||
             fail 'Já existe outro hub ou uma instalação personalizada. Use o atualizador dessa instalação.'
